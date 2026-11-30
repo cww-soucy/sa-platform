@@ -415,8 +415,11 @@ Comp.prototype.paieSel=function(wk,data){var s=this.state.paieSel[wk];if(!s){s={
    La feuille Projets fait la correspondance lieu saisi → projet (le site reconnu dans sa-admin, sinon le lieu tel quel) ;
    la modifier dans Excel regroupe autrement toutes les autres feuilles (formules). Les valeurs déjà calculées sont écrites
    avec les formules, pour un aperçu juste même sans recalcul. */
-Comp.prototype.exportPaie=function(only){var self=this,wk=iso(addDays(mondayOf(new Date()),7*this.state.tOff)),data=this.weekData(wk),sel=this.paieSel(wk,data),emps=data.filter(function(e){return(only?e.id===only:sel[e.id])&&e.any;});
+/* Pseudonyme stable par employé (FNV-1a sur l'identifiant SA) : « EMP-XXXX ». Aucun nom n'apparaît dans l'export anonymisé. */
+function anonCode(id){var h=2166136261;String(id).split('').forEach(function(ch){h^=ch.charCodeAt(0);h=Math.imul(h,16777619)>>>0;});return 'EMP-'+('0000000'+h.toString(36).toUpperCase()).slice(-5);}
+Comp.prototype.exportPaie=function(only,anon){var self=this,wk=iso(addDays(mondayOf(new Date()),7*this.state.tOff)),data=this.weekData(wk),sel=this.paieSel(wk,data),emps=data.filter(function(e){return(only?e.id===only:sel[e.id])&&e.any;});
   if(!emps.length){this.flash('Sélectionnez au moins un employé qui a des heures');return;}
+  if(anon)emps=emps.map(function(e){return Object.assign({},e,{nom:anonCode(e.id)});});
   var S=XLS.ix,c=function(v,s){return{v:v,s:S[s]};},mon=new Date(wk+'T12:00:00'),fin=addDays(mon,6),titre='Feuilles de temps — semaine du '+fdate(wk)+' au '+fdate(iso(fin)),sem='semaine du '+fdate(wk)+' au '+fdate(iso(fin));
   var nE=emps.length,nm=xlSheetNames(['Sommaire','Heures par projet'].concat(emps.map(function(e){return e.nom;}),['Journal des punchs','Projets'])),eN=nm.slice(2,2+nE);
   // lieu (tel qu'exporté) → projet ; Excel compare sans tenir compte des majuscules, on fait pareil
@@ -483,7 +486,7 @@ Comp.prototype.exportPaie=function(only){var self=this,wk=iso(addDays(mondayOf(n
   som.push([c('Total équipe','gras'),c(dec(tt),'totN'),c(dec(tr),'totN'),c(dec(ts),'totN')]);
   var sheets=[{name:nm[0],widths:[30,12,12,16,9,11,16],rows:som,heights:{1:43.5},logo:true},{name:nm[1],widths:hw,rows:hp,freeze:5,heights:{1:43.5,5:30},logo:true}]
     .concat(perE,[{name:nm[2+nE],widths:[24,10,11,7,9,8,32,10,30,9,30.91],rows:j,freeze:2,heights:{1:43.5},logo:true},{name:nm[3+nE],widths:[47.27,36.36],rows:pr,freeze:4,heights:{1:43.5},logo:true}]);
-  saveBlob(xlsxBlob(sheets),'SoucyAquatik_Feuilles_de_temps_'+wk+'.xlsx');this.audit('EXPORT',wk,{action:'sortie_feuilles_temps',format:'xlsx',employes:emps.map(function(e){return e.id;})});
+  saveBlob(xlsxBlob(sheets),'SoucyAquatik_Feuilles_de_temps_'+(anon?'ANONYME_':'')+wk+'.xlsx');this.audit('EXPORT',wk,{action:'sortie_feuilles_temps',format:'xlsx',employes:emps.map(function(e){return e.id;})});
   this.flash('Fichier Excel téléchargé — '+emps.length+' employé(s)');};
 Comp.prototype.markSent=function(methode,only){var self=this,wk=iso(addDays(mondayOf(new Date()),7*this.state.tOff)),data=this.weekData(wk),sel=this.paieSel(wk,data),emps=data.filter(function(e){return(only?e.id===only:sel[e.id])&&e.any;}),now=new Date().toISOString();
   if(!emps.length){this.flash('Sélectionnez au moins un employé');return;}
@@ -2349,7 +2352,7 @@ Comp.prototype.tempsVals=function(punchRows){var self=this,st=this.state,D=this.
     tLabel:wkLabel(tMon),tPrev:function(){self.setState({tOff:st.tOff-1});},tNext:function(){self.setState({tOff:Math.min(0,st.tOff+1)});},tToday:function(){self.setState({tOff:0});},
     tDays:days,tRows:rows,tTeam:fmtH(teamT),tTeamSupp:teamS>0?'dont +'+fmtH(teamS)+' supplémentaires':'',noTRows:loaded&&!rows.length,
     paie:paie,paieNone:loaded&&!paie.length,paieCount:nSel+' sélectionné(s) sur '+paie.length,paieAll:function(){var s={};data.forEach(function(e){s[e.id]=e.any;});var o={};o[wk]=s;self.setState({paieSel:Object.assign({},st.paieSel,o)});},
-    paieNoneSel:function(){var o={};o[wk]={};self.setState({paieSel:Object.assign({},st.paieSel,o)});},paieXlsx:function(){self.exportPaie();},paiePrint:function(){self.printPaie();},paieSent:function(){self.markSent();},paieMail:function(){self.mailPaie();},emailPaie:st.emailPaie!=null?st.emailPaie:emailPaie(),onEmailPaie:function(ev){var v=ev.target.value;try{localStorage.setItem('sa_admin_email_paie',v.trim());}catch(x){}self.setState({emailPaie:v});},
+    paieNoneSel:function(){var o={};o[wk]={};self.setState({paieSel:Object.assign({},st.paieSel,o)});},paieXlsx:function(){self.exportPaie();},paieXlsxAnon:function(){self.exportPaie(null,true);},paiePrint:function(){self.printPaie();},paieSent:function(){self.markSent();},paieMail:function(){self.mailPaie();},emailPaie:st.emailPaie!=null?st.emailPaie:emailPaie(),onEmailPaie:function(ev){var v=ev.target.value;try{localStorage.setItem('sa_admin_email_paie',v.trim());}catch(x){}self.setState({emailPaie:v});},
     paieModes:[['synthese','Feuille (regroupée)'],['journal','Journal des punchs']].map(function(x){return Object.assign({label:x[1],go:function(){self.setState({paieMode:x[0]});}},segS(mode===x[0]));})});};
 
 Comp.prototype.statsVals=function(){var self=this,st=this.state,D=this.D,sMon=addDays(mondayOf(new Date()),7*st.sOff),wk=iso(sMon);
