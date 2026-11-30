@@ -584,16 +584,31 @@ FLT=('<sc-if value="{{ isFlotte }}"><div style="display:flex;flex-direction:colu
   +CARD('<table class="table" style="font-size:14px"><thead><tr>'+TH%('padding-left:18px','Véhicule')+TH%('','Plaque')+TH%('','Année')+TH%('','Couleur')+TH%('text-align:right','Kilométrage')+TH%('','Assigné à')+TH%('','')+'</tr></thead><tbody>'
   '<sc-for list="{{ fRows }}" as="r"><tr><td style="padding:var(--sa-row,10px) 8px var(--sa-row,10px) 18px;font-weight:600">{{ r.nom }}</td>'+TD%('','{{ r.plaque }}')+TD%('','{{ r.annee }}')+TD%('','{{ r.couleur }}')+TD%('text-align:right','{{ r.km }}')+TD%('','{{ r.assigne }}')
   +OPENTD+'</tr></sc-for></tbody></table>','overflow-x:auto')+'</div></sc-if>\n')
+# Produits chez les clients : chiffres clés, vue Par produit (défaut) ou Par client, sections repliables
+NIVTAB=lambda avecSite:(CARD('<table class="table" style="font-size:14px"><thead><tr>'+(TH%('padding-left:18px','Client / site') if avecSite else TH%('padding-left:18px','Produit'))+TH%('text-align:right','Sur place')+TH%('','')+TH%('','Relevé le')+TH%('','Par')+TH%('','Relevé précédent')+TH%('text-align:right','Consommé')+'</tr></thead><tbody>'
+  '<sc-for list="{{ g.rows }}" as="r"><tr><td style="padding:var(--sa-row,8px) 8px var(--sa-row,8px) 18px;font-weight:{{ r.fw }}">'+('{{ r.site }}' if avecSite else '{{ r.produit }}')+'</td>'+TD%('text-align:right;font-weight:{{ r.fw }}','{{ r.qte }}')+TD%('font-weight:700','{{ r.etat }}')
+  +TD%('','{{ r.date }}')+TD%('','{{ r.par }}')+TD%('','{{ r.prev }}')+TD%('text-align:right','{{ r.conso }}')+'</tr></sc-for></tbody></table>','overflow-x:auto;margin:0 0 4px 34px'))
+NIVHEAD=lambda titre,sous,bas:('<button onClick="{{ g.toggle }}" aria-expanded="{{ g.open }}" style="all:unset;cursor:pointer;box-sizing:border-box;width:100%;display:flex;align-items:center;gap:12px;padding:12px 16px;border:1px solid var(--color-divider);background:var(--color-bg)">'
+  '<sa-i n="{{ g.chev }}" s="18"></sa-i><span style="flex:1;min-width:0;display:flex;flex-direction:column"><span style="font:600 17px var(--font-heading)">'+titre+'</span><span style="font-size:13px">'+sous+'</span></span>'
+  '<sc-if value="{{ g.bas }}"><span style="padding:3px 10px;background:var(--color-accent-900);color:#ffffff;font-weight:600;font-size:13px;white-space:nowrap">'+bas+'</span></sc-if></button>')
 NIVX=('<sc-if value="{{ isNiveaux }}"><div style="display:flex;flex-direction:column;gap:14px">'
-  '<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><input class="input" type="search" placeholder="Rechercher un site ou un produit…" value="{{ nivQ }}" onInput="{{ onNivQ }}" aria-label="Rechercher un site ou un produit" style="max-width:320px">'
-  '<span style="font-size:14px">{{ nivSum }}</span><span style="flex:1"></span><button class="btn btn-secondary" onClick="{{ nivReload }}">Actualiser</button><button class="btn btn-secondary" onClick="{{ nivExport }}" style="gap:8px"><sa-i n="download" s="17"></sa-i>Excel</button></div>'
-  +SEG('nivFils')
-  +'<sc-if value="{{ nivLoading }}"><div>Chargement…</div></sc-if><sc-if value="{{ nivErr }}"><div role="alert" style="padding:10px 14px;border:2px solid var(--color-accent-900)">{{ nivErr }}</div></sc-if>'
+  '<div class="blueprint" style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr))"><i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i>'
+  '<sc-for list="{{ nivKpis }}" as="k"><div style="padding:14px 18px;border-right:1px solid var(--color-divider);display:flex;flex-direction:column;gap:2px"><span style="font-size:13px">{{ k.l }}</span><span style="font:600 30px/1.05 var(--font-heading)">{{ k.v }}</span><span style="font-size:12px">{{ k.s }}</span></div></sc-for></div>'
+  '<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">'+SEG('nivVues')
+  +'<button onClick="{{ nivBasBtn.go }}" aria-pressed="{{ nivBasBtn.on }}" style="all:unset;cursor:pointer;white-space:nowrap;padding:7px 14px;font:600 15px var(--font-heading);border:1px solid var(--color-divider);background:{{ nivBasBtn.bg }};color:{{ nivBasBtn.fg }}">{{ nivBasBtn.label }}</button>'
+  '<input class="input" type="search" placeholder="Rechercher un client ou un produit…" value="{{ nivQ }}" onInput="{{ onNivQ }}" aria-label="Rechercher un client ou un produit" style="max-width:300px">'
+  '<span style="flex:1"></span><button class="btn btn-ghost" onClick="{{ nivOuvrirTout }}">Tout ouvrir</button><button class="btn btn-ghost" onClick="{{ nivFermerTout }}">Tout fermer</button>'
+  '<button class="btn btn-secondary" onClick="{{ nivReload }}">Actualiser</button><button class="btn btn-primary" onClick="{{ nivExport }}" style="gap:8px"><sa-i n="download" s="17"></sa-i>Excel de réapprovisionnement</button></div>'
+  '<sc-if value="{{ nivLoading }}"><div>Chargement…</div></sc-if><sc-if value="{{ nivErr }}"><div role="alert" style="padding:10px 14px;border:2px solid var(--color-accent-900)">{{ nivErr }}</div></sc-if>'
   '<sc-if value="{{ nivAlert }}"><div role="status" style="padding:10px 14px;border:2px solid var(--color-accent-900);font-weight:600">{{ nivAlert }}</div></sc-if>'
   '<sc-if value="{{ nivNone }}"><div style="font-size:15px;border:1px dashed var(--color-text);padding:14px">{{ nivNoneTxt }}</div></sc-if>'
-  +CARD('<table class="table" style="font-size:14px"><thead><tr>'+TH%('padding-left:18px','Site')+TH%('','Produit')+TH%('text-align:right','Sur place')+TH%('','')+TH%('','Relevé le')+TH%('','Par')+TH%('','Relevé précédent')+'</tr></thead><tbody>'
-  '<sc-for list="{{ nivRows }}" as="r"><tr><td style="padding:var(--sa-row,10px) 8px var(--sa-row,10px) 18px;font-weight:600">{{ r.site }}</td>'+TD%('font-weight:{{ r.fw }}','{{ r.produit }}')+TD%('text-align:right;font-weight:{{ r.fw }}','{{ r.qte }}')+TD%('font-weight:700','{{ r.etat }}')
-  +TD%('','{{ r.date }}')+TD%('','{{ r.par }}')+TD%('','{{ r.prev }}')+'</tr></sc-for></tbody></table>','overflow-x:auto')+'</div></sc-if>\n')
+  '<sc-if value="{{ nivParProd }}"><div style="display:flex;flex-direction:column;gap:6px" data-niv="produits"><sc-for list="{{ nivProds }}" as="g"><div style="display:flex;flex-direction:column;gap:6px">'
+  +NIVHEAD('{{ g.nom }}','{{ g.nSites }} · total sur place {{ g.total }} · {{ g.basTxt }}','À livrer')
+  +'<sc-if value="{{ g.open }}">'+NIVTAB(True)+'</sc-if></div></sc-for></div></sc-if>'
+  '<sc-if value="{{ nivParSite }}"><div style="display:flex;flex-direction:column;gap:6px" data-niv="clients"><sc-for list="{{ nivSites }}" as="g"><div style="display:flex;flex-direction:column;gap:6px">'
+  +NIVHEAD('{{ g.nom }}','{{ g.n }} · {{ g.date }}','{{ g.basTxt }}')
+  +'<sc-if value="{{ g.open }}">'+NIVTAB(False)+'</sc-if></div></sc-for></div></sc-if>'
+  '</div></sc-if>\n')
 bs=block(M,'isStats')
 if bs: M=M.replace(bs,bs+STK+NIVX+FLT,1)
 else: print('!! ancre isStats (Stock)')

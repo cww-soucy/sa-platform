@@ -300,7 +300,7 @@ var XLS=(function(){var NUM='<numFmt numFmtId="164" formatCode="0.00"/><numFmt n
   // gabarit « Feuilles de temps » (Charles, 2026-10-26) : bleu Soucy Aquatik 004987, saisies modifiables en bleu 0000FF
   xf('titre',0,10,0,0,'horizontal="left" vertical="center" indent="7"');xf('titreC',0,10,0,0,C);xf('note',0,4,0,0);xf('sect',0,9,0,0);
   xf('th',0,2,4,0);xf('thW',0,2,4,0,'wrapText="1"');xf('gras',0,1,0,0);xf('num',164,0,0,0);xf('int',1,0,0,0);xf('txt',49,0,0,0);xf('pct',165,0,0,0);xf('n0',166,0,0,0);
-  xf('tot',0,1,3,0);xf('totN',164,1,3,0);xf('totP',165,1,3,0);xf('hpT',0,1,3,7);xf('hpTN',166,1,3,7);xf('hpTP',165,1,3,7);
+  xf('tot',0,1,3,0);xf('totI',1,1,3,0);xf('totN',164,1,3,0);xf('totP',165,1,3,0);xf('hpT',0,1,3,7);xf('hpTN',166,1,3,7);xf('hpTP',165,1,3,7);
   xf('jourH',49,9,5,4);xf('stA',49,6,6,5);xf('st',0,6,6,5);xf('stH',164,6,6,5);xf('stI',1,6,6,5);
   xf('kA',0,1,0,8,C);xf('kH',164,7,3,8,C);xf('kI',1,1,0,8,C);xf('k',0,0,0,8,C);xf('kHb',164,5,0,8,C);xf('kG',0,4,0,8,C);xf('kS',164,8,0,8,C);xf('kE',166,8,0,8,C);
   [7,8].forEach(function(fl,bi){[0,4,6].forEach(function(bd,ei){xf('j'+bi+ei+'t',0,0,fl,bd);xf('j'+bi+ei+'n',164,0,fl,bd);xf('j'+bi+ei+'b',0,1,fl,bd);});});
@@ -328,7 +328,7 @@ function xlsxBlob(sheets){var X='<?xml version="1.0" encoding="UTF-8" standalone
     var fz=s.freeze?'<sheetViews><sheetView workbookViewId="0"><pane ySplit="'+s.freeze+'" topLeftCell="A'+(s.freeze+1)+'" activePane="bottomLeft" state="frozen"/><selection pane="bottomLeft" activeCell="A'+(s.freeze+1)+'" sqref="A'+(s.freeze+1)+'"/></sheetView></sheetViews>':'';
     var mg=(s.merge||[]).length?'<mergeCells count="'+s.merge.length+'">'+s.merge.map(function(m){return'<mergeCell ref="'+m+'"/>';}).join('')+'</mergeCells>':'';
     var hasLogo=!!(logo&&s.logo);if(hasLogo)dr.push(i+1);
-    return{name:'xl/worksheets/sheet'+(i+1)+'.xml',x:X+'<worksheet xmlns="'+NS+'spreadsheetml/2006/main" xmlns:r="'+R+'">'+fz+cols+'<sheetData>'+out+'</sheetData>'+mg+'<pageMargins left="0.7" right="0.7" top="0.75" bottom="0.75" header="0.3" footer="0.3"/>'+(hasLogo?'<drawing r:id="rId1"/>':'')+'</worksheet>'};});
+    return{name:'xl/worksheets/sheet'+(i+1)+'.xml',x:X+'<worksheet xmlns="'+NS+'spreadsheetml/2006/main" xmlns:r="'+R+'">'+(s.paysage?'<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>':'')+fz+cols+'<sheetData>'+out+'</sheetData>'+mg+'<pageMargins left="0.7" right="0.7" top="0.75" bottom="0.75" header="0.3" footer="0.3"/>'+(s.paysage?'<pageSetup orientation="landscape" fitToWidth="1" fitToHeight="0"/>':'')+(hasLogo?'<drawing r:id="rId1"/>':'')+'</worksheet>'};});
   var CT='application/vnd.openxmlformats-officedocument.';
   var f=[{name:'[Content_Types].xml',x:X+'<Types xmlns="'+NS+'package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>'+(dr.length?'<Default Extension="png" ContentType="image/png"/>':'')+'<Override PartName="/xl/workbook.xml" ContentType="'+CT+'spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="'+CT+'spreadsheetml.styles+xml"/>'
       +(anyDyn?'<Override PartName="/xl/metadata.xml" ContentType="'+CT+'spreadsheetml.sheetMetadata+xml"/>':'')+sh.map(function(_,i){return'<Override PartName="/xl/worksheets/sheet'+(i+1)+'.xml" ContentType="'+CT+'spreadsheetml.worksheet+xml"/>';}).join('')
@@ -1622,24 +1622,77 @@ Comp.prototype.loadNiv=function(force){var self=this;if(!force&&this.nivL)return
     .catch(function(e){self.nivL='err';self.nivErr=/HTTP (404|400)/.test(String(e&&e.message))?'La base n’a pas encore la table des niveaux (migration du 30 novembre à appliquer).':'Lecture impossible : '+netMsg(e);self.update();});};
 function nivDernier(L){var o={},ordre=[];(L||[]).slice().sort(function(a,b){return String(b.date||'').localeCompare(String(a.date||''))||String(b.heure||'').localeCompare(String(a.heure||''));}).forEach(function(r){var k=String(r.site_id)+'|'+String(r.produit||'').toLowerCase();if(!o[k]){o[k]={der:r,prev:null};ordre.push(k);}else if(!o[k].prev&&r.date!==o[k].der.date)o[k].prev=r;});
   return ordre.map(function(k){return o[k];});}
-Comp.prototype.exportNiv=function(rows){var data=[['Site','Produit','Sur place','Unité','À réapprovisionner','Relevé le','Par','Relevé précédent'].map(function(h){return{v:h,s:1};})];
-  rows.forEach(function(r){data.push([r.site,r.produit,r._q==null?'':{v:r._q,s:3},r.unite,r.bas?'OUI':'',r._date,r.par,r.prev]);});
-  saveBlob(xlsxBlob([{name:'Niveaux',widths:[30,30,10,8,12,12,18,22],rows:data}]),'SoucyAquatik_NiveauxClients_'+iso(new Date())+'.xlsx');this.flash('Fichier Excel téléchargé');};
+/* Modèle commun à l'écran et à l'export : dernier niveau par site et produit, regroupé par client (site) et par produit */
+function nivModele(L,byId){var qn=function(v){return v==null||v===''?null:+v;};
+  var items=nivDernier(L).map(function(x){var r=x.der,p=x.prev,s=byId[String(r.site_id)],q=qn(r.quantite),pq=p?qn(p.quantite):null;
+    return{siteId:String(r.site_id),site:(s&&s.nom)||r.site_nom||String(r.site_id),produit:r.produit,unite:r.unite||'',q:q,bas:!!r.a_commander,date:r.date,heure:r.heure||'',par:r.tech_nom||r.tech||'',
+      prevQ:pq,prevDate:p?p.date:null,conso:q!=null&&pq!=null&&pq>q?Math.round((pq-q)*100)/100:null};});
+  var fr_=function(a,b){return String(a).localeCompare(String(b),'fr',{sensitivity:'base'});},bySite={},byProd={};
+  items.forEach(function(it){(bySite[it.siteId]=bySite[it.siteId]||{id:it.siteId,nom:it.site,items:[]}).items.push(it);
+    var k=it.produit.toLowerCase()+'|'+it.unite;(byProd[k]=byProd[k]||{nom:it.produit,unite:it.unite,items:[]}).items.push(it);});
+  var tri=function(a,b){return(b.bas-a.bas)||fr_(a.produit,b.produit)||fr_(a.site,b.site);};
+  var sites=Object.keys(bySite).map(function(k){var x=bySite[k];x.items.sort(tri);x.nBas=x.items.filter(function(i){return i.bas;}).length;
+    x.date=x.items.reduce(function(m,i){return i.date>m?i.date:m;},'');return x;}).sort(function(a,b){return(b.nBas>0)-(a.nBas>0)||fr_(a.nom,b.nom);});
+  var prods=Object.keys(byProd).map(function(k){var x=byProd[k];x.items.sort(function(a,b){return(b.bas-a.bas)||fr_(a.site,b.site);});x.nBas=x.items.filter(function(i){return i.bas;}).length;
+    var qs=x.items.filter(function(i){return i.q!=null;});x.total=qs.length?Math.round(qs.reduce(function(t,i){return t+i.q;},0)*100)/100:null;
+    x.basSites=x.items.filter(function(i){return i.bas;}).map(function(i){return i.site;});return x;}).sort(function(a,b){return(b.nBas-a.nBas)||fr_(a.nom,b.nom);});
+  return{items:items,sites:sites,prods:prods,nBas:items.filter(function(i){return i.bas;}).length,nSitesBas:sites.filter(function(x){return x.nBas;}).length};}
+function nivQ(q,u){return q==null?'—':String(q).replace('.',',')+(u?' '+u:'');}
+/* Export Excel de réapprovisionnement, dans la DA Soucy Aquatik (logo, bleu 004987, en-têtes pleins, sections par client) :
+   À livrer (client par client, seulement les produits « Bas ») · Par produit (totaux et sites à livrer) · Tous les niveaux (par client) */
+Comp.prototype.exportNiv=function(){var M=nivModele(Array.isArray(this.nivL)?this.nivL:[],(this.D&&this.D.byId)||{}),S=XLS.ix,c=function(v,st){return{v:v==null?'':v,s:S[st]};};
+  var auj=fdateLong(iso(new Date())),N=function(q){return q==null?c('—','txt'):q;},D=function(d){return c(d?fdate(d):'—','txt');};
+  var H=function(l){return l.map(function(h){return c(h,'th');});},sect=function(t,n){var r=[c(t,'sect')];for(var k=1;k<n;k++)r.push(c('','sect'));return r;};
+  // À livrer
+  var a=[[c('Réapprovisionnement chez les clients — à livrer','titre')],[c('Produits marqués « Bas » par les techniciens · dernier relevé de chaque produit · exporté le '+auj,'note')],[],
+    H(['Client / site','Produit','Sur place','Unité','Relevé le','Par','Relevé précédent','Consommé depuis'])];
+  var aS=M.sites.filter(function(x){return x.nBas;});
+  if(!aS.length)a.push([c('Aucun produit à réapprovisionner pour l’instant.','note')]);
+  aS.forEach(function(x){a.push(sect(x.nom+' — '+x.nBas+' produit'+(x.nBas>1?'s':'')+' à livrer',8));
+    x.items.filter(function(i){return i.bas;}).forEach(function(i){a.push([c(x.nom,'txt'),c(i.produit,'gras'),N(i.q),c(i.unite,'txt'),D(i.date),c(i.par,'txt'),c(i.prevQ==null?'—':nivQ(i.prevQ,i.unite)+' · '+fdate(i.prevDate),'txt'),i.conso==null?c('','txt'):i.conso]);});});
+  // Par produit
+  var b=[[c('Réapprovisionnement — vue par produit','titre')],[c('Une ligne par produit : combien de sites le suivent, combien sont à livrer, et le total encore sur place · exporté le '+auj,'note')],[],
+    H(['Produit','Unité','Sites suivis','À livrer (sites)','Total sur place','Sites à livrer'])];
+  M.prods.forEach(function(x){b.push([c(x.nom,'gras'),c(x.unite,'txt'),c(x.items.length,'int'),x.nBas?c(x.nBas,'totI'):c(0,'int'),N(x.total),c(x.basSites.join(', '),'txt')]);});
+  b.push([c('Total','tot'),c('','tot'),c(M.items.length,'totI'),c(M.nBas,'totI'),c('','tot'),c(M.nSitesBas+' site(s) à livrer','tot')]);
+  // Tous les niveaux
+  var t=[[c('Niveau des produits chez les clients — tous les sites','titre')],[c('Dernier niveau connu de chaque produit, client par client · exporté le '+auj,'note')],[],
+    H(['Client / site','Produit','Sur place','Unité','À réapprovisionner','Relevé le','Par','Relevé précédent','Consommé depuis'])];
+  M.sites.forEach(function(x){t.push(sect(x.nom+(x.nBas?' — '+x.nBas+' à livrer':''),9));
+    x.items.forEach(function(i){t.push([c(x.nom,'txt'),c(i.produit,i.bas?'gras':'txt'),N(i.q),c(i.unite,'txt'),c(i.bas?'OUI':'',i.bas?'gras':'txt'),D(i.date),c(i.par,'txt'),c(i.prevQ==null?'—':nivQ(i.prevQ,i.unite)+' · '+fdate(i.prevDate),'txt'),i.conso==null?c('','txt'):i.conso]);});});
+  var h={1:43.5};
+  saveBlob(xlsxBlob([{name:'À livrer',widths:[34,30,11,8,12,18,20,18],rows:a,freeze:4,merge:['A1:H1','A2:H2'],heights:h,logo:true,paysage:true},
+    {name:'Par produit',widths:[32,8,12,15,15,60],rows:b,freeze:4,merge:['A1:F1','A2:F2'],heights:h,logo:true,paysage:true},
+    {name:'Tous les niveaux',widths:[34,30,11,8,20,12,18,20,18],rows:t,freeze:4,merge:['A1:I1','A2:I2'],heights:h,logo:true,paysage:true}]),'SoucyAquatik_Reapprovisionnement_'+iso(new Date())+'.xlsx');
+  auditT(this,'EXPORT','niveaux_produits','xlsx');this.flash('Fichier Excel téléchargé');};
+/* Écran : chiffres clés, puis « Par produit » (défaut : une ligne par produit, sites à livrer, détail au clic) ou « Par client »
+   (sections repliables, celles à livrer ouvertes) — jamais une longue liste client après client. */
 Comp.prototype.nivVals=function(){var self=this,st=this.state;if(st.mod!=='niveaux')return{isNiveaux:false};if(!this.nivL)this.loadNiv();
-  var L=Array.isArray(this.nivL)?this.nivL:[],q=norm(st.nivQ),fil=st.nivFil||'tous',byId=(this.D&&this.D.byId)||{};
-  var qt=function(r){return r.quantite==null?'—':String(r.quantite).replace('.',',')+(r.unite?' '+r.unite:'');};
-  var all=nivDernier(L).map(function(x){var r=x.der,s=byId[String(r.site_id)];
-    return{site:(s&&s.nom)||r.site_nom||String(r.site_id),produit:r.produit,unite:r.unite||'',_q:r.quantite,_date:r.date,qte:qt(r),bas:!!r.a_commander,etat:r.a_commander?'À réapprovisionner':'',fw:r.a_commander?700:400,
-      date:fdate(r.date)+(r.heure?' · '+r.heure:''),par:r.tech_nom||r.tech||'—',prev:x.prev?qt(x.prev)+' · '+fdate(x.prev.date):'—'};});
-  all.sort(function(a,b){return(b.bas-a.bas)||a.site.localeCompare(b.site,'fr')||a.produit.localeCompare(b.produit,'fr');});
-  var nBas=all.filter(function(r){return r.bas;}).length,nSites={};all.forEach(function(r){nSites[r.site]=1;});
-  var rows=all.filter(function(r){return(fil==='tous'||r.bas)&&(!q||norm(r.site+' '+r.produit).indexOf(q)>=0);});
-  return{isNiveaux:true,nivQ:st.nivQ||'',onNivQ:function(e){self.setState({nivQ:e.target.value});},nivRows:rows,
-    nivFils:[['tous','Tous ('+all.length+')'],['bas','À réapprovisionner ('+nBas+')']].map(function(c){return Object.assign({label:c[1],go:function(){self.setState({nivFil:c[0]});}},segS(fil===c[0]));}),
-    nivSum:Object.keys(nSites).length+' site(s) · '+all.length+' produit(s) suivis',nivAlert:nBas?nBas+' produit(s) à réapprovisionner chez les clients':'',
-    nivLoading:this.nivL==='loading',nivErr:this.nivL==='err'?this.nivErr:'',nivNone:Array.isArray(this.nivL)&&!rows.length,
-    nivNoneTxt:all.length?'Aucun produit pour ce filtre.':'Aucun niveau noté pour l’instant. Les techniciens le notent dans sa-terrain, à la fin de la fiche (« Niveau des produits sur place »).',
-    nivExport:function(){self.exportNiv(rows);},nivReload:function(){self.loadNiv(true);}};};
+  var M=nivModele(Array.isArray(this.nivL)?this.nivL:[],(this.D&&this.D.byId)||{}),q=norm(st.nivQ),basOnly=!!st.nivBas,vue=st.nivVue||'prod',ouv=st.nivOuv||{};
+  var tog=function(k,def){var o=Object.assign({},self.state.nivOuv||{});o[k]=!((k in o)?o[k]:def);self.setState({nivOuv:o});};
+  var okIt=function(i){return(!basOnly||i.bas)&&(!q||norm(i.site+' '+i.produit).indexOf(q)>=0);};
+  var ligne=function(i,avecSite){return{site:i.site,produit:i.produit,qte:nivQ(i.q,i.unite),bas:i.bas,etat:i.bas?'À livrer':'',fw:i.bas?700:400,date:fdate(i.date)+(i.heure?' · '+i.heure:''),par:i.par||'—',
+    prev:i.prevQ==null?'—':nivQ(i.prevQ,i.unite)+' · '+fdate(i.prevDate),conso:i.conso==null?'':'−'+nivQ(i.conso,i.unite)};};
+  var prods=M.prods.map(function(x){var its=x.items.filter(okIt);if(!its.length)return null;var k='p|'+x.nom+'|'+x.unite,open=(k in ouv)?ouv[k]:false;
+    return{nom:x.nom,unite:x.unite||'',nSites:x.items.length+' site'+(x.items.length>1?'s':''),total:x.total==null?'—':nivQ(x.total,x.unite),bas:x.nBas>0,
+      basTxt:x.nBas?x.nBas+' à livrer : '+x.basSites.slice(0,4).join(', ')+(x.basSites.length>4?' et '+(x.basSites.length-4)+' autre(s)':''):'Rien à livrer',fw:x.nBas?700:400,
+      open:open,chev:open?'down':'right',toggle:function(){tog(k,false);},rows:open?its.map(function(i){return ligne(i);}):[]};}).filter(Boolean);
+  var sites=M.sites.map(function(x){var its=x.items.filter(okIt);if(!its.length)return null;var k='s|'+x.id,open=(k in ouv)?ouv[k]:x.nBas>0;
+    return{nom:x.nom,n:x.items.length+' produit'+(x.items.length>1?'s':''),date:'dernier relevé '+fdate(x.date),bas:x.nBas>0,basTxt:x.nBas?x.nBas+' à livrer':'',
+      open:open,chev:open?'down':'right',toggle:function(){tog(k,x.nBas>0);},rows:open?its.map(function(i){return ligne(i);}):[]};}).filter(Boolean);
+  var last=M.items.reduce(function(m,i){return i.date>m?i.date:m;},'');
+  return{isNiveaux:true,nivQ:st.nivQ||'',onNivQ:function(e){self.setState({nivQ:e.target.value});},
+    nivKpis:[{l:'Produits à livrer',v:M.nBas,s:M.nSitesBas+' client(s) concerné(s)'},{l:'Clients suivis',v:M.sites.length,s:M.items.length+' produit(s) suivis en tout'},
+      {l:'Produits différents',v:M.prods.length,s:'chez l’ensemble des clients'},{l:'Dernier relevé',v:last?fdate(last):'—',s:'noté dans sa-terrain'}],
+    nivVues:[['prod','Par produit'],['site','Par client']].map(function(c){return Object.assign({label:c[1],go:function(){self.setState({nivVue:c[0]});}},segS(vue===c[0]));}),
+    nivBasBtn:Object.assign({on:basOnly,label:basOnly?'✓ À livrer seulement':'À livrer seulement',go:function(){self.setState({nivBas:!basOnly});}},segS(basOnly)),
+    nivParProd:vue==='prod',nivParSite:vue==='site',nivProds:prods,nivSites:sites,
+nivOuvrirTout:function(){var o={};(vue==='prod'?M.prods.map(function(x){return'p|'+x.nom+'|'+x.unite;}):M.sites.map(function(x){return's|'+x.id;})).forEach(function(k){o[k]=true;});self.setState({nivOuv:Object.assign({},ouv,o)});},
+    nivFermerTout:function(){var o={};(vue==='prod'?M.prods.map(function(x){return'p|'+x.nom+'|'+x.unite;}):M.sites.map(function(x){return's|'+x.id;})).forEach(function(k){o[k]=false;});self.setState({nivOuv:Object.assign({},ouv,o)});},
+    nivAlert:M.nBas?M.nBas+' produit(s) à livrer chez '+M.nSitesBas+' client(s)':'',
+    nivLoading:this.nivL==='loading',nivErr:this.nivL==='err'?this.nivErr:'',nivNone:Array.isArray(this.nivL)&&!(vue==='prod'?prods:sites).length,
+    nivNoneTxt:M.items.length?'Aucun produit pour ce filtre.':'Aucun niveau noté pour l’instant. Les techniciens le notent dans sa-terrain, à la fin de la fiche (« Niveau des produits sur place »).',
+    nivExport:function(){self.exportNiv();},nivReload:function(){self.loadNiv(true);}};};
 Comp.prototype.stockVals=function(){var self=this,st=this.state,mod=st.mod,names=this.names();
   if(mod==='stock'&&!this.stk)this.loadStock('inv');if(mod==='flotte'&&!this.flt)this.loadStock('fl');
   var cat={};INV_CATS.forEach(function(c){cat[c[0]]=c[1];});var q=norm(st.stkQ),cf=st.stkCat||'tous';
