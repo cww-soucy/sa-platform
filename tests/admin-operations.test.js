@@ -39,23 +39,27 @@ test('bon de travail : modifier statut, tâches, techniciens et exigences (forma
   await page.close();
 });
 
-test('bon de travail : nouveau dossier sur 3 jours = 3 visites liées (groupe), colonnes réelles', async () => {
+test('bon de travail sur 3 jours (« Du … au … ») = UN bon + 2 journées de plus liées (wo_id), colonnes réelles', async () => {
   const { page, db } = await openApp(browser, srv.url, { app: 'admin', user: USER, tables: base() });
   await ready(page);
   await A(page, () => window.__admin.openFE('wo', null, {}));
   await field(page, 'Client').fill('Piscine Beta');
   assert.equal(await field(page, 'Site / adresse').inputValue(), '2 rue B, Lévis', 'adresse du site reprise');
   await dlg(page).getByRole('button', { name: 'Du … au …' }).click();
-  const d0 = iso(addDays(new Date(), 1)), d2 = iso(addDays(new Date(), 3));
+  // un lundi → mercredi (aucune fin de semaine, décochée d'avance)
+  const lun = (() => { const d = addDays(new Date(), 1); while (d.getDay() !== 1) d.setDate(d.getDate() + 1); return d; })();
+  const d0 = iso(lun), d1 = iso(addDays(lun, 1)), d2 = iso(addDays(lun, 2));
   await field(page, 'Du').fill(d0);
   await field(page, 'Au').fill(d2);
-  await dlg(page).getByText('3 éléments seront créés').waitFor();
+  await dlg(page).getByText(/1 bon de travail sur 3 journées/).waitFor();
   await dlg(page).getByRole('button', { name: 'Créer' }).click();
-  await toast(page, /3 bons de travail créés/);
+  await toast(page, /Bon de travail créé sur 3 journées/);
   const rows = db.rows('workorders').filter((x) => x.client === 'Piscine Beta' && x.id !== 'wo-other');
-  assert.equal(rows.length, 3);
-  assert.ok(rows[0].groupe_id && rows.every((r) => r.groupe_id === rows[0].groupe_id));
-  assert.deepEqual(rows.map((r) => r.date), [d0, iso(addDays(new Date(), 2)), d2]);
+  assert.equal(rows.length, 1, 'un seul bon de travail');
+  assert.equal(rows[0].date, d0);
+  assert.ok(!rows[0].groupe_id, 'pas une série récurrente');
+  const s = db.rows('planning_tasks').filter((t) => t.wo_id === rows[0].id).map((t) => t.date_debut).sort();
+  assert.deepEqual(s, [d1, d2]);
   await page.close();
 });
 
