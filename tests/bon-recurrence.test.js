@@ -76,7 +76,7 @@ test('Passer un bon temporaire en récurrence : dates, heures et techniciens cho
   v = await A(page, () => window.__admin.vals());
   assert.ok(!v.woRecShow);
   assert.ok(v.feHasSerie);
-  assert.match(v.woSerieNote, /s’appliquent aussi aux visites à venir/);
+  assert.match(v.woSerieNote, /s’appliquent aussi aux visites suivantes/);
   assert.deepEqual(errors, []);
   await page.close();
 });
@@ -94,7 +94,7 @@ test('Série : une tâche ajoutée sur une visite s’ajoute aux visites à veni
   await A(page, () => window.__admin.vals().onTaskIn({ target: { value: 'Vérifier la chloration' } }));
   await A(page, () => window.__admin.vals().addTask());
   await A(page, () => window.__admin.feSave());
-  await toast(page, /liste de tâches appliquée aussi aux 2 visites à venir/);
+  await toast(page, /appliqué aussi aux 2 visites suivantes/);
   const W = Object.fromEntries(db.rows('workorders').map((w) => [w.id, w]));
   const L = (id) => W[id].tasks.map((x) => [x.label, x.done]);
   assert.deepEqual(L('v-1'), [['Nettoyer le préfiltre', true], ['Vérifier la chloration', false]], 'coche de la visite gardée, nouvelle tâche ajoutée');
@@ -105,16 +105,18 @@ test('Série : une tâche ajoutée sur une visite s’ajoute aux visites à veni
   await page.close();
 });
 
-test('Série : enregistrer une visite sans toucher aux tâches ne réécrit pas les visites à venir', async () => {
+test('Série : enregistrer une visite sans toucher aux tâches ne réécrit pas les tâches des visites suivantes', async () => {
   const t = tables();
   const wo = t.workorders.find((w) => w.id === 'wo-mine'); wo.groupe_id = 'gS';
-  t.workorders.push({ id: 'v-1', client: 'Piscine Alpha', site: '', type: 'entretien', priorite: 'normal', status: 'ouvert', date: dans(7), assigne: 'kael', groupe_id: 'gS', tasks: [{ id: 'z', label: 'Autre', done: false }] });
+  t.workorders.push({ id: 'v-1', client: 'Piscine Alpha', site: '', type: 'entretien', priorite: 'normal', status: 'ouvert', date: dans(7), assigne: 'kael', groupe_id: 'gS', notes: '', tasks: [{ id: 'z', label: 'Autre', done: false }] });
   const { page, db, errors } = await openApp(browser, srv.url, { app: 'admin', user: ADMIN, tables: t });
   await ouvrirBon(page, 'wo-mine');
   await A(page, () => window.__admin.feSet('notes', 'note'));
   await A(page, () => window.__admin.feSave());
-  await toast(page, /^Bon de travail enregistré$/);
-  assert.deepEqual(db.rows('workorders').find((w) => w.id === 'v-1').tasks, [{ id: 'z', label: 'Autre', done: false }]);
+  await toast(page, /^Bon de travail enregistré — appliqué aussi à la visite suivante$/);
+  const v1 = db.rows('workorders').find((w) => w.id === 'v-1');
+  assert.deepEqual(v1.tasks, [{ id: 'z', label: 'Autre', done: false }], 'seul le champ changé (notes) est recopié');
+  assert.equal(v1.notes, 'note');
   assert.deepEqual(errors, []);
   await page.close();
 });
