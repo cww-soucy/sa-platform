@@ -114,3 +114,25 @@ test('page sondage : sans personnalisation ni lien, rien ne change (pas de bouto
   assert.equal(await page.locator('.card:visible').count(), 11);
   await page.close();
 });
+
+test('sa-admin : « Modifier » relit le sondage, une personnalisation faite entre-temps n’est pas écrasée', async () => {
+  const { page, db, errors } = await openApp(browser, srv.url, { app: 'admin', user: USER, tables: base() });
+  const sond = [{ slug: 'verone-2026', titre: 'Opérations quotidiennes', client: 'Jardins de Vérone', actif: true, created_at: '2026-11-30T12:00:00Z', avis_google: AVIS, config: {} }];
+  db.appels = [];
+  db.rpc.sondages_liste = () => sond.map((s) => Object.assign({ reponses: 0 }, JSON.parse(JSON.stringify(s))));
+  db.rpc.sondage_stats = () => [];
+  db.rpc.sondage_enregistrer = (b) => { db.appels.push(b); Object.assign(sond[0], { config: b.p_config || sond[0].config }); return sond[0]; };
+  await page.waitForFunction(() => window.__admin && window.__admin.D);
+  await page.evaluate(() => window.__admin.go('sondages'));
+  await zone(page).locator('[data-sondage="verone-2026"]').waitFor();
+  // personnalisation faite ailleurs après le chargement de la liste
+  sond[0].config = { questions: { q9: { options: ['Dépannage (urgences)', 'Rafraîchissement annuel'] } } };
+  await zone(page).getByRole('button', { name: 'Modifier' }).click();
+  await page.waitForFunction(() => /Rafraîchissement annuel$/.test(document.querySelector('[aria-label="Choix de la question q9"]')?.value || ''));
+  assert.equal(await zone(page).getByLabel('Choix de la question q9').inputValue(), 'Dépannage (urgences)\nRafraîchissement annuel');
+  await zone(page).getByRole('button', { name: 'Enregistrer' }).click();
+  await toast(page, /Sondage modifié/);
+  assert.deepEqual(db.appels.pop().p_config, { questions: { q9: { options: ['Dépannage (urgences)', 'Rafraîchissement annuel'] } } });
+  assert.deepEqual(errors, []);
+  await page.close();
+});

@@ -7109,7 +7109,12 @@ Comp.prototype.sondagesVals=function(){var self=this,st=this.state,D=this.D,k=st
     var url=sondUrl(S.slug),sp=sondSplit(S.client);
     so.v={titre:S.titre,client:S.client||'—',statut:S.actif?'ouvert aux réponses':'fermé',url:url,avis:S.avis_google||'',avisAbsent:!!this._soAvis&&!S.avis_google,
       copier:function(){(navigator.clipboard?navigator.clipboard.writeText(url):Promise.reject()).then(function(){self.flash('Lien copié');},function(){self.flash('Copie impossible : sélectionnez le lien et copiez-le');});},
-      modifier:function(){self.setState({soF:{slug:S.slug,titre:S.titre,client:sp.client,site:sp.site,actif:S.actif,avis:S.avis_google||avisDefaut(),cfg:sondCfgForm(S.config)}});},
+      /* « Modifier » relit le sondage dans la base avant d'ouvrir le formulaire : une liste chargée plus tôt dans l'onglet
+         ne doit pas écraser une personnalisation faite entre-temps (ailleurs ou par Claude) en enregistrant. */
+      modifier:function(){var ouvrir=function(X){var p=sondSplit(X.client);self.setState({soF:{slug:X.slug,titre:X.titre,client:p.client,site:p.site,actif:X.actif,avis:X.avis_google||avisDefaut(),cfg:sondCfgForm(X.config)}});};
+        rpc('sondages_liste',{p_cle:self.sondCle()}).then(function(rows){if(!Array.isArray(rows))throw new Error('liste');self.soListe=rows;
+          var X=rows.filter(function(r){return r.slug===S.slug;})[0];ouvrir(X||S);})
+         .catch(function(e){self.flash('Sondage non relu ('+netMsg(e)+') : réessayez avant de modifier');});},
       reutiliser:function(){self.setState({soF:{titre:S.titre,client:'',site:'',avis:S.avis_google||avisDefaut(),cfg:sondCfgForm(S.config)}});},
       basculer:function(){self.sondBasculer(S);},basculerLbl:S.actif?'Fermer le sondage':'Rouvrir le sondage',
       charge:rows===undefined,aucune:rows!==undefined&&!rs.length,hasQ:rs.length>0,questions:qs,choix:choix,verbatims:verb,
