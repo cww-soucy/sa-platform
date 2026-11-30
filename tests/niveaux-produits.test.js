@@ -1,0 +1,108 @@
+'use strict';
+// Niveau des produits sur place (2026-11-30) : sa-terrain note ce qui reste chez le client (quantité, « Bas »),
+// une ligne par produit dans niveaux_produits ; sa-admin › Produits chez les clients montre le dernier niveau connu.
+const { test, before, after } = require('node:test');
+const assert = require('node:assert/strict');
+const { startServer, openApp, launch, today } = require('./harness');
+const { base } = require('./fixtures');
+
+const USER = { id: 'kael', prenom: 'Kaël', nom: 'Test', role: 'technicien', dept: 'Terrain', tel: '', email: '' };
+const ADMIN = { id: 'cwweil', prenom: 'Bureau', nom: 'SA', role: 'admin', dept: 'Bureau', tel: '', email: '' };
+let browser, srv;
+before(async () => { browser = await launch(); srv = await startServer(); });
+after(async () => { await browser.close(); srv.close(); });
+
+function tables() {
+  const t = base();
+  t.types_bassin[1].produits = [['Hypochlorite de sodium 12 %', 'L', 0.5], ['Acide muriatique', 'L', 0.5]];
+  t.niveaux_produits = [];
+  return t;
+}
+async function auResume(page) {
+  await page.waitForFunction(() => window.__terrain && window.__terrain.syncAt && window.__terrain.nivOk());
+  await page.evaluate(() => { const t = window.__terrain; t.open('wo:wo-mine'); });
+  await page.evaluate(() => { const t = window.__terrain; t.vals().fields.forEach((f) => f.plus()); t.setStep(t.vals().cur.sid, 'resume'); });
+}
+
+test('terrain : niveau noté par produit, « Bas », une ligne par produit envoyée avec la fiche', async () => {
+  const { page, db, errors } = await openApp(browser, srv.url, { app: 'terrain', user: USER, tables: tables() });
+  await auResume(page);
+  await page.getByRole('heading', { name: 'Niveau des produits sur place' }).waitFor();
+  await page.getByLabel('Quantité sur place : Hypochlorite de sodium 12 %').fill('37,5');
+  await page.getByLabel('Quantité sur place : Hypochlorite de sodium 12 %').blur();
+  await page.getByRole('button', { name: 'Acide muriatique : à réapprovisionner' }).click();
+  assert.equal(await page.getByRole('button', { name: 'Acide muriatique : à réapprovisionner', pressed: true }).count(), 1);
+  // gardé si l'app est rechargée (même état que le reste de la fiche)
+  assert.deepEqual(await page.evaluate(() => window.__terrain.state.niv['1']), { 'Hypochlorite de sodium 12 %': { q: 37.5 }, 'Acide muriatique': { bas: true } });
+  await page.getByRole('button', { name: 'Valider et envoyer' }).click();
+  await page.waitForFunction(() => !window.__terrain._pend && JSON.parse(localStorage.getItem('sa_terrain_queue') || '[]').length === 0);
+  const rows = db.rows('niveaux_produits').sort((a, b) => a.produit.localeCompare(b.produit));
+  assert.equal(rows.length, 2);
+  assert.deepEqual(rows.map((r) => [r.produit, r.quantite, r.a_commander, r.unite, r.site_id, r.tech, r.date]),
+    [['Acide muriatique', null, true, 'L', '1', 'kael', today()], ['Hypochlorite de sodium 12 %', 37.5, false, 'L', '1', 'kael', today()]]);
+  const rel = db.rows('releves').find((x) => x.id !== 'r1');
+  assert.equal(rows[0].releve_id, rel.id);
+  assert.deepEqual(db.writes('niveaux_produits').filter((w) => w.rejected), [], 'colonnes acceptées par la base');
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+test('terrain : base pas encore migrée → section cachée, la fiche part quand même', async () => {
+  const { page, db, errors } = await openApp(browser, srv.url, { app: 'terrain', user: USER, tables: tables(), fail: { niveaux_produits: 404 } });
+  await page.waitForFunction(() => window.__terrain && window.__terrain.syncAt);
+  await page.waitForFunction(() => window.__terrain._nivOk === false);
+  await page.evaluate(() => { const t = window.__terrain; t.open('wo:wo-mine'); t.vals().fields.forEach((f) => f.plus()); t.setStep(t.vals().cur.sid, 'resume'); });
+  await page.getByRole('button', { name: 'Valider et envoyer' }).waitFor();
+  assert.equal(await page.getByRole('heading', { name: 'Niveau des produits sur place' }).count(), 0);
+  assert.equal(await page.evaluate(() => window.__terrain.vals().hasNiv), false);
+  await page.getByRole('button', { name: 'Valider et envoyer' }).click();
+  await page.waitForFunction(() => !window.__terrain._pend && JSON.parse(localStorage.getItem('sa_terrain_queue') || '[]').length === 0);
+  assert.equal(db.rows('releves').length, 2);
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+test('terrain : une ligne refusée (table retirée) ne bloque jamais les fiches suivantes', async () => {
+  const { page, db, errors } = await openApp(browser, srv.url, { app: 'terrain', user: USER, tables: tables() });
+  await auResume(page);
+  await page.getByLabel('Quantité sur place : Acide muriatique').fill('4');
+  await page.getByLabel('Quantité sur place : Acide muriatique').blur();
+  db.fail.niveaux_produits = 404;
+  await page.getByRole('button', { name: 'Valider et envoyer' }).click();
+  await page.waitForFunction(() => !window.__terrain._pend && JSON.parse(localStorage.getItem('sa_terrain_queue') || '[]').length === 0);
+  assert.equal(db.rows('releves').length, 2, 'fiche envoyée');
+  const attente = await page.evaluate(() => JSON.parse(localStorage.getItem('sa_terrain_niv_attente') || '[]'));
+  assert.equal(attente.length, 1, 'ligne gardée sur le téléphone');
+  assert.equal(attente[0].produit, 'Acide muriatique');
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+test('sa-admin : Produits chez les clients — dernier niveau par site et produit, relevé précédent, filtre « À réapprovisionner »', async () => {
+  const t = tables();
+  t.niveaux_produits = [
+    { id: 'n1', site_id: '1', site_nom: 'Piscine Alpha', produit: 'Hypochlorite de sodium 12 %', unite: 'L', quantite: 60, a_commander: false, date: '2026-11-20', heure: '10:00', tech: 'kael', tech_nom: 'Kaël Test' },
+    { id: 'n2', site_id: '1', site_nom: 'Piscine Alpha', produit: 'Hypochlorite de sodium 12 %', unite: 'L', quantite: 22.5, a_commander: false, date: '2026-11-27', heure: '10:00', tech: 'kael', tech_nom: 'Kaël Test' },
+    { id: 'n3', site_id: '2', site_nom: 'Piscine Beta', produit: 'Acide muriatique', unite: 'L', quantite: null, a_commander: true, date: '2026-11-27', heure: '14:00', tech: 'kael2', tech_nom: 'Autre Tech' },
+  ];
+  const { page, errors } = await openApp(browser, srv.url, { app: 'admin', user: ADMIN, tables: t });
+  await page.getByRole('button', { name: 'Produits chez les clients' }).click();
+  await page.getByText('1 produit(s) à réapprovisionner chez les clients').waitFor();
+  const lignes = await page.locator('table tbody tr').allInnerTexts();
+  assert.equal(lignes.length, 2, 'un seul rang par site et produit');
+  assert.match(lignes[0], /Piscine Beta\s+Acide muriatique\s+—\s+À réapprovisionner/);
+  assert.match(lignes[1], /Piscine Alpha\s+Hypochlorite de sodium 12 %\s+22,5 L/);
+  assert.match(lignes[1], /60 L · 20 nov/);
+  await page.getByRole('button', { name: 'À réapprovisionner (1)' }).click();
+  assert.equal(await page.locator('table tbody tr').count(), 1);
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+test('sa-admin : base pas encore migrée → message clair, rien ne casse', async () => {
+  const { page, errors } = await openApp(browser, srv.url, { app: 'admin', user: ADMIN, tables: tables(), fail: { niveaux_produits: 404 } });
+  await page.getByRole('button', { name: 'Produits chez les clients' }).click();
+  await page.getByText(/migration du 30 novembre à appliquer/).waitFor();
+  assert.deepEqual(errors, []);
+  await page.close();
+});

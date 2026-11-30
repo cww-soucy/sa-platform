@@ -313,3 +313,26 @@ test('MIGRATION_2026-11-30_sondages_acces_avis_google : admin/superviseur connec
   assert.ok(as(null, `insert into sondage_reponses(sondage_slug,nom,extra) values ('levis','Client','{"a1":"Oui"}')`, db).ok);
   assert.deepEqual(lignes(as('cwweil', `select extra->>'a1' from sondage_stats('levis', null)`, db)), ['Oui']);
 });
+
+test('MIGRATION_2026-11-30_niveaux_produits : le technicien écrit ses lignes, l’équipe lit, la supervision corrige, la clé publique rien', { skip }, () => {
+  const db = 'niveaux';
+  assert.ok(psql(`create database ${db}`, { db: 'postgres' }).ok);
+  assert.ok(psql('', { db, file: 'production.sql', cwd: path.join(__dirname, 'sql') }).ok);
+  assert.ok(psql(`insert into comptes(id,prenom,nom,role) values ('cwweil','Charles','W','admin'),('kael','Kaël','T','employe'),('autre','A','T','employe'),('chef','Chef','S','superviseur'),('vieux','V','X','employe');
+    update comptes set statut='inactif' where id='vieux';`, { db }).ok);
+  assert.ok(psql('', { db, file: 'docs/sql/SECURISATION_ETAPE3_PREPARATION.sql' }).ok);
+  let r = psql('', { db, file: 'docs/sql/MIGRATION_2026-11-30_niveaux_produits.sql' });
+  assert.ok(r.ok, r.err);
+  assert.ok(psql('', { db, file: 'docs/sql/MIGRATION_2026-11-30_niveaux_produits.sql' }).ok, 'réexécutable');
+  const ligne = (id, tech, q) => `insert into niveaux_produits(id,site_id,produit,unite,quantite,a_commander,date,tech) values ('${id}','1','Acide muriatique','L',${q},false,'2026-11-30','${tech}')
+    on conflict (id) do update set quantite = excluded.quantite`;
+  assert.ok(as('kael', ligne('n1', 'kael', 4), db).ok, 'technicien : sa ligne');
+  assert.ok(as('kael', ligne('n1', 'kael', 3.5), db).ok, 'technicien : refaire la fiche le même jour remplace sa ligne');
+  assert.ok(refuse(as('kael', ligne('n2', 'autre', 1), db)), 'technicien : pas au nom d’un autre');
+  assert.ok(refuse(as('vieux', ligne('n3', 'vieux', 1), db)), 'compte inactif : refusé');
+  assert.deepEqual(lignes(as('autre', `select id || '=' || quantite from niveaux_produits`, db)), ['n1=3.5'], 'l’équipe lit');
+  assert.deepEqual(lignes(as('kael', `with x as (delete from niveaux_produits returning 1) select count(*) from x`, db)), ['0'], 'technicien : ne supprime pas');
+  assert.deepEqual(lignes(as('chef', `with x as (update niveaux_produits set a_commander = true returning 1) select count(*) from x`, db)), ['1'], 'superviseur : corrige');
+  assert.ok(refuse(as(null, `select * from niveaux_produits`, db)), 'clé publique : refusé');
+  assert.deepEqual(lignes(psql(`begin; set local role service_role; select count(*) from niveaux_produits; commit;`, { db })), ['1'], 'fonctions serveur : lecture');
+});

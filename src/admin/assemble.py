@@ -584,8 +584,18 @@ FLT=('<sc-if value="{{ isFlotte }}"><div style="display:flex;flex-direction:colu
   +CARD('<table class="table" style="font-size:14px"><thead><tr>'+TH%('padding-left:18px','Véhicule')+TH%('','Plaque')+TH%('','Année')+TH%('','Couleur')+TH%('text-align:right','Kilométrage')+TH%('','Assigné à')+TH%('','')+'</tr></thead><tbody>'
   '<sc-for list="{{ fRows }}" as="r"><tr><td style="padding:var(--sa-row,10px) 8px var(--sa-row,10px) 18px;font-weight:600">{{ r.nom }}</td>'+TD%('','{{ r.plaque }}')+TD%('','{{ r.annee }}')+TD%('','{{ r.couleur }}')+TD%('text-align:right','{{ r.km }}')+TD%('','{{ r.assigne }}')
   +OPENTD+'</tr></sc-for></tbody></table>','overflow-x:auto')+'</div></sc-if>\n')
+NIVX=('<sc-if value="{{ isNiveaux }}"><div style="display:flex;flex-direction:column;gap:14px">'
+  '<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><input class="input" type="search" placeholder="Rechercher un site ou un produit…" value="{{ nivQ }}" onInput="{{ onNivQ }}" aria-label="Rechercher un site ou un produit" style="max-width:320px">'
+  '<span style="font-size:14px">{{ nivSum }}</span><span style="flex:1"></span><button class="btn btn-secondary" onClick="{{ nivReload }}">Actualiser</button><button class="btn btn-secondary" onClick="{{ nivExport }}" style="gap:8px"><sa-i n="download" s="17"></sa-i>Excel</button></div>'
+  +SEG('nivFils')
+  +'<sc-if value="{{ nivLoading }}"><div>Chargement…</div></sc-if><sc-if value="{{ nivErr }}"><div role="alert" style="padding:10px 14px;border:2px solid var(--color-accent-900)">{{ nivErr }}</div></sc-if>'
+  '<sc-if value="{{ nivAlert }}"><div role="status" style="padding:10px 14px;border:2px solid var(--color-accent-900);font-weight:600">{{ nivAlert }}</div></sc-if>'
+  '<sc-if value="{{ nivNone }}"><div style="font-size:15px;border:1px dashed var(--color-text);padding:14px">{{ nivNoneTxt }}</div></sc-if>'
+  +CARD('<table class="table" style="font-size:14px"><thead><tr>'+TH%('padding-left:18px','Site')+TH%('','Produit')+TH%('text-align:right','Sur place')+TH%('','')+TH%('','Relevé le')+TH%('','Par')+TH%('','Relevé précédent')+'</tr></thead><tbody>'
+  '<sc-for list="{{ nivRows }}" as="r"><tr><td style="padding:var(--sa-row,10px) 8px var(--sa-row,10px) 18px;font-weight:600">{{ r.site }}</td>'+TD%('font-weight:{{ r.fw }}','{{ r.produit }}')+TD%('text-align:right;font-weight:{{ r.fw }}','{{ r.qte }}')+TD%('font-weight:700','{{ r.etat }}')
+  +TD%('','{{ r.date }}')+TD%('','{{ r.par }}')+TD%('','{{ r.prev }}')+'</tr></sc-for></tbody></table>','overflow-x:auto')+'</div></sc-if>\n')
 bs=block(M,'isStats')
-if bs: M=M.replace(bs,bs+STK+FLT,1)
+if bs: M=M.replace(bs,bs+STK+NIVX+FLT,1)
 else: print('!! ancre isStats (Stock)')
 SE=WRAP('seOpen','seCloseBg',DLGHEAD('seTitle','seClose')
   +IF('seInv',FL('Nom du produit',INP('sNom.v','sNom.on'))

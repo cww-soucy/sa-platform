@@ -537,5 +537,24 @@
     "actif",
     "updated_by",
     "updated_at"
+  ],
+  "niveaux_produits": [
+    "id",
+    "site_id",
+    "site_nom",
+    "bassin_id",
+    "produit",
+    "unite",
+    "quantite",
+    "a_commander",
+    "note",
+    "date",
+    "heure",
+    "tech",
+    "tech_nom",
+    "releve_id",
+    "source",
+    "created_at",
+    "updated_at"
   ]
 }
