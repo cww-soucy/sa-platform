@@ -20,8 +20,12 @@ function tables() {
 }
 async function auResume(page) {
   await page.waitForFunction(() => window.__terrain && window.__terrain.syncAt && window.__terrain.nivOk());
+  // la tournée (bons du jour) arrive après les sites : attendre que la fiche soit vraiment ouverte avant d'aller au Résumé
+  await page.waitForFunction(() => window.__terrain.jobs.some((j) => j.id === 'wo:wo-mine'));
   await page.evaluate(() => { const t = window.__terrain; t.open('wo:wo-mine'); });
+  await page.waitForFunction(() => { const v = window.__terrain.vals(); return v.cur && v.cur.sid && v.fields.length > 0; });
   await page.evaluate(() => { const t = window.__terrain; t.vals().fields.forEach((f) => f.plus()); t.setStep(t.vals().cur.sid, 'resume'); });
+  await page.waitForFunction(() => window.__terrain.vals().stResume);
 }
 
 test('terrain : niveau noté par produit, « Bas », une ligne par produit envoyée avec la fiche', async () => {
@@ -50,8 +54,10 @@ test('terrain : niveau noté par produit, « Bas », une ligne par produit envoy
 test('terrain : base pas encore migrée → section cachée, la fiche part quand même', async () => {
   const { page, db, errors } = await openApp(browser, srv.url, { app: 'terrain', user: USER, tables: tables(), fail: { niveaux_produits: 404 } });
   await page.waitForFunction(() => window.__terrain && window.__terrain.syncAt);
-  await page.waitForFunction(() => window.__terrain._nivOk === false);
-  await page.evaluate(() => { const t = window.__terrain; t.open('wo:wo-mine'); t.vals().fields.forEach((f) => f.plus()); t.setStep(t.vals().cur.sid, 'resume'); });
+  await page.waitForFunction(() => window.__terrain._nivOk === false && window.__terrain.jobs.some((j) => j.id === 'wo:wo-mine'));
+  await page.evaluate(() => window.__terrain.open('wo:wo-mine'));
+  await page.waitForFunction(() => { const v = window.__terrain.vals(); return v.cur && v.cur.sid && v.fields.length > 0; });
+  await page.evaluate(() => { const t = window.__terrain; t.vals().fields.forEach((f) => f.plus()); t.setStep(t.vals().cur.sid, 'resume'); });
   await page.getByRole('button', { name: 'Valider et envoyer' }).waitFor();
   assert.equal(await page.getByRole('heading', { name: 'Niveau des produits sur place' }).count(), 0);
   assert.equal(await page.evaluate(() => window.__terrain.vals().hasNiv), false);
