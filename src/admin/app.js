@@ -675,6 +675,47 @@ Comp.prototype.feDates=function(){var fe=this.state.fe,w=fe.when;if(fe.id)return
   if(w.mode==='jour')return[w.debut];
   if(w.mode==='plage'){if(!w.fin||w.fin<w.debut)return[];var out=[],d=new Date(w.debut+'T12:00:00'),e=new Date(w.fin+'T12:00:00');for(;d<=e&&out.length<120;d.setDate(d.getDate()+1))out.push(iso(d));return out;}
   return occurrences({debut:w.debut,fin:w.fin,rec:w.rec,jours:w.jours}).map(iso);};
+function woBody(f,now){return{client:String(f.client).trim(),site:String(f.site||'').trim(),odt:String(f.odt||'').trim(),type:f.type,priorite:f.priorite,status:f.status,assignes:f.assignes,assigne:f.assignes.join(', '),descr:String(f.descr||'').trim(),notes:String(f.notes||'').trim(),
+    tasks:f.tasks,files:f.files,req_bassin:!!f.req_bassin,req_photo:!!f.req_photo,req_notes:!!f.req_notes,heure_debut:f.heure_debut||'',heure_fin:f.heure_fin||'',ordre:ordreNum(f.ordre),updated_at:now};}
+/* Tâches d'un bon = critères obligatoires de CHAQUE visite : une visite à venir reçoit la liste du bon, toutes à refaire
+   (seules les tâches déjà cochées sur cette visite-là gardent leur coche). */
+function tachesVisite(liste,deja){var fait={};(Array.isArray(deja)?deja:[]).forEach(function(t){if(t&&typeof t==='object'&&t.done)fait[t.id?'i:'+t.id:'l:'+t.label]=1;});
+  return(liste||[]).map(function(t){return{id:t.id||Date.now().toString(36)+Math.random().toString(36).slice(2,6),label:t.label,done:!!(fait['i:'+t.id]||fait['l:'+t.label])};});}
+function memesTaches(a,b){var k=function(L){return JSON.stringify((L||[]).map(function(t){return[t.id||'',t.label];}));};return k(a)===k(b);}
+/* Série d'un bon : la liste de tâches modifiée sur une visite s'applique aussi aux visites à venir encore ouvertes */
+Comp.prototype.tachesSerie=function(f,now){if(!f.groupe_id)return Promise.resolve(0);
+  return get('workorders?groupe_id=eq.'+encodeURIComponent(f.groupe_id)+'&status=in.(ouvert,en_cours)&date=gt.'+f.date+'&select=id,date,tasks').then(function(r){r=r.filter(function(w){return w.date>f.date;});
+    return Promise.all(r.map(function(w){var ts=w.tasks;if(typeof ts==='string'){try{ts=JSON.parse(ts);}catch(e){ts=[];}}
+      return rest('PATCH','workorders?id=eq.'+encodeURIComponent(w.id),{tasks:tachesVisite(f.tasks,ts),updated_at:now},'return=minimal');})).then(function(){return r.length;});});};
+/* Bon de travail temporaire (un seul jour) → bon récurrent : le bon devient la 1re visite d'une série (groupe_id) et chaque
+   visite suivante est un bon à part entière (dates, heures et techniciens choisis ici, liste de tâches à refaire à chaque visite). */
+Comp.prototype.feRecOuvrir=function(){var fe=this.state.fe;if(!fe||fe.kind!=='wo'||!fe.id||fe.f.groupe_id)return;var f=fe.f,d=f.date||iso(new Date()),j={};j[new Date(d+'T12:00:00').getDay()]=true;
+  this.setState({fe:Object.assign({},fe,{rec:fe.rec?null:{debut:iso(addDays(new Date(d+'T12:00:00'),7)),fin:'',rec:'hebdo',jours:j,hd:f.heure_debut||'',hf:f.heure_fin||'',techs:(f.assignes||[]).slice()}})});};
+Comp.prototype.feRecSet=function(o){var fe=this.state.fe;if(fe&&fe.rec)this.setState({fe:Object.assign({},fe,{rec:Object.assign({},fe.rec,o)})});};
+Comp.prototype.feRecDates=function(){var fe=this.state.fe,r=fe&&fe.rec;if(!r||!r.debut||!r.fin||r.fin<r.debut)return[];var d0=fe.f.date;
+  return occurrences({debut:r.debut,fin:r.fin,rec:r.rec,jours:r.jours||{}}).map(iso).filter(function(d){return d!==d0;});};
+Comp.prototype.feRecurrence=function(){var self=this,fe=this.state.fe;if(!fe||fe.kind!=='wo'||!fe.id||fe.busy||!fe.rec||fe.f.groupe_id)return;var f=fe.f,r=fe.rec;
+  if(!String(f.client).trim()){this.flash('Le client est requis');return;}
+  if(!r.debut||!r.fin){this.flash('Choisissez la prochaine visite et la date de fin de la récurrence');return;}
+  if(r.fin<r.debut){this.flash('La date de fin doit suivre la prochaine visite');return;}
+  if(r.hd&&r.hf&&r.hf<=r.hd){this.flash('L’heure de fin doit suivre l’heure de début');return;}
+  if(!(r.techs||[]).length){this.flash('Choisissez au moins un technicien pour les visites');return;}
+  var dates=this.feRecDates();if(!dates.length){this.flash('Aucune visite dans cette période : vérifiez les jours et les dates');return;}
+  var hivWo=f.type==='hivernement',hivSite=hivWo?this.siteDuWo(f):null;
+  if(hivWo&&(!String(f.odt||'').trim()||!hivSite)){this.flash('Hivernement : ODT et site connu requis');return;}
+  var now=nowIso(),gid='g'+Date.now().toString(36),names=this.names(),body=Object.assign(woBody(f,now),{groupe_id:gid});
+  var rid=function(){return'adm-'+Date.now().toString(36)+Math.random().toString(36).slice(2,7);};
+  var rows=dates.map(function(d){return Object.assign({},body,{id:rid(),date:d,status:'ouvert',assignes:r.techs.slice(),assigne:r.techs.join(', '),heure_debut:r.hd||'',heure_fin:r.hf||'',
+    tasks:tachesVisite(f.tasks,[]),files:[],created_at:now,created_by:self.user.id});});
+  this.setState({fe:Object.assign({},fe,{busy:true})});
+  woEcrire(function(b){return rest('PATCH','workorders?id=eq.'+encodeURIComponent(fe.id),b);},body).then(function(x){if(!x.length)throw new Error('bon introuvable');
+      return woEcrire(function(b){return postRows('workorders',b);},rows);})
+    .then(function(ins){auditT(self,'MODIFICATION','workorders',fe.id,{action:'passe_en_recurrence',groupe_id:gid,visites:ins.length,freq:r.rec,fin:r.fin,techs:r.techs.map(function(i){return names[i]||i;}).join(', ')});
+      ins.forEach(function(w){auditT(self,'CREATION','workorders',w.id,{action:'visite_recurrente',groupe_id:gid});});
+      var msg='Bon passé en récurrence : '+ins.length+' visite'+(ins.length>1?'s':'')+' ajoutée'+(ins.length>1?'s':'')+' jusqu’au '+fdate(r.fin);
+      return(hivWo?ins.reduce(function(p,w){return p.then(function(acc){return self.ceduleHiv(w,hivSite,true).then(function(m){return acc||m;});});},Promise.resolve('')):Promise.resolve('')).then(function(m){
+        self.pl={};self._pl={};self.rng={};self.series=null;self.setState({fe:null});self.flash(msg+m);return self.load().then(function(){self.update();});});})
+    .catch(function(e){var cur=self.state.fe;if(cur)self.setState({fe:Object.assign({},cur,{busy:false})});self.flash('Échec de la récurrence : '+netMsg(e));});};
 Comp.prototype.feSave=function(){var self=this,fe=this.state.fe;if(!fe||fe.busy||fe.loading)return;var f=fe.f,k=fe.kind,tb=FE_KIND[k][0],now=new Date().toISOString(),D=this.D,names=this.names();
   var nm=function(ids){return ids.map(function(i){return names[i]||i;}).join(', ');};
   if(k==='wo'&&!String(f.client).trim()){this.flash('Le client est requis');return;}
@@ -688,8 +729,7 @@ Comp.prototype.feSave=function(){var self=this,fe=this.state.fe;if(!fe||fe.busy|
   if(String(f.ordre||'').trim()&&!ordreNum(f.ordre)){this.flash('L’ordre doit être un nombre : 1, 2, 3…');return;}
   var site=D.sites.filter(function(s){return norm(s.nom)===norm(k==='pt'?f.site_nom:f.client);})[0]||(f.site_id&&D.byId[f.site_id])||null;
   var body;
-  if(k==='wo')body={client:String(f.client).trim(),site:String(f.site||'').trim(),odt:String(f.odt||'').trim(),type:f.type,priorite:f.priorite,status:f.status,assignes:f.assignes,assigne:f.assignes.join(', '),descr:String(f.descr||'').trim(),notes:String(f.notes||'').trim(),
-    tasks:f.tasks,files:f.files,req_bassin:!!f.req_bassin,req_photo:!!f.req_photo,req_notes:!!f.req_notes,heure_debut:f.heure_debut||'',heure_fin:f.heure_fin||'',ordre:ordreNum(f.ordre),updated_at:now};
+  if(k==='wo')body=woBody(f,now);
   else if(k==='plan')body={client:String(f.client||'').trim(),addr:String(f.addr||'').trim()||(site?site.addr:''),site_id:site?site.id:(f.site_id||null),heure:f.heure||'',heure_fin:f.heure_fin||'',ordre:ordreNum(f.ordre),emps:f.emps,emp:f.emps.join(', '),type:f.type,descr:String(f.descr||'').trim(),notes:String(f.notes||''),wo_id:f.wo_id||null,status:f.status||'assigned',updated_at:now};
   else body={titre:String(f.titre).trim(),descr:String(f.descr||'').trim(),emp:f.emps.join(', '),emp_nom:nm(f.emps),site_id:site?site.id:'',site_nom:site?site.nom:String(f.site_nom||'').trim(),heure_debut:f.heure_debut||'',heure_fin:f.heure_fin||'',ordre:ordreNum(f.ordre),statut:f.statut,updated_at:now};
   var done=function(msg){self.pl={};self._pl={};self.setState({fe:null});self.flash(msg);return self.load().then(function(){self.update();});};
@@ -700,7 +740,9 @@ Comp.prototype.feSave=function(){var self=this,fe=this.state.fe;if(!fe||fe.busy|
       .then(function(rows){if(!rows.length)throw new Error('élément introuvable');auditT(self,'MODIFICATION',tb,fe.id);
         /* Bon prolongé : ses journées de plus suivent le client du bon ; leurs techniciens et heures restent ceux de chaque journée */
         if(k==='wo'&&(fe.suite||[]).some(function(t){return t.descr===SUITE_DESCR;}))rest('PATCH','planning_tasks?wo_id=eq.'+encodeURIComponent(fe.id)+'&descr=eq.'+encodeURIComponent(SUITE_DESCR),{titre:body.client,site_nom:(hivSite||self.siteDuWo(f)||{}).nom||body.client,updated_at:now},'return=minimal').catch(function(){});
-        return(hivWo?self.ceduleHiv(rows[0],hivSite):Promise.resolve('')).then(function(m){return done(FE_KIND[k][1]+' enregistré'+(k==='pt'?'e':'')+m);});}).catch(fail);return;}
+        var serie=(k==='wo'&&f.groupe_id&&!memesTaches(f.tasks,(fe.orig||{}).tasks))?self.tachesSerie(f,now).catch(function(){return -1;}):Promise.resolve(0);
+        return serie.then(function(n){var ms=n>0?' — liste de tâches appliquée aussi aux '+n+' visite'+(n>1?'s':'')+' à venir':n<0?' — ⚠️ tâches non recopiées sur les visites à venir':'';
+          return(hivWo?self.ceduleHiv(rows[0],hivSite):Promise.resolve('')).then(function(m){return done(FE_KIND[k][1]+' enregistré'+(k==='pt'?'e':'')+ms+m);});});}).catch(fail);return;}
   var dates=this.feDates();if(!dates.length){this.setState({fe:Object.assign({},fe,{busy:false})});this.flash('Choisissez la ou les dates');return;}
   var rid=function(){return'adm-'+Date.now().toString(36)+Math.random().toString(36).slice(2,7);},rows=[],gid=dates.length>1?('g'+Date.now().toString(36)):null;
   if(k==='pt'&&fe.when.mode==='plage'){dates=[fe.when.debut];}
@@ -784,6 +826,16 @@ Comp.prototype.feVals=function(){var self=this,fe=this.state.fe,D=this.D;if(!fe)
     feCanDel:!isNew,feDel1Lbl:fe.confirm===1?'Confirmer la suppression':'Supprimer',feDel1:function(){self.feDelete(1);},
     feHasSerie:!isNew&&((k==='wo'&&!!f.groupe_id)||(k==='pt'&&!!(f.recurrence&&f.recurrence.serie))),feDel2Lbl:fe.confirm===2?'Confirmer : supprimer les à venir':'Supprimer les à venir de la série',feDel2:function(){self.feDelete(2);},
     fePrint:function(){self.printWO();},canPrint:k==='wo'&&!isNew,
+    woRecShow:k==='wo'&&!isNew&&!f.groupe_id&&!woDone(f.status),woRecOpen:!!fe.rec,woRecToggle:function(){self.feRecOuvrir();},woRecToggleLbl:fe.rec?'Annuler la récurrence':'Passer ce bon en récurrence',
+    woSerieNote:k==='wo'&&!isNew&&!!f.groupe_id?'Visite d’une série récurrente : les tâches ajoutées ou retirées ici s’appliquent aussi aux visites à venir de la série. Elles sont obligatoires à chaque visite.':'',
+    rDebut:(fe.rec||{}).debut||'',onRDebut:function(e){self.feRecSet({debut:e.target.value});},rFin:(fe.rec||{}).fin||'',onRFin:function(e){self.feRecSet({fin:e.target.value});},
+    rHD:(fe.rec||{}).hd||'',onRHD:function(e){self.feRecSet({hd:e.target.value});},rHF:(fe.rec||{}).hf||'',onRHF:function(e){self.feRecSet({hf:e.target.value});},
+    rFreq:[['hebdo','Chaque semaine'],['bihebdo','Aux 2 semaines']].map(function(x){return Object.assign({label:x[1],go:function(){self.feRecSet({rec:x[0]});}},segS((fe.rec||{}).rec===x[0]));}),
+    rJours:DLd.map(function(x){return Object.assign({l:x[0],go:function(){var j=Object.assign({},self.state.fe.rec.jours);j[x[1]]=!j[x[1]];self.feRecSet({jours:j});}},segS(!!((fe.rec||{}).jours||{})[x[1]]));}),
+    rTechs:fe.rec?techs.map(function(c){var on=fe.rec.techs.indexOf(c.id)>=0;return{l:(c.prenom+' '+c.nom).trim(),box:on?'var(--color-text)':'transparent',on:on,go:function(){var cur=self.state.fe.rec.techs.slice(),i=cur.indexOf(c.id);if(i>=0)cur.splice(i,1);else cur.push(c.id);self.feRecSet({techs:cur});}};}):[],
+    rCount:fe.rec?(function(){var L=self.feRecDates();return L.length?L.length+' visite'+(L.length>1?'s':'')+' ser'+(L.length>1?'ont':'a')+' ajoutée'+(L.length>1?'s':'')+' : '+L.slice(0,6).map(fdate).join(', ')+(L.length>6?'…':''):'Choisissez la prochaine visite, la date de fin et les jours.';})():'',
+    rNbTaches:(f.tasks||[]).length?(f.tasks.length+' tâche'+(f.tasks.length>1?'s':'')+' obligatoire'+(f.tasks.length>1?'s':'')+' à chaque visite (à cocher avant de dépuncher).'):'Aucune tâche sur ce bon : ajoutez-en plus bas pour les rendre obligatoires à chaque visite.',
+    rCreer:function(){self.feRecurrence();},rCreerLbl:fe.busy?'Création…':'Créer la série',
     woSuiteShow:k==='wo'&&!isNew,woSuiteLoading:k==='wo'&&!isNew&&!fe.suite,woSuiteReady:k==='wo'&&!isNew&&!!fe.suite,
     woSuite:k==='wo'&&!isNew&&fe.suite?(function(){var L=[{l:'Jour 1 · '+jourTxt(f.date)+' — date du bon',sous:'Techniciens du jour 1 : ceux du bon, plus bas. Date et heures enregistrées dès qu’on les change.',hasSous:true,edit0:true,d:f.date||'',hd:f.heure_debut||'',hf:f.heure_fin||'',onD:function(e){self.feJour1({date:e.target.value});},onHD:function(e){self.feJour1({heure_debut:e.target.value||''});},onHF:function(e){self.feJour1({heure_fin:e.target.value||''});},canDel:false,edit:false,techs:[],del:function(){}}],n=1,
       cpt=D.comptes.filter(function(c){return estAssignable(c)&&D.statut[c.id]!=='inactif';});

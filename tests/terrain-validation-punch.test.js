@@ -1,7 +1,7 @@
 'use strict';
 // sa-terrain — validation du punch à la fermeture / changement de site (2026-11-09) :
-//  • site avec des tâches demandées non faites → avertissement + « Terminer quand même » (forcé) ;
-//    le punch fermé est forceValide + à valider (le superviseur le voit).
+//  • site avec des tâches du bon non cochées → dépunch REFUSÉ (tâches obligatoires, 30/11/2026) :
+//    plus de « Terminer quand même » ; la personne est menée aux tâches.
 //  • site sans tâche manquante → le punch se ferme auto-validé.
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
@@ -28,25 +28,44 @@ const tasksDeSite = (page, siteId) => page.evaluate((sid) => {
   return (d[i].tasks || []).map((t) => ({ lieu: t.lieu, siteId: t.siteId, active: !!t.active, force: !!t.forceValide, pend: !!t.pendingValidation, auto: !!t.autoValide }));
 }, siteId);
 
-test('changement de site avec tâche non faite : avertit, puis « terminer quand même » force la validation', async () => {
+test('tâches du bon OBLIGATOIRES : impossible de dépuncher (changement de site ou fin de journée) tant qu’une tâche reste à cocher', async () => {
   const { page, errors } = await openApp(browser, srv.url, { app: 'terrain', user: USER, tables: tablesAvecTache() });
   await ready(page);
   // punch sur le site 1 (wo-mine, 1 tâche non faite)
   await page.evaluate(() => { const j = window.__terrain.jobs.find((x) => x.id === 'wo:wo-mine'); window.__terrain.openPunchForm(j); window.__terrain.submitPunch(); });
   await page.waitForTimeout(50);
-  // tentative de punch sur un autre site → 1re touche : avertissement, aucun nouveau punch
-  await page.evaluate(() => { window.__terrain.setState({ pf: { q: '', lieu: 'Autre lieu', siteId: null, odt: '', detail: '', km: '', src: null } }); window.__terrain.submitPunch(); });
+  // punch sur un autre site : refusé, même en touchant deux fois (plus de « terminer quand même »)
+  for (let i = 0; i < 2; i++) {
+    await page.evaluate(() => { window.__terrain.setState({ pf: { q: '', lieu: 'Autre lieu', siteId: null, odt: '', detail: '', km: '', src: null }, screen: 'punchform' }); window.__terrain.submitPunch(); });
+    await page.waitForTimeout(50);
+  }
+  assert.match(await page.evaluate(() => window.__terrain.state.toast || ''), /Impossible de dépuncher : 1 tâche obligatoire à cocher sur Piscine Alpha \(Nettoyer le préfiltre\)/);
+  let ts = await tasksDeSite(page);
+  assert.equal(ts.filter((t) => t.active).length, 1, 'toujours un seul punch actif');
+  assert.ok(!ts.some((t) => t.lieu === 'Autre lieu'), 'aucun nouveau punch');
+  let v = await page.evaluate(() => { const x = window.__terrain.vals(); return { bloque: x.pf.bloque, txt: x.pf.closeTxt, lbl: x.pf.submitLbl }; });
+  assert.ok(v.bloque);
+  assert.match(v.txt, /ne peut pas être terminé : tâche obligatoire à cocher d’abord — Nettoyer le préfiltre/);
+  assert.equal(v.lbl, 'Démarrer le punch');
+  // Fin de journée : refusée aussi, même en insistant
+  for (let i = 0; i < 2; i++) { await page.evaluate(() => { window.__terrain.setState({ sf: { km: '' }, screen: 'stopform' }); window.__terrain.submitStop(); }); await page.waitForTimeout(50); }
+  ts = await tasksDeSite(page);
+  assert.equal(ts.filter((t) => t.active).length, 1, 'punch toujours actif');
+  v = await page.evaluate(() => { const x = window.__terrain.vals(); return { bloque: x.sf.bloque, warn: x.sf.warn, lbl: x.sf.submitLbl }; });
+  assert.ok(v.bloque);
+  assert.match(v.warn, /Impossible de dépuncher/);
+  assert.equal(v.lbl, 'Valider la journée');
+  // « Cocher les tâches du bon » mène à la fiche, où la tâche se coche
+  await page.evaluate(() => window.__terrain.vals().sf.voirTaches());
+  assert.equal(await page.evaluate(() => window.__terrain.state.screen), 'fiche');
+  await page.evaluate(() => { const j = window.__terrain.jobs.find((x) => x.id === 'wo:wo-mine'); window.__terrain.toggleTask(j.todo, j.todo.tasks[0]); });
+  // Tâche cochée → le dépunch passe et le punch est auto-validé
+  await page.evaluate(() => { window.__terrain.setState({ sf: { km: '' }, screen: 'stopform' }); window.__terrain.submitStop(); });
   await page.waitForTimeout(50);
-  assert.equal(await page.evaluate(() => window.__terrain.state.pfForce), true, 'averti (pfForce)');
-  assert.equal((await tasksDeSite(page)).filter((t) => t.active).length, 1, 'toujours un seul punch actif');
-  // 2e touche : terminer quand même
-  await page.evaluate(() => window.__terrain.submitPunch());
-  await page.waitForTimeout(50);
-  const ts = await tasksDeSite(page);
+  ts = await tasksDeSite(page);
   const site1 = ts.find((t) => String(t.siteId) === '1');
   assert.ok(site1 && !site1.active, 'le punch du site 1 est fermé');
-  assert.ok(site1.force && site1.pend, 'fermé forcé → à valider (superviseur informé)');
-  assert.ok(ts.some((t) => t.active && t.lieu === 'Autre lieu'), 'nouveau punch démarré');
+  assert.ok(site1.auto && !site1.force, 'auto-validé (tâches complètes), jamais forcé');
   assert.deepEqual(errors, []);
   await page.close();
 });

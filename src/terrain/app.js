@@ -366,7 +366,10 @@ Comp.prototype.openPunchForm=function(job){var pf={q:'',lieu:'',siteId:null,odt:
   this.setState({pf:pf,screen:'punchform'});};
 Comp.prototype.openStopForm=function(){this.setState({sf:{km:''},screen:'stopform'});};
 /* Tâches demandées (ouvrage/bon) non encore cochées pour un site, aujourd'hui — sert à l'auto-validation
-   du punch à la fermeture : si vide → le punch s'auto-valide ; sinon l'employé doit « Terminer quand même ». */
+   du punch à la fermeture : si vide → le punch s'auto-valide ; sinon on ne peut pas dépuncher (tâches obligatoires). */
+/* Dépunch refusé tant qu'une tâche du bon reste à cocher : message clair, la personne est menée aux tâches */
+Comp.prototype.bloqueDepunch=function(act){var manque=act&&act.siteId?this.siteManque(act.siteId):[];if(!manque.length)return false;
+  this.flash('Impossible de dépuncher : '+manque.length+' tâche'+(manque.length>1?'s':'')+' obligatoire'+(manque.length>1?'s':'')+' à cocher sur '+act.lieu+' ('+manque.join(', ')+')');return true;};
 Comp.prototype.siteManque=function(siteId){if(!siteId)return[];var m=[];(this.jobs||[]).filter(function(j){return String(j.site)===String(siteId);}).forEach(function(j){((j.todo&&j.todo.tasks)||[]).forEach(function(t){if(!t.done&&m.indexOf(t.label)<0)m.push(t.label);});});return m;};
 Comp.prototype.submitPunch=function(){var st=this.state,pf=st.pf,s=pf.siteId?siteById(pf.siteId):null,lieu=String(pf.lieu||'').trim()||(s?s.nom:'');
   if(!lieu){this.flash('Choisissez un site ou tapez un lieu');return;}
@@ -374,23 +377,18 @@ Comp.prototype.submitPunch=function(){var st=this.state,pf=st.pf,s=pf.siteId?sit
   var now=new Date(),op={type:'start',id:'p'+now.getTime().toString(36)+Math.random().toString(36).slice(2,5),week:this.weekKey(),dayIdx:(now.getDay()+6)%7,date:iso(now),hhmm:hhmm(now),ts:now.getTime(),
     lieu:lieu,addr:s?s.addr:'',siteId:s?s.id:null,odt:String(pf.odt||'').trim(),detail:String(pf.detail||'').trim(),kmDep:km,pendingReason:isBureau(lieu)?'entrepot_bureau':null,
     srcType:pf.src?pf.src.type:null,srcId:pf.src?pf.src.id:null,srcLabel:pf.src?pf.src.label:null};
-  /* Fermeture du punch précédent : si des tâches demandées restent, on avertit et il faut « Terminer quand même »
-     (une 2e touche) ; sinon le punch précédent s'auto-valide. */
+  /* Fermeture du punch précédent : les tâches du bon de travail sont OBLIGATOIRES (demande de Charles, 30/11/2026) —
+     tant qu'il en reste une non cochée sur ce site aujourd'hui, on ne dépunche pas (plus de « Terminer quand même »).
+     Toutes cochées → le punch précédent s'auto-valide. */
   var act=this.activeTask(this.viewDays());
-  if(act){var manque=act.siteId?this.siteManque(act.siteId):[];
-    if(manque.length){if(!st.pfForce){this.setState({pfForce:true});this.flash('Tâches non terminées sur '+act.lieu+' — touchez à nouveau pour terminer quand même');return;}
-      op.closeForce=true;op.closeManque=manque.join(', ');}
-    else op.closeComplete=true;}
-  this.setState({screen:'today',pfForce:false});this.enqueueOp(op);this.captureGps(op);
+  if(act){if(this.bloqueDepunch(act))return;op.closeComplete=true;}
+  this.setState({screen:'today'});this.enqueueOp(op);this.captureGps(op);
   if(s)this.loadLast(s.id);this.flash('Punch démarré : '+lieu+' à '+op.hhmm);};
 Comp.prototype.submitStop=function(){var st=this.state,km=String(st.sf.km||'').trim().replace(',','.');if(km&&(isNaN(parseFloat(km))||parseFloat(km)<0)){this.flash('Km arrivée invalide');return;}
   var now=new Date(),op={type:'stop',id:'s'+now.getTime().toString(36)+Math.random().toString(36).slice(2,5),week:this.weekKey(),dayIdx:(now.getDay()+6)%7,hhmm:hhmm(now),kmArr:km};
   var act=this.activeTask(this.viewDays());
-  if(act){var manque=act.siteId?this.siteManque(act.siteId):[];
-    if(manque.length){if(!st.sfForce){this.setState({sfForce:true});this.flash('Tâches non terminées sur '+act.lieu+' — touchez à nouveau pour terminer quand même');return;}
-      op.closeForce=true;op.closeManque=manque.join(', ');}
-    else op.closeComplete=true;}
-  this.setState({screen:'today',sfForce:false});this.enqueueOp(op);this.flash('Journée terminée à '+op.hhmm);};
+  if(act){if(this.bloqueDepunch(act))return;op.closeComplete=true;}
+  this.setState({screen:'today'});this.enqueueOp(op);this.flash('Journée terminée à '+op.hhmm);};
 Comp.prototype.loadPunchOLD=function(){var self=this,wk=iso(mondayOf(new Date())),di=(new Date().getDay()+6)%7;
   return get('feuilles_temps?uid=eq.'+encodeURIComponent(this.user.id)+'&week=eq.'+wk+'&select=days,total_h').then(function(r){var row=r[0];self.hours=row?Number(row.total_h)||0:0;
     var d=row&&row.days&&row.days[di];var t=d&&d.tasks&&d.tasks.slice().reverse().filter(function(x){return x.active;})[0];
@@ -715,15 +713,17 @@ Comp.prototype.vals=function(){
   var pf={q:st.pf.q,onQ:function(e){self.setState({pf:Object.assign({},st.pf,{q:e.target.value})});},lieu:st.pf.lieu,onLieu:function(e){self.setState({pf:Object.assign({},st.pf,{lieu:e.target.value,siteId:null})});},
     odt:st.pf.odt,onOdt:function(e){self.setState({pf:Object.assign({},st.pf,{odt:e.target.value})});},detail:st.pf.detail,onDetail:function(e){self.setState({pf:Object.assign({},st.pf,{detail:e.target.value})});},
     km:st.pf.km,onKm:function(e){self.setState({pf:Object.assign({},st.pf,{km:e.target.value})});},sites:pfSites,hasJobs:pfJobs.length>0,jobs:pfJobs,hasSource:!!st.pf.src,sourceLabel:st.pf.src?st.pf.src.label:'',
-    willClose:!!act,closeTxt:act?('Le punch en cours « '+act.lieu+' » (depuis '+act.start+') sera terminé à '+hhmm(nw)+'.'+(pfManque.length?' ⚠️ Tâches non terminées sur ce site : '+pfManque.join(', ')+'.':'')):'',hasSite:!!st.pf.siteId,siteNom:st.pf.siteId?(siteById(st.pf.siteId)||{}).nom:'',
-    submitLbl:(pfManque.length&&st.pfForce)?'Terminer quand même et démarrer':'Démarrer le punch',
-    submit:function(){self.submitPunch();},cancel:function(){self.setState({pfForce:false});self.go('today');}};
+    willClose:!!act,closeTxt:act?(pfManque.length?'⚠️ Le punch en cours « '+act.lieu+' » ne peut pas être terminé : tâche'+(pfManque.length>1?'s':'')+' obligatoire'+(pfManque.length>1?'s':'')+' à cocher d’abord — '+pfManque.join(', ')+'.':'Le punch en cours « '+act.lieu+' » (depuis '+act.start+') sera terminé à '+hhmm(nw)+'.'):'',
+    bloque:pfManque.length>0,voirTaches:function(){self.go('fiche');},hasSite:!!st.pf.siteId,siteNom:st.pf.siteId?(siteById(st.pf.siteId)||{}).nom:'',
+    submitLbl:'Démarrer le punch',
+    submit:function(){self.submitPunch();},cancel:function(){self.go('today');}};
   var lieux=[];(vd[tIdx].tasks||[]).forEach(function(t){if(t.lieu&&lieux.indexOf(t.lieu)<0)lieux.push(t.lieu);});
   var sfManque=act&&act.siteId?this.siteManque(act.siteId):[];
   var sf={total:fmtH(dayH),nPunchs:(vd[tIdx].tasks||[]).length,lieux:lieux.join(', ')||'—',km:st.sf.km,onKm:function(e){self.setState({sf:{km:e.target.value}});},
-    hasWarn:sfManque.length>0,warn:sfManque.length?('⚠️ Tâches non terminées sur '+(act?act.lieu:'')+' : '+sfManque.join(', ')+'.'):'',
-    submitLbl:(sfManque.length&&st.sfForce)?'Terminer quand même':'Valider la journée',
-    submit:function(){self.submitStop();},cancel:function(){self.setState({sfForce:false});self.go('today');}};
+    hasWarn:sfManque.length>0,warn:sfManque.length?('⚠️ Impossible de dépuncher : tâche'+(sfManque.length>1?'s':'')+' obligatoire'+(sfManque.length>1?'s':'')+' à cocher sur '+(act?act.lieu:'')+' — '+sfManque.join(', ')+'.'):'',
+    bloque:sfManque.length>0,voirTaches:function(){self.go('fiche');},
+    submitLbl:'Valider la journée',
+    submit:function(){self.submitStop();},cancel:function(){self.go('today');}};
 
   // ---- Logistique
   var ls=this.logSiteObj(),sel=st.sortie,iq=norm(st.invQ),bon=this.curBon(),mine=norm(this.me.nom);
