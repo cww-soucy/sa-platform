@@ -279,3 +279,37 @@ test('MIGRATION_2026-11-03_affichage_modules : tout connecté lit, la supervisio
   assert.deepEqual(lignes(psql(`begin; set local role service_role; select count(*) from affichage_regles; commit;`, { db })), ['2'], 'fonction portail (service_role) : lecture');
 });
 
+
+test('MIGRATION_2026-11-30_sondages_acces_avis_google : admin/superviseur connecté sans clé, clé toujours acceptée, lien d’avis Google public', { skip }, () => {
+  const db = 'sondages_acces';
+  assert.ok(psql(`create database ${db}`, { db: 'postgres' }).ok);
+  assert.ok(psql('', { db, file: 'production.sql', cwd: path.join(__dirname, 'sql') }).ok);
+  assert.ok(psql(`insert into comptes(id,prenom,nom,role) values ('cwweil','Charles','W','superadmin'),('kael','Kaël','T','employe'),('chef','Chef','S','superviseur');
+    insert into sondages(slug,titre,actif) values ('levis','Sondage',true),('ferme','Vieux',false);`, { db }).ok);
+  assert.ok(psql('', { db, file: 'docs/sql/SECURISATION_ETAPE3_PREPARATION.sql' }).ok);
+  assert.ok(psql('', { db, file: 'docs/sql/MIGRATION_2026-11-08_superadmin.sql' }).ok);
+  const cle = fs.readFileSync(path.join(__dirname, 'sql', 'production.sql'), 'utf8').match(/sondage_stats[\s\S]*?distinct from '([^']+)'/)[1];
+  let r = psql('', { db, file: 'docs/sql/MIGRATION_2026-11-30_sondages_acces_avis_google.sql' });
+  assert.ok(r.ok, r.err);
+  r = psql('', { db, file: 'docs/sql/MIGRATION_2026-11-30_sondages_acces_avis_google.sql' });
+  assert.ok(r.ok, 'réexécutable : ' + r.err);
+  // superadmin et superviseur connectés : sans clé
+  assert.deepEqual(lignes(as('cwweil', `select slug from sondages_liste(null) order by 1`, db)), ['ferme', 'levis']);
+  assert.deepEqual(lignes(as('chef', `select count(*) from sondage_stats('levis', null)`, db)), ['0']);
+  assert.ok(as('cwweil', `select sondage_enregistrer(null,'levis','Sondage 2','Ville',true,'https://g.page/r/test/review')`, db).ok);
+  assert.ok(!as('cwweil', `select sondage_enregistrer(null,'levis','Sondage 2','Ville',true,'javascript:alert(1)')`, db).ok, 'lien non https refusé');
+  // employé connecté ou clé publique sans clé : refusé ; avec la clé : accepté (page stats-sondages.html)
+  assert.ok(!as('kael', `select * from sondages_liste(null)`, db).ok, 'employé refusé');
+  assert.ok(!as(null, `select * from sondages_liste('mauvaise')`, db).ok, 'mauvaise clé refusée');
+  assert.deepEqual(lignes(as(null, `select count(*) from sondage_stats('levis', '${cle}')`, db)), ['0'], 'clé acceptée');
+  assert.ok(as(null, `select sondage_enregistrer('${cle}','levis','Sondage 2','Ville',true)`, db).ok, 'appel à 5 arguments (ancien sa-admin)');
+  // le lien d'avis est lisible par la page publique du sondage
+  assert.ok(as('cwweil', `select sondage_enregistrer(null,'levis','Sondage 2','Ville',true,'https://g.page/r/test/review')`, db).ok);
+  assert.deepEqual(lignes(as(null, `select avis_google from sondages where slug='levis'`, db)), ['https://g.page/r/test/review']);
+  // personnalisation : enregistrée, conservée quand p_config est null, lisible par la page ; réponses aux questions ajoutées
+  assert.ok(as('chef', `select sondage_enregistrer(null,'levis','Sondage 2','Ville',true,null,'{"ajouts":[{"id":"a1","texte":"Ponctuel ?","type":"ouinon"}]}'::jsonb)`, db).ok);
+  assert.ok(as('chef', `select sondage_enregistrer(null,'levis','Sondage 3','Ville',true,null,null)`, db).ok);
+  assert.deepEqual(lignes(as(null, `select config->'ajouts'->0->>'texte' from sondages where slug='levis'`, db)), ['Ponctuel ?']);
+  assert.ok(as(null, `insert into sondage_reponses(sondage_slug,nom,extra) values ('levis','Client','{"a1":"Oui"}')`, db).ok);
+  assert.deepEqual(lignes(as('cwweil', `select extra->>'a1' from sondage_stats('levis', null)`, db)), ['Oui']);
+});
