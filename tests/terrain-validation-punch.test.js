@@ -39,13 +39,13 @@ test('tâches du bon OBLIGATOIRES : impossible de dépuncher (changement de site
     await page.evaluate(() => { window.__terrain.setState({ pf: { q: '', lieu: 'Autre lieu', siteId: null, odt: '', detail: '', km: '', src: null }, screen: 'punchform' }); window.__terrain.submitPunch(); });
     await page.waitForTimeout(50);
   }
-  assert.match(await page.evaluate(() => window.__terrain.state.toast || ''), /Impossible de dépuncher : 1 tâche obligatoire à cocher sur Piscine Alpha \(Nettoyer le préfiltre\)/);
+  assert.match(await page.evaluate(() => window.__terrain.state.toast || ''), /Impossible de dépuncher : 1 paramètre obligatoire sur Piscine Alpha \(Nettoyer le préfiltre\)/);
   let ts = await tasksDeSite(page);
   assert.equal(ts.filter((t) => t.active).length, 1, 'toujours un seul punch actif');
   assert.ok(!ts.some((t) => t.lieu === 'Autre lieu'), 'aucun nouveau punch');
   let v = await page.evaluate(() => { const x = window.__terrain.vals(); return { bloque: x.pf.bloque, txt: x.pf.closeTxt, lbl: x.pf.submitLbl }; });
   assert.ok(v.bloque);
-  assert.match(v.txt, /ne peut pas être terminé : tâche obligatoire à cocher d’abord — Nettoyer le préfiltre/);
+  assert.match(v.txt, /Impossible de dépuncher « Piscine Alpha » : paramètre obligatoire à faire d’abord — Nettoyer le préfiltre/);
   assert.equal(v.lbl, 'Démarrer le punch');
   // Fin de journée : refusée aussi, même en insistant
   for (let i = 0; i < 2; i++) { await page.evaluate(() => { window.__terrain.setState({ sf: { km: '' }, screen: 'stopform' }); window.__terrain.submitStop(); }); await page.waitForTimeout(50); }

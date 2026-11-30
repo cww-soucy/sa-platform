@@ -85,7 +85,7 @@ TEMPS=('<sc-if value="{{ isTemps }}"><div style="padding:20px;display:flex;flex-
  '<div style="font-size:14px;line-height:1.4">Touchez un punch de la semaine pour le corriger ou le supprimer. Chaque correction est soumise au superviseur.</div></div></sc-if>\n')
 PUNCHF=('<sc-if value="{{ isPunchForm }}"><div style="padding:20px;display:flex;flex-direction:column;gap:16px"><h1 style="margin:0;font-size:34px;line-height:1.05">Démarrer un punch</h1>'
  '<sc-if value="{{ pf.willClose }}"><div style="font-size:15px;border:1px solid var(--color-divider);padding:10px;line-height:1.35">{{ pf.closeTxt }}</div></sc-if>'
- '<sc-if value="{{ pf.bloque }}"><button class="btn btn-secondary" onClick="{{ pf.voirTaches }}" style="min-height:52px;font-size:18px">Cocher les tâches du bon</button></sc-if>'
+ '<sc-if value="{{ pf.bloque }}"><button class="btn btn-secondary" onClick="{{ pf.voirTaches }}" style="min-height:52px;font-size:18px">Ouvrir la fiche (tâches, relevés)</button><button class="btn btn-secondary" onClick="{{ pf.demanderOk }}" style="min-height:52px;font-size:18px">{{ pf.demOkLbl }}</button></sc-if>'
  '<sc-if value="{{ pf.hasJobs }}"><div style="display:flex;flex-direction:column;gap:6px"><div style="font-size:15px">Depuis la tournée</div><sc-for list="{{ pf.jobs }}" as="j"><button onClick="{{ j.go }}" style="all:unset;cursor:pointer;padding:12px;border:1px solid var(--color-divider);background:{{ j.bg }};color:{{ j.fg }};display:flex;justify-content:space-between;font-size:17px"><span>{{ j.nom }}</span><span>{{ j.h }}</span></button></sc-for></div></sc-if>'
  +FIELD('Chercher un site','<input class="input" value="{{ pf.q }}" onInput="{{ pf.onQ }}" placeholder="Nom du site…" style="min-height:52px;font-size:18px">')+
  '<div style="display:flex;flex-direction:column;border:1px solid var(--color-divider);max-height:260px;overflow-y:auto"><sc-for list="{{ pf.sites }}" as="s"><button onClick="{{ s.go }}" style="all:unset;cursor:pointer;padding:12px;border-bottom:1px solid var(--color-divider);background:{{ s.bg }};color:{{ s.fg }};display:flex;flex-direction:column"><span style="font-size:17px">{{ s.nom }}</span><span style="font-size:13px">{{ s.ville }}</span></button></sc-for></div>'
@@ -100,7 +100,7 @@ STOPF=('<sc-if value="{{ isStopForm }}"><div style="padding:20px;display:flex;fl
  +FIELD('Km arrivée (optionnel)','<input class="input" inputmode="decimal" value="{{ sf.km }}" onInput="{{ sf.onKm }}" style="min-height:52px;font-size:18px">')
  +'<div style="font-size:15px;line-height:1.4">Le punch actif sera terminé maintenant et la journée enregistrée.</div>'
  +'<sc-if value="{{ sf.hasWarn }}"><div style="font-size:15px;line-height:1.4;border:1px solid var(--color-divider);padding:10px">{{ sf.warn }}</div></sc-if>'
- +'<sc-if value="{{ sf.bloque }}"><button class="btn btn-secondary" onClick="{{ sf.voirTaches }}" style="min-height:52px;font-size:18px">Cocher les tâches du bon</button></sc-if>'
+ +'<sc-if value="{{ sf.bloque }}"><button class="btn btn-secondary" onClick="{{ sf.voirTaches }}" style="min-height:52px;font-size:18px">Ouvrir la fiche (tâches, relevés)</button><button class="btn btn-secondary" onClick="{{ sf.demanderOk }}" style="min-height:52px;font-size:18px">{{ sf.demOkLbl }}</button></sc-if>'
  +BTN('btn-primary','sf.submit','check','{{ sf.submitLbl }}')+BTN('btn-secondary','sf.cancel','left','Annuler','52px;font-size:18px')+'</div></sc-if>\n')
 anchor2='<sc-if value="{{ isLog }}">'
 if anchor2 in M: M=M.replace(anchor2,TEMPS+PUNCHF+STOPF+anchor2,1)

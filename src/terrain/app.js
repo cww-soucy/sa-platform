@@ -259,7 +259,7 @@ Comp.prototype.nivSonde=function(){var self=this;get('niveaux_produits?select=id
 Comp.prototype.nivOk=function(){if(this._nivOk==null)this._nivOk=!!jget('sa_terrain_niv_ok',false);return this._nivOk;};
 Comp.prototype.setNiv=function(sk,nom,patch){this.setState(function(s2){var o=Object.assign({},s2.niv||{}),x=Object.assign({},o[sk]||{});x[nom]=Object.assign({},x[nom]||{},patch);o[sk]=x;return{niv:o};});};
 Comp.prototype.loadJobs=function(){var self=this,uid=encodeURIComponent(this.user.id),d0=this.today,d6=iso(addDays(new Date(),6));
-  var q=[get('workorders?select=id,client,site,type,date,heure_debut,heure_fin,ordre,assigne,status,descr,notes,tasks,groupe_id&date=gte.'+d0+'&date=lte.'+d6+'&assigne=ilike.*'+uid+'*'),
+  var q=[get('workorders?select=id,client,site,type,date,heure_debut,heure_fin,ordre,assigne,status,descr,notes,tasks,groupe_id,req_bassin,req_photo,req_notes&date=gte.'+d0+'&date=lte.'+d6+'&assigne=ilike.*'+uid+'*'),
     get('planning_tasks?select=id,titre,descr,emp,site_id,site_nom,date_debut,date_fin,heure_debut,heure_fin,ordre,statut,recurrence,wo_id,plan_id&date_debut=lte.'+d6+'&date_fin=gte.'+d0+'&emp=ilike.*'+uid+'*'),
     get('plan?select=id,client,addr,date,heure,heure_fin,ordre,emp,site_id,descr,notes,type,status&date=gte.'+d0+'&date=lte.'+d6+'&emp=ilike.*'+uid+'*')];
   var me=this.user.id,ck='sa_terrain_jobs_'+me,cached=jget(ck,null);
@@ -270,7 +270,7 @@ Comp.prototype.loadJobs=function(){var self=this,uid=encodeURIComponent(this.use
   return Promise.all(q).then(function(r){var have={},need=[];r[0].forEach(function(w){have[w.id]=1;});
     r[1].forEach(function(t){if(t.wo_id&&!have[t.wo_id]&&need.indexOf(t.wo_id)<0)need.push(t.wo_id);});
     if(!need.length)return r.concat([[]]);
-    return get('workorders?select=id,client,site,type,date,assigne,status,descr,notes,tasks,groupe_id&id=in.('+need.map(encodeURIComponent).join(',')+')')
+    return get('workorders?select=id,client,site,type,date,assigne,status,descr,notes,tasks,groupe_id,req_bassin,req_photo,req_notes&id=in.('+need.map(encodeURIComponent).join(',')+')')
       .then(function(x){return r.concat([x.filter(function(w){return need.indexOf(w.id)>=0;})]);},function(){return r.concat([[]]);});})
   .then(function(r){jset(ck,{d:self.today,r:r});self.jobsFromRows(r);self.syncAt=new Date();self.okLoad('jobs');}).catch(function(e){self.failLoad('jobs','tournée du jour',e);});};
 /* Travaux à faire saisis au bureau (SA Platform / sa-admin) : description complète, notes et liste de tâches du bon de travail */
@@ -295,7 +295,7 @@ Comp.prototype.jobsFromRows=function(r){var self=this,me=this.user.id;
   r=[r[0].map(coche),r[1],r[2],(r[3]||[]).map(coche)];{var wo=r[0].filter(function(w){return hasId(w.assigne,me);}),pt=r[1].filter(function(t){return hasId(t.emp,me);}),pl=r[2].filter(function(p){return hasId(p.emp,me);});var all=[];
     var woIds={},plIds={};wo.forEach(function(w){woIds[w.id]=1;});pl.forEach(function(p){plIds[p.id]=1;});
     var woJob=function(w,date,rec,t){var s=matchSite(w.client,w.site)||pseudoSite(w.client,w.site),tache=titreTravail(w,90,'Bon de travail');
-      return{id:'wo:'+w.id,date:date,site:s.id,h:t?(t.heure_debut||''):(w.heure_debut||''),fin:t?(t.heure_fin||''):(w.heure_fin||''),o:t?t.ordre:w.ordre,statut:(w.status==='termine'||w.status==='complete'||w.status==='facture')?'fait':'à venir',tache:t?'Suite · '+tache:tache,rec:rec,todo:todoOf('Bon de travail',typeLab(w.type)||'Bon de travail',w.descr,w.notes,w.tasks,w.id)};};
+      return{id:'wo:'+w.id,date:date,site:s.id,h:t?(t.heure_debut||''):(w.heure_debut||''),fin:t?(t.heure_fin||''):(w.heure_fin||''),o:t?t.ordre:w.ordre,statut:(w.status==='termine'||w.status==='complete'||w.status==='facture')?'fait':'à venir',tache:t?'Suite · '+tache:tache,rec:rec,req:{b:!!w.req_bassin,p:!!w.req_photo,n:!!w.req_notes},todo:todoOf('Bon de travail',typeLab(w.type)||'Bon de travail',w.descr,w.notes,w.tasks,w.id)};};
     wo.forEach(function(w){all.push(woJob(w,w.date,w.groupe_id?'Visite récurrente':''));});
     /* Journées de plus d'un bon prolongé : le bon lui-même ces jours-là, jamais deux fois le même jour */
     var woTous={};r[0].concat(r[3]).forEach(function(w){woTous[w.id]=w;});
@@ -377,10 +377,44 @@ Comp.prototype.openPunchForm=function(job){var pf={q:'',lieu:'',siteId:null,odt:
 Comp.prototype.openStopForm=function(){this.setState({sf:{km:''},screen:'stopform'});};
 /* Tâches demandées (ouvrage/bon) non encore cochées pour un site, aujourd'hui — sert à l'auto-validation
    du punch à la fermeture : si vide → le punch s'auto-valide ; sinon on ne peut pas dépuncher (tâches obligatoires). */
-/* Dépunch refusé tant qu'une tâche du bon reste à cocher : message clair, la personne est menée aux tâches */
-Comp.prototype.bloqueDepunch=function(act){var manque=act&&act.siteId?this.siteManque(act.siteId):[];if(!manque.length)return false;
-  this.flash('Impossible de dépuncher : '+manque.length+' tâche'+(manque.length>1?'s':'')+' obligatoire'+(manque.length>1?'s':'')+' à cocher sur '+act.lieu+' ('+manque.join(', ')+')');return true;};
-Comp.prototype.siteManque=function(siteId){if(!siteId)return[];var m=[];(this.jobs||[]).filter(function(j){return String(j.site)===String(siteId);}).forEach(function(j){((j.todo&&j.todo.tasks)||[]).forEach(function(t){if(!t.done&&m.indexOf(t.label)<0)m.push(t.label);});});return m;};
+/* Paramètres obligatoires d'un site aujourd'hui (30/11/2026) : tâches des bons du jour, et exigences du bon
+   (« Exigences obligatoires au punch » : fiche de relevés validée, photo, note). Tant qu'il en manque un, on ne change pas
+   de site et on ne termine pas la journée — sauf OK du superviseur (demande « Déblocage » approuvée au bureau)
+   ou accès superviseur (compte superviseur / admin qui fait lui-même la visite). Le punch fermé ainsi reste « à valider ». */
+function cleSite(k,sid){k=String(k);sid=String(sid);return k===sid||k.indexOf(sid+'#')===0;}
+Comp.prototype.siteManque=function(siteId){if(!siteId)return[];var st=this.state,m=[],req={b:0,p:0,n:0},add=function(x){if(m.indexOf(x)<0)m.push(x);};
+  (this.jobs||[]).filter(function(j){return String(j.site)===String(siteId);}).forEach(function(j){((j.todo&&j.todo.tasks)||[]).forEach(function(t){if(!t.done)add(t.label);});
+    if(j.req){if(j.req.b)req.b=1;if(j.req.p)req.p=1;if(j.req.n)req.n=1;}});
+  var a=function(o){return Object.keys(o||{}).some(function(k){return cleSite(k,siteId)&&o[k]&&String(o[k]).trim();});};
+  if(req.b&&!a(st.validated))add('Fiche de relevés validée');
+  if(req.p&&!a(st.photoData))add('Photo dans la fiche');
+  if(req.n&&!a(st.notes))add('Note dans la fiche');
+  return m;};
+function estSuperviseur(u){return!!u&&['superviseur','admin','superadmin'].indexOf(u.role)>=0;}
+/* OK du superviseur pour ce site aujourd'hui : demande « Déblocage » approuvée au bureau */
+Comp.prototype.deblocage=function(siteId){var td=this.today;return(this.dem||[]).filter(function(d){return d.type==='Déblocage'&&String(d.site_id)===String(siteId)&&d.created_at&&iso(new Date(d.created_at))===td;});};
+Comp.prototype.etatDepunch=function(act){var manque=act&&act.siteId?this.siteManque(act.siteId):[];if(!manque.length)return{mode:'ok',manque:manque};
+  if(estSuperviseur(this.user))return{mode:'superviseur',manque:manque};
+  var D=this.deblocage(act.siteId);if(D.some(function(d){return d.statut==='Approuvée';}))return{mode:'deblocage',manque:manque};
+  return{mode:'bloque',manque:manque,demande:D.some(function(d){return d.statut!=='Refusée'&&d.statut!=='Traitée';})};};
+/* Fermeture du punch en cours : refusée (true) s'il manque un paramètre sans OK ; sinon complète ou « forcée » (marquée) */
+Comp.prototype.fermerPunch=function(act,op){var e=this.etatDepunch(act);
+  if(e.mode==='bloque'){this.flash('Impossible de dépuncher : '+e.manque.length+' paramètre'+(e.manque.length>1?'s':'')+' obligatoire'+(e.manque.length>1?'s':'')+' sur '+act.lieu+' ('+e.manque.join(', ')+')'+(e.demande?' — OK du superviseur demandé, en attente':''));return true;}
+  if(e.mode==='ok')op.closeComplete=true;else{op.closeForce=true;op.closeManque=(e.mode==='superviseur'?'Accès superviseur':'OK du superviseur')+' — '+e.manque.join(', ');}return false;};
+/* Demander un OK au superviseur (demande « Déblocage », vue et approuvée dans sa-admin) */
+Comp.prototype.demanderDeblocage=function(){var act=this.activeTask(this.viewDays());if(!act||!act.siteId)return;var e=this.etatDepunch(act);if(e.mode!=='bloque')return;
+  if(e.demande){this.loadDem();this.flash('OK déjà demandé — on vérifie la réponse du superviseur');return;}
+  var now=new Date(),s=siteById(act.siteId),rec={_t:'demandes',id:this.user.id+'-deb-'+now.getTime(),site_id:act.siteId,site_nom:s?s.nom:act.lieu,tech:this.user.id,tech_nom:this.me.nom,type:'Déblocage',motif:'Paramètres obligatoires',
+    texte:'Dépuncher sans : '+e.manque.join(', '),statut:'Envoyée',photo:null,created_at:now.toISOString()};
+  this.dem=[{type:'Déblocage',texte:rec.texte,statut:'Envoyée',site_id:act.siteId,created_at:now.toISOString()}].concat(this.dem||[]);this.enqueue(rec);
+  this.flash('OK demandé au superviseur — vous pourrez dépuncher dès qu’il l’accorde');};
+/* Textes et boutons communs au formulaire de punch et à la fin de journée */
+Comp.prototype.depunchVals=function(act){var self=this,e=act?this.etatDepunch(act):{mode:'ok',manque:[]},n=e.manque.length,L=e.manque.join(', '),pl=n>1?'s':'';
+  return{e:e,bloque:e.mode==='bloque',
+    txt:e.mode==='bloque'?'⚠️ Impossible de dépuncher « '+act.lieu+' » : paramètre'+pl+' obligatoire'+pl+' à faire d’abord — '+L+'.'+(e.demande?' OK du superviseur demandé, en attente.':''):
+      e.mode==='deblocage'?'✓ OK du superviseur reçu : vous pouvez dépuncher sans '+L+' (noté au rapport).':
+      e.mode==='superviseur'?'Accès superviseur : vous pouvez dépuncher sans '+L+' (noté au rapport).':'',
+    voir:function(){self.go('fiche');},demander:function(){self.demanderDeblocage();},demLbl:e.demande?'Vérifier la réponse du superviseur':'Demander un OK au superviseur'};};
 Comp.prototype.submitPunch=function(){var st=this.state,pf=st.pf,s=pf.siteId?siteById(pf.siteId):null,lieu=String(pf.lieu||'').trim()||(s?s.nom:'');
   if(!lieu){this.flash('Choisissez un site ou tapez un lieu');return;}
   var km=String(pf.km||'').trim().replace(',','.');if(km&&(isNaN(parseFloat(km))||parseFloat(km)<0)){this.flash('Km départ invalide');return;}
@@ -391,13 +425,13 @@ Comp.prototype.submitPunch=function(){var st=this.state,pf=st.pf,s=pf.siteId?sit
      tant qu'il en reste une non cochée sur ce site aujourd'hui, on ne dépunche pas (plus de « Terminer quand même »).
      Toutes cochées → le punch précédent s'auto-valide. */
   var act=this.activeTask(this.viewDays());
-  if(act){if(this.bloqueDepunch(act))return;op.closeComplete=true;}
+  if(act&&this.fermerPunch(act,op))return;
   this.setState({screen:'today'});this.enqueueOp(op);this.captureGps(op);
   if(s)this.loadLast(s.id);this.flash('Punch démarré : '+lieu+' à '+op.hhmm);};
 Comp.prototype.submitStop=function(){var st=this.state,km=String(st.sf.km||'').trim().replace(',','.');if(km&&(isNaN(parseFloat(km))||parseFloat(km)<0)){this.flash('Km arrivée invalide');return;}
   var now=new Date(),op={type:'stop',id:'s'+now.getTime().toString(36)+Math.random().toString(36).slice(2,5),week:this.weekKey(),dayIdx:(now.getDay()+6)%7,hhmm:hhmm(now),kmArr:km};
   var act=this.activeTask(this.viewDays());
-  if(act){if(this.bloqueDepunch(act))return;op.closeComplete=true;}
+  if(act&&this.fermerPunch(act,op))return;
   this.setState({screen:'today'});this.enqueueOp(op);this.flash('Journée terminée à '+op.hhmm);};
 Comp.prototype.loadPunchOLD=function(){var self=this,wk=iso(mondayOf(new Date())),di=(new Date().getDay()+6)%7;
   return get('feuilles_temps?uid=eq.'+encodeURIComponent(this.user.id)+'&week=eq.'+wk+'&select=days,total_h').then(function(r){var row=r[0];self.hours=row?Number(row.total_h)||0:0;
@@ -409,7 +443,7 @@ Comp.prototype.loadLast=function(sid){var self=this;if(self.last[sid]!==undefine
   get('releves?site_id=eq.'+encodeURIComponent(p[0])+bf+'&select=vals,date&order=date.desc,updated_at.desc&limit=1').then(function(r){self.last[sid]=r[0]||null;self.update();}).catch(function(){self.last[sid]=undefined;});};
 Comp.prototype.okLoad=function(k){delete this.loadErr[k];};
 Comp.prototype.failLoad=function(k,label,e){var first=!Object.keys(this.loadErr).length;this.loadErr[k]=label+' ('+netMsg(e)+')';if(first&&navigator.onLine)this.flash('Lecture impossible : '+this.loadErr[k]);};
-Comp.prototype.loadDem=function(){var self=this;return get('demandes?tech=eq.'+encodeURIComponent(this.user.id)+'&select=id,type,motif,texte,statut,created_at&order=created_at.desc&limit=15').then(function(r){self.dem=r;self.okLoad('dem');self.update();}).catch(function(e){self.failLoad('dem','demandes',e);});};
+Comp.prototype.loadDem=function(){var self=this;return get('demandes?tech=eq.'+encodeURIComponent(this.user.id)+'&select=id,type,motif,texte,statut,site_id,created_at&order=created_at.desc&limit=15').then(function(r){self.dem=r;self.okLoad('dem');self.update();}).catch(function(e){self.failLoad('dem','demandes',e);});};
 Comp.prototype.loadLog=function(){var self=this;return Promise.all([get('inventaire?select=id,nom,unite,qte,categorie&order=nom.asc'),
     get('bons_livraison?select=id,no_bon,client,tel,adresse,date,heure,technicien,urgent,status,items_liv,photos&status=neq.livre&order=date.asc')])
   .then(function(r){var cur=self.curBon();self.inv=r[0];self.bons=r[1].filter(function(b){return b.status!=='livre';});self.bonsMoi=self.compteBons(self.bons);
@@ -726,19 +760,17 @@ Comp.prototype.vals=function(){
   var pfSites=REF.list.filter(function(s){return!pq||norm(s.nom+' '+s.ville).indexOf(pq)>=0;}).slice(0,pq?20:8).map(function(s){var on=st.pf.siteId===s.id;
     return{nom:s.nom,ville:s.ville||'—',bg:on?'var(--color-text)':'transparent',fg:on?'var(--color-bg)':'var(--color-text)',go:function(){self.setState({pf:Object.assign({},st.pf,{siteId:s.id,lieu:s.nom})});}};});
   var pfJobs=jobs.filter(function(j){return!j.isDone;}).map(function(j){var on=st.pf.src&&String(j.id).split(':')[1]===st.pf.src.id;return{nom:j.nom,h:j.h||'',bg:on?'var(--color-text)':'transparent',fg:on?'var(--color-bg)':'var(--color-text)',go:function(){self.openPunchForm(j);}};});
-  var pfManque=act&&act.siteId?this.siteManque(act.siteId):[];
+  var dpv=this.depunchVals(act);
   var pf={q:st.pf.q,onQ:function(e){self.setState({pf:Object.assign({},st.pf,{q:e.target.value})});},lieu:st.pf.lieu,onLieu:function(e){self.setState({pf:Object.assign({},st.pf,{lieu:e.target.value,siteId:null})});},
     odt:st.pf.odt,onOdt:function(e){self.setState({pf:Object.assign({},st.pf,{odt:e.target.value})});},detail:st.pf.detail,onDetail:function(e){self.setState({pf:Object.assign({},st.pf,{detail:e.target.value})});},
     km:st.pf.km,onKm:function(e){self.setState({pf:Object.assign({},st.pf,{km:e.target.value})});},sites:pfSites,hasJobs:pfJobs.length>0,jobs:pfJobs,hasSource:!!st.pf.src,sourceLabel:st.pf.src?st.pf.src.label:'',
-    willClose:!!act,closeTxt:act?(pfManque.length?'⚠️ Le punch en cours « '+act.lieu+' » ne peut pas être terminé : tâche'+(pfManque.length>1?'s':'')+' obligatoire'+(pfManque.length>1?'s':'')+' à cocher d’abord — '+pfManque.join(', ')+'.':'Le punch en cours « '+act.lieu+' » (depuis '+act.start+') sera terminé à '+hhmm(nw)+'.'):'',
-    bloque:pfManque.length>0,voirTaches:function(){self.go('fiche');},hasSite:!!st.pf.siteId,siteNom:st.pf.siteId?(siteById(st.pf.siteId)||{}).nom:'',
+    willClose:!!act,closeTxt:act?(dpv.bloque?dpv.txt:'Le punch en cours « '+act.lieu+' » (depuis '+act.start+') sera terminé à '+hhmm(nw)+'.'+(dpv.txt?' '+dpv.txt:'')):'',
+    bloque:dpv.bloque,voirTaches:dpv.voir,demanderOk:dpv.demander,demOkLbl:dpv.demLbl,hasSite:!!st.pf.siteId,siteNom:st.pf.siteId?(siteById(st.pf.siteId)||{}).nom:'',
     submitLbl:'Démarrer le punch',
     submit:function(){self.submitPunch();},cancel:function(){self.go('today');}};
   var lieux=[];(vd[tIdx].tasks||[]).forEach(function(t){if(t.lieu&&lieux.indexOf(t.lieu)<0)lieux.push(t.lieu);});
-  var sfManque=act&&act.siteId?this.siteManque(act.siteId):[];
   var sf={total:fmtH(dayH),nPunchs:(vd[tIdx].tasks||[]).length,lieux:lieux.join(', ')||'—',km:st.sf.km,onKm:function(e){self.setState({sf:{km:e.target.value}});},
-    hasWarn:sfManque.length>0,warn:sfManque.length?('⚠️ Impossible de dépuncher : tâche'+(sfManque.length>1?'s':'')+' obligatoire'+(sfManque.length>1?'s':'')+' à cocher sur '+(act?act.lieu:'')+' — '+sfManque.join(', ')+'.'):'',
-    bloque:sfManque.length>0,voirTaches:function(){self.go('fiche');},
+    hasWarn:!!dpv.txt,warn:dpv.txt,bloque:dpv.bloque,voirTaches:dpv.voir,demanderOk:dpv.demander,demOkLbl:dpv.demLbl,
     submitLbl:'Valider la journée',
     submit:function(){self.submitStop();},cancel:function(){self.go('today');}};
 
@@ -958,7 +990,7 @@ Comp.prototype.mount=function(host){var self=this;this._host=host;this.update();
     PH.purge(phRefs(jget('sa_terrain_queue',[]),phRefs(st0)));});
   window.addEventListener('online',function(){self.online=true;self.refresh();});window.addEventListener('offline',function(){self.online=false;self.update();});
   document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')self.refresh();});
-  setInterval(function(){if(document.visibilityState==='visible'){self.flush();self.flushOps();self.loadPunch().then(function(){self.update();});}},60000);
+  setInterval(function(){if(document.visibilityState==='visible'){self.flush();self.flushOps();self.loadDem();self.loadPunch().then(function(){self.update();});}},60000);
   this.refresh();};
 
 /* ---------- Connexion (même vérification serveur que SA Platform) ---------- */
