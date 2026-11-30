@@ -260,6 +260,14 @@ TXT=lambda val,fn,ph:'<textarea class="input" value="{{ %s }}" onInput="{{ %s }}
 WHEN=(IF('feNew',FL('Quand ?',SEG('whenModes'))
    +IF('whenJour',FL('Date',INP('wDebut','onWDebut','date')))
    +IF('whenPlage',G2(FL('Du',INP('wDebut','onWDebut','date')),FL('Au',INP('wFin','onWFin','date'))))
+   # Bon de travail sur plusieurs journées : chaque journée réglée dès la création (heures, techniciens), retirable
+   +IF('woPlage',FL('Journées de travail','<div style="display:flex;flex-direction:column"><sc-for list="{{ woPlageJours }}" as="j"><div style="display:flex;flex-direction:column;gap:6px;padding:8px 0;border-bottom:1px solid var(--color-divider);opacity:{{ j.op }}">'
+     '<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center"><button onClick="{{ j.toggle }}" aria-label="Garder cette journée" style="all:unset;cursor:pointer;display:flex;align-items:center;gap:8px;min-width:230px;font-weight:600;font-size:14px">'
+     '<span style="width:18px;height:18px;border:1.5px solid var(--color-text);background:{{ j.box }};color:var(--color-bg);display:flex;align-items:center;justify-content:center"><sc-if value="{{ j.on }}"><sa-i n="check" s="12" w="3"></sa-i></sc-if></span>{{ j.l }}</button>'
+     '<sc-if value="{{ j.on }}"><label style="display:flex;align-items:center;gap:6px;font-size:13px">Début<input class="input" type="time" value="{{ j.hd }}" onChange="{{ j.onHD }}" style="width:120px"></label>'
+     '<label style="display:flex;align-items:center;gap:6px;font-size:13px">Fin<input class="input" type="time" value="{{ j.hf }}" onChange="{{ j.onHF }}" style="width:120px"></label></sc-if></div>'
+     '<sc-if value="{{ j.on }}"><div style="display:flex;flex-wrap:wrap;gap:6px"><sc-for list="{{ j.techs }}" as="c"><button onClick="{{ c.go }}" style="all:unset;cursor:pointer;display:flex;align-items:center;gap:6px;padding:4px 8px;border:1px solid var(--color-divider);font-size:13px">'
+     '<span style="width:14px;height:14px;border:1.5px solid var(--color-text);background:{{ c.box }};color:var(--color-bg);display:flex;align-items:center;justify-content:center"><sc-if value="{{ c.on }}"><sa-i n="check" s="10" w="3"></sa-i></sc-if></span>{{ c.l }}</button></sc-for></div></sc-if></div></sc-for></div>'))
    +IF('whenRec',G2(FL('Première date',INP('wDebut','onWDebut','date')),FL('Jusqu’au',INP('wFin','onWFin','date')))+SEG('recOpts')
        +'<div style="display:flex;gap:6px"><sc-for list="{{ dayToggles }}" as="d"><button onClick="{{ d.go }}" style="all:unset;cursor:pointer;width:34px;height:34px;display:flex;align-items:center;justify-content:center;border:1px solid var(--color-divider);font-weight:600;background:{{ d.bg }};color:{{ d.fg }}">{{ d.l }}</button></sc-for></div>')
    +'<div style="font-size:13px">{{ whenCount }}</div>'))
