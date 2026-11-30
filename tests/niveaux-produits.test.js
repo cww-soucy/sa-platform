@@ -78,23 +78,45 @@ test('terrain : une ligne refusée (table retirée) ne bloque jamais les fiches 
   await page.close();
 });
 
-test('sa-admin : Produits chez les clients — dernier niveau par site et produit, relevé précédent, filtre « À réapprovisionner »', async () => {
+test('sa-admin : Produits chez les clients — vue par produit (à livrer en tête, détail au clic) et par client (repliable)', async () => {
   const t = tables();
   t.niveaux_produits = [
     { id: 'n1', site_id: '1', site_nom: 'Piscine Alpha', produit: 'Hypochlorite de sodium 12 %', unite: 'L', quantite: 60, a_commander: false, date: '2026-11-20', heure: '10:00', tech: 'kael', tech_nom: 'Kaël Test' },
     { id: 'n2', site_id: '1', site_nom: 'Piscine Alpha', produit: 'Hypochlorite de sodium 12 %', unite: 'L', quantite: 22.5, a_commander: false, date: '2026-11-27', heure: '10:00', tech: 'kael', tech_nom: 'Kaël Test' },
     { id: 'n3', site_id: '2', site_nom: 'Piscine Beta', produit: 'Acide muriatique', unite: 'L', quantite: null, a_commander: true, date: '2026-11-27', heure: '14:00', tech: 'kael2', tech_nom: 'Autre Tech' },
+    { id: 'n4', site_id: '2', site_nom: 'Piscine Beta', produit: 'Hypochlorite de sodium 12 %', unite: 'L', quantite: 5, a_commander: true, date: '2026-11-27', heure: '14:00', tech: 'kael2', tech_nom: 'Autre Tech' },
   ];
   const { page, errors } = await openApp(browser, srv.url, { app: 'admin', user: ADMIN, tables: t });
   await page.getByRole('button', { name: 'Produits chez les clients' }).click();
-  await page.getByText('1 produit(s) à réapprovisionner chez les clients').waitFor();
-  const lignes = await page.locator('table tbody tr').allInnerTexts();
-  assert.equal(lignes.length, 2, 'un seul rang par site et produit');
-  assert.match(lignes[0], /Piscine Beta\s+Acide muriatique\s+—\s+À réapprovisionner/);
-  assert.match(lignes[1], /Piscine Alpha\s+Hypochlorite de sodium 12 %\s+22,5 L/);
-  assert.match(lignes[1], /60 L · 20 nov/);
-  await page.getByRole('button', { name: 'À réapprovisionner (1)' }).click();
-  assert.equal(await page.locator('table tbody tr').count(), 1);
+  await page.getByText('2 produit(s) à livrer chez 1 client(s)').waitFor();
+  // Par produit : une ligne par produit, fermée ; total sur place de tous les sites
+  const prod = page.locator('[data-niv="produits"] > div');
+  assert.equal(await prod.count(), 2);
+  assert.match(await prod.nth(0).innerText(), /Acide muriatique[\s\S]*1 site · total sur place — · 1 à livrer : Piscine Beta/);
+  assert.match(await prod.nth(1).innerText(), /Hypochlorite de sodium 12 %[\s\S]*2 sites · total sur place 27,5 L · 1 à livrer : Piscine Beta/);
+  assert.equal(await page.locator('[data-niv="produits"] table').count(), 0, 'fermé par défaut');
+  await prod.nth(1).getByRole('button').first().click();
+  const lignes = await prod.nth(1).locator('tbody tr').allInnerTexts();
+  assert.equal(lignes.length, 2);
+  assert.match(lignes[0], /Piscine Beta\s+5 L\s+À livrer/);
+  assert.match(lignes[1], /Piscine Alpha\s+22,5 L[\s\S]*60 L · 20 nov[\s\S]*−37,5 L/);
+  // Par client : Beta (à livrer) ouvert d'office, Alpha replié
+  await page.getByRole('button', { name: 'Par client' }).click();
+  const cli = page.locator('[data-niv="clients"] > div');
+  assert.match(await cli.nth(0).innerText(), /^Piscine Beta[\s\S]*2 à livrer/);
+  assert.equal(await cli.nth(0).locator('tbody tr').count(), 2);
+  assert.equal(await cli.nth(1).locator('tbody tr').count(), 0);
+  await page.getByRole('button', { name: 'Tout ouvrir' }).click();
+  assert.equal(await cli.nth(1).locator('tbody tr').count(), 1);
+  // À livrer seulement
+  await page.getByRole('button', { name: 'À livrer seulement' }).click();
+  assert.equal(await cli.count(), 1);
+  // Excel de réapprovisionnement : 3 feuilles (À livrer, Par produit, Tous les niveaux), logo
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Excel de réapprovisionnement' }).click()]);
+  assert.match(dl.suggestedFilename(), /^SoucyAquatik_Reapprovisionnement_\d{4}-\d\d-\d\d\.xlsx$/);
+  const buf = require('fs').readFileSync(await dl.path()).toString('latin1');
+  for (const n of ['À livrer', 'Par produit', 'Tous les niveaux']) assert.ok(buf.includes(Buffer.from(n, 'utf8').toString('latin1')), 'feuille ' + n);
+  assert.ok(buf.includes(Buffer.from('Piscine Beta — 2 produits à livrer', 'utf8').toString('latin1')), 'section par client');
   assert.deepEqual(errors, []);
   await page.close();
 });
