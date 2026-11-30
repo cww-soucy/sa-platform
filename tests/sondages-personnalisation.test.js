@@ -136,3 +136,59 @@ test('sa-admin : « Modifier » relit le sondage, une personnalisation faite ent
   assert.deepEqual(errors, []);
   await page.close();
 });
+
+test('page sondage (direction 30/11) : projet inscrit par le client, liste des formateurs, encadré « Saviez-vous… », Q3/Q9/Q10 retirées', async () => {
+  const config = { projet_client: true, formateurs: ['Marc Tremblay', 'Julie Roy'],
+    questions: { q2: { texte: 'Qualité de la formation et clarté des explications' }, q3: { masque: true }, q9: { masque: true }, q10: { masque: true } },
+    promo: { texte: 'Saviez-vous que Soucy Aquatik offre l’entretien et les produits chimiques?', url: 'mailto:service@exemple.ca', bouton: 'Contacter le département service' } };
+  const db = new FakeDB({ sondages: [{ slug: 'v-2026', titre: 'Formation d’opérations quotidiennes', client: 'Beaudet & Saucier', actif: true, config }], sondage_reponses: [] });
+  const page = await browser.newPage();
+  await page.route('https://ldqvdiaewvhnukuaxdmc.supabase.co/**', (r) => db.handle(r));
+  await page.goto(srv.url + '/sondage-hivernement-levis.html?slug=v-2026');
+  await page.locator('#f_formateur').waitFor();
+  assert.equal(await page.locator('#sondClient').isVisible(), false, 'nom du client masqué');
+  assert.doesNotMatch(await page.locator('[data-q="q1"] h2').innerText(), /facultatif/);
+  for (const q of ['q3', 'q9', 'q10']) assert.equal(await page.locator(`[data-q="${q}"]`).isVisible(), false, q);
+  assert.equal(await page.locator('#promoLien').getAttribute('href'), 'mailto:service@exemple.ca');
+  await page.locator('[data-stars="q2"] .star').nth(4).click();
+  await page.locator('[data-q="q4"] .chip').first().click();
+  await page.locator('[data-q="q5"] .chip').first().click();
+  await page.locator('[data-q="q6"] .citem').first().click();
+  assert.ok(await page.locator('#sendBtn').isDisabled(), 'projet et formateur requis');
+  await page.locator('#f_projet').fill('Piscine Vérone');
+  await page.locator('#f_formateur').selectOption('Julie Roy');
+  await page.locator('[data-q="promo"] .chip', { hasText: 'Non' }).click();
+  assert.ok(await page.locator('#sendBtn').isEnabled());
+  await page.locator('#sendBtn').click();
+  await page.waitForFunction(() => document.getElementById('confirmScreen').dataset.saved === 'true');
+  const r = db.t.sondage_reponses[0];
+  assert.deepEqual(r.extra, { projet: 'Piscine Vérone', formateur: 'Julie Roy', promo: 'Non' });
+  assert.equal(r.q3_clarte, null);
+  assert.equal(r.q10_nps, null);
+  await page.close();
+});
+
+test('sa-admin : régler projet inscrit par le client, formateurs et encadré « Saviez-vous… »', async () => {
+  const { page, db, errors } = await openApp(browser, srv.url, { app: 'admin', user: USER, tables: base() });
+  const sond = [{ slug: 'v-2026', titre: 'Opérations', client: 'Beaudet & Saucier', actif: true, created_at: '2026-11-30T12:00:00Z', avis_google: AVIS, config: {} }];
+  db.appels = [];
+  db.rpc.sondages_liste = () => sond.map((s) => Object.assign({ reponses: 1 }, s));
+  db.rpc.sondage_stats = () => [{ sondage_slug: 'v-2026', nom: 'Luc', q7_utile: 'Très clair sur le backwash', extra: { formateur: 'Julie Roy', projet: 'Piscine Vérone', promo: 'Non' } }];
+  db.rpc.sondage_enregistrer = (b) => { db.appels.push(b); sond[0].config = b.p_config; return sond[0]; };
+  await page.waitForFunction(() => window.__admin && window.__admin.D);
+  await page.evaluate(() => window.__admin.go('sondages'));
+  await zone(page).getByText('formateur : Julie Roy', { exact: false }).waitFor();
+  await zone(page).getByRole('button', { name: 'Modifier' }).click();
+  await zone(page).getByLabel('Le client inscrit lui-même', { exact: false }).check();
+  await zone(page).getByLabel('Formateurs proposés', { exact: false }).fill('Marc Tremblay\nJulie Roy');
+  await zone(page).getByLabel('Question (vide = pas d’encadré)').fill('Saviez-vous…?');
+  await zone(page).getByLabel('Lien du bouton', { exact: false }).fill('javascript:alert(1)');
+  await zone(page).getByRole('button', { name: 'Enregistrer' }).click();
+  await toast(page, /département service doit commencer/);
+  await zone(page).getByLabel('Lien du bouton', { exact: false }).fill('tel:18195620000');
+  await zone(page).getByRole('button', { name: 'Enregistrer' }).click();
+  await toast(page, /Sondage modifié/);
+  assert.deepEqual(db.appels.pop().p_config, { projet_client: true, formateurs: ['Marc Tremblay', 'Julie Roy'], promo: { texte: 'Saviez-vous…?', url: 'tel:18195620000' } });
+  assert.deepEqual(errors, []);
+  await page.close();
+});
