@@ -99,8 +99,8 @@ test('monitoring : salles mécaniques — à l’horaire par défaut, alertes, m
   await page.getByRole('searchbox', { name: 'Rechercher un site' }).fill('gam');
   await page.getByRole('button', { name: /^Piscine Gamma( — .*)?$/ }).click();
   assert.deepEqual(await salles(), ['Piscine Gamma']);
-  // le mur de contrôle suit le même choix
-  assert.deepEqual(await page.evaluate(() => window.__admin.vals().wallSalles.map((x) => x.nom)), ['Piscine Gamma']);
+  // le mur de contrôle ne suit PAS ce choix : contrats d'entretien + sites où un employé est punché (ici Alpha, aucun contrat marqué)
+  assert.deepEqual(await page.evaluate(() => window.__admin.vals().wallSalles.map((x) => x.nom)), ['Piscine Alpha']);
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('sa_admin_mon_cwweil')));
   assert.equal(saved.sMode, 'suivies'); assert.deepEqual(saved.sPins, { 5: true });
   assert.deepEqual(errors, []);
