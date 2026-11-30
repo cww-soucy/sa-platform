@@ -299,6 +299,24 @@ FEDLG=('<template data-sc="if" value="{{ feOpen }}"><div class="dialog-backdrop"
           '<div style="display:flex;gap:8px;flex-wrap:wrap"><input class="input" type="date" value="{{ woSuiteDate }}" onInput="{{ onWoSuiteDate }}" aria-label="Journée à ajouter" style="flex:1;min-width:150px">'
           '<input class="input" type="time" value="{{ woSuiteHD }}" onInput="{{ onWoSuiteHD }}" aria-label="Heure de début (optionnelle)" title="Heure de début (optionnelle)" style="width:120px"><input class="input" type="time" value="{{ woSuiteHF }}" onInput="{{ onWoSuiteHF }}" aria-label="Heure de fin (optionnelle)" title="Heure de fin (optionnelle)" style="width:120px">'
           '<button class="btn btn-secondary" onClick="{{ woProlonger }}">{{ woProlongerLbl }}</button></div>')+'</div>'))
+    # Bon récurrent modifiable après sa création : visites de la série, portée de l'enregistrement, règle, ajout, arrêt, détacher
+    +IF('woSerieShow',FL('Série récurrente','<div style="display:flex;flex-direction:column;gap:10px">'
+        +IF('serieLoading','<div style="font-size:13px">Chargement…</div>')
+        +IF('serieReady','<div style="font-size:14px;font-weight:600">{{ serieTitre }}</div>'
+          '<div style="display:flex;flex-direction:column;max-height:220px;overflow-y:auto;border:1px solid var(--color-divider)"><sc-for list="{{ serieVisites }}" as="v"><button onClick="{{ v.open }}" style="all:unset;cursor:pointer;display:flex;flex-direction:column;gap:2px;padding:6px 10px;border-left:4px solid {{ v.bd }};border-bottom:1px solid var(--color-divider)">'
+          '<span style="font-size:14px;font-weight:{{ v.fw }}">{{ v.l }}</span><span style="font-size:12px">{{ v.sous }}</span></button></sc-for></div>'
+          '<div style="font-size:13px">Touchez une visite pour l’ouvrir et la modifier.</div>'
+          +FL('Enregistrer pour',SEG('porteeOpts'))
+          +'<div style="display:flex;gap:8px;flex-wrap:wrap">'+BTNX('btn-secondary','serieEdit','{{ serieEditLbl }}')+BTNX('btn-secondary','serieArreter','{{ serieArreterLbl }}')+BTNX('btn-ghost','serieDetacher','Sortir cette visite de la série')+'</div>'
+          +IF('serieEditOpen','<div style="display:flex;flex-direction:column;gap:10px;border:1px solid var(--color-text);padding:12px">'
+            '<div style="font-size:13px">Nouvelle règle à partir de cette visite. Elle remplace les visites à venir pas encore commencées ; cette visite et le passé ne changent pas.</div>'
+            +FL('Jusqu’au',INP('rFin','onRFin','date'))+SEG('rFreq')
+            +'<div style="display:flex;gap:6px"><sc-for list="{{ rJours }}" as="d"><button onClick="{{ d.go }}" style="all:unset;cursor:pointer;width:34px;height:34px;display:flex;align-items:center;justify-content:center;border:1px solid var(--color-divider);font-weight:600;background:{{ d.bg }};color:{{ d.fg }}">{{ d.l }}</button></sc-for></div>'
+            +G2(FL('Heure début des visites',INP('rHD','onRHD','time')),FL('Heure fin des visites',INP('rHF','onRHF','time')))
+            +FL('Technicien(s) des visites',CHK('rTechs','l'))
+            +'<div style="font-size:13px;font-weight:600">{{ rCount }}</div>'+BTNX('btn-primary','serieAppliquer','{{ serieAppliquerLbl }}')+'</div>')
+          +'<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><input class="input" type="date" value="{{ serieDate }}" onInput="{{ onSerieDate }}" aria-label="Date de la visite à ajouter" style="flex:1;min-width:150px">'+BTNX('btn-secondary','serieAjouter','Ajouter une visite à la série')+'</div>')
+        +'</div>'))
     # Bon temporaire → récurrent : dates, heures et techniciens des visites ; tâches obligatoires à chaque visite
     +IF('woRecShow',FL('Récurrence','<div style="display:flex;flex-direction:column;gap:10px"><button class="btn btn-secondary" onClick="{{ woRecToggle }}" style="align-self:flex-start;gap:6px"><sa-i n="repeat" s="16"></sa-i>{{ woRecToggleLbl }}</button>'
         +IF('woRecOpen','<div style="display:flex;flex-direction:column;gap:10px;border:1px solid var(--color-text);padding:12px">'

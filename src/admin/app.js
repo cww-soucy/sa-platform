@@ -625,7 +625,7 @@ Comp.prototype.openFE=function(kind,id,preset){var self=this,p=preset||{},today=
   get(FE_KIND[kind][0]+'?id=eq.'+encodeURIComponent(id)+'&select=*').then(function(r){var x=r[0];if(!x){self.setState({fe:null});self.flash('Élément introuvable');return;}
     var f=Object.assign({},blank,x);['heure','heure_debut','heure_fin','ordre'].forEach(function(c){if(f[c]==null)f[c]='';});f.ordre=String(f.ordre);if(kind==='wo'){f.assignes=self.globIds(x.assignes,x.assigne);f.tasks=(x.tasks||[]).slice();f.files=(x.files||[]).slice();if(x.status==='termine')f.status='complete';}
     else f.emps=self.globIds(x.emps,x.emp);
-    self.setState({fe:{kind:kind,id:id,f:f,orig:x,busy:false,confirm:0,taskIn:'',suite:kind==='wo'?null:[]}});if(kind==='wo')self.feSuiteLoad(id);}).catch(function(e){self.setState({fe:null});self.flash('Erreur : '+netMsg(e));});};
+    self.setState({fe:{kind:kind,id:id,f:f,orig:x,busy:false,confirm:0,taskIn:'',suite:kind==='wo'?null:[]}});if(kind==='wo'){self.feSuiteLoad(id);if(x.groupe_id)self.feSerieLoad(x.groupe_id);}}).catch(function(e){self.setState({fe:null});self.flash('Erreur : '+netMsg(e));});};
 /* Journées de plus du bon ouvert dans l'éditeur (tâches planning liées par wo_id) */
 Comp.prototype.feSuiteLoad=function(id){var self=this;get('planning_tasks?wo_id=eq.'+encodeURIComponent(id)+'&select=id,wo_id,descr,emp,date_debut,date_fin,heure_debut,heure_fin,statut').then(function(r){var fe=self.state.fe;
     if(fe&&fe.id===id)self.setState({fe:Object.assign({},fe,{suite:r.filter(function(t){return String(t.wo_id==null?id:t.wo_id)===String(id)&&t.statut!=='annule';})})});})
@@ -682,11 +682,78 @@ function woBody(f,now){return{client:String(f.client).trim(),site:String(f.site|
 function tachesVisite(liste,deja){var fait={};(Array.isArray(deja)?deja:[]).forEach(function(t){if(t&&typeof t==='object'&&t.done)fait[t.id?'i:'+t.id:'l:'+t.label]=1;});
   return(liste||[]).map(function(t){return{id:t.id||Date.now().toString(36)+Math.random().toString(36).slice(2,6),label:t.label,done:!!(fait['i:'+t.id]||fait['l:'+t.label])};});}
 function memesTaches(a,b){var k=function(L){return JSON.stringify((L||[]).map(function(t){return[t.id||'',t.label];}));};return k(a)===k(b);}
-/* Série d'un bon : la liste de tâches modifiée sur une visite s'applique aussi aux visites à venir encore ouvertes */
-Comp.prototype.tachesSerie=function(f,now){if(!f.groupe_id)return Promise.resolve(0);
-  return get('workorders?groupe_id=eq.'+encodeURIComponent(f.groupe_id)+'&status=in.(ouvert,en_cours)&date=gt.'+f.date+'&select=id,date,tasks').then(function(r){r=r.filter(function(w){return w.date>f.date;});
-    return Promise.all(r.map(function(w){var ts=w.tasks;if(typeof ts==='string'){try{ts=JSON.parse(ts);}catch(e){ts=[];}}
-      return rest('PATCH','workorders?id=eq.'+encodeURIComponent(w.id),{tasks:tachesVisite(f.tasks,ts),updated_at:now},'return=minimal');})).then(function(){return r.length;});});};
+/* ═════ Bon récurrent modifiable après sa création (30/11/2026) : une visite = un bon (groupe_id commun) ═════ */
+var SERIE_CHAMPS=['client','site','odt','type','priorite','descr','notes','req_bassin','req_photo','req_notes','heure_debut','heure_fin','ordre','assigne','tasks'];
+function valCmp(k,v){if(k==='tasks')return JSON.stringify((Array.isArray(v)?v:[]).map(function(t){return[t&&t.id||'',t&&t.label||''];}));if(k==='ordre')return String(ordreNum(v)||'');if(typeof v==='boolean')return v?'1':'';return v==null?'':String(v).trim();}
+/* Champs changés par rapport au bon tel qu'il a été ouvert */
+function champsChanges(body,orig){var o=Object.assign({},orig,{assigne:idList(orig.assignes,orig.assigne).join(', ')});return SERIE_CHAMPS.filter(function(k){return valCmp(k,body[k])!==valCmp(k,o[k]);});}
+/* Visites à venir encore modifiables : après cette date, ouvertes ou en cours */
+Comp.prototype.serieApres=function(gid,date){return get('workorders?groupe_id=eq.'+encodeURIComponent(gid)+'&status=in.(ouvert,en_cours)&date=gt.'+date+'&select=*').then(function(r){return r.filter(function(w){return w.date>date;});});};
+Comp.prototype.serieSuivantes=function(f,orig,body,now){var ch=champsChanges(body,orig);if(!ch.length)return Promise.resolve(0);
+  return this.serieApres(f.groupe_id,f.date).then(function(r){return Promise.all(r.map(function(w){var b={updated_at:now};
+      ch.forEach(function(k){if(k==='tasks'){var ts=w.tasks;if(typeof ts==='string'){try{ts=JSON.parse(ts);}catch(e){ts=[];}}b.tasks=tachesVisite(f.tasks,ts);}else if(k==='assigne'){b.assigne=body.assigne;b.assignes=body.assignes;}else b[k]=body[k];});
+      return woEcrire(function(x){return rest('PATCH','workorders?id=eq.'+encodeURIComponent(w.id),x,'return=minimal');},b);})).then(function(){return r.length;});});};
+Comp.prototype.feSerieLoad=function(gid){var self=this;get('workorders?groupe_id=eq.'+encodeURIComponent(gid)+'&select=id,date,status,assigne,assignes,heure_debut,heure_fin,tasks&order=date.asc').then(function(r){var fe=self.state.fe;
+    if(fe&&fe.f&&fe.f.groupe_id===gid)self.setState({fe:Object.assign({},fe,{serie:r.filter(function(w){return w.groupe_id==null||w.groupe_id===gid;}).sort(function(a,b){return String(a.date).localeCompare(String(b.date));})})});})
+  .catch(function(){var fe=self.state.fe;if(fe&&fe.f&&fe.f.groupe_id===gid)self.setState({fe:Object.assign({},fe,{serie:[]})});});};
+/* Récurrence actuelle déduite des visites (aucune règle n'est gardée en base) : jours, fréquence, dernière date */
+Comp.prototype.feSerieRegle=function(){var fe=this.state.fe,f=fe.f,L=(fe.serie||[]).filter(function(w){return w.date>=f.date;}),j={},d=L.map(function(w){return w.date;}).sort();
+  L.forEach(function(w){j[new Date(w.date+'T12:00:00').getDay()]=true;});if(!Object.keys(j).length)j[new Date(f.date+'T12:00:00').getDay()]=true;
+  var ecarts=[];for(var i=1;i<d.length;i++)ecarts.push(Math.round((new Date(d[i]+'T12:00:00')-new Date(d[i-1]+'T12:00:00'))/864e5));
+  var bi=ecarts.length&&ecarts.every(function(e){return e>=14&&e%14===0;});
+  return{fin:d[d.length-1]||f.date,rec:bi?'bihebdo':'hebdo',jours:j,hd:f.heure_debut||'',hf:f.heure_fin||'',techs:(f.assignes||[]).slice()};};
+Comp.prototype.feSerieEdit=function(){var fe=this.state.fe;if(!fe||!fe.serie)return;this.setState({fe:Object.assign({},fe,{rec:fe.rec?null:this.feSerieRegle()})});};
+/* Nouvelles dates de la série à partir de cette visite (exclue), selon la règle choisie */
+Comp.prototype.feSerieDates=function(){var fe=this.state.fe,r=fe&&fe.rec,f=fe&&fe.f;if(!r||!r.fin||r.fin<f.date)return[];
+  return occurrences({debut:f.date,fin:r.fin,rec:r.rec,jours:r.jours||{}}).map(iso).filter(function(d){return d>f.date;});};
+/* Une visite déjà commencée (statut autre qu'ouvert, ou une tâche cochée) n'est jamais supprimée par un changement de récurrence */
+function visiteEntamee(w){var ts=w.tasks;if(typeof ts==='string'){try{ts=JSON.parse(ts);}catch(e){ts=[];}}return w.status!=='ouvert'||(Array.isArray(ts)&&ts.some(function(t){return t&&t.done;}));}
+/* Supprime des visites et ce qui y est attaché (journées de plus, cédule d'hivernement encore planifiée) */
+Comp.prototype.visitesSupprimer=function(L){var self=this;if(!L.length)return Promise.resolve([]);
+  return rest('DELETE','workorders?id=in.('+L.map(function(w){return encodeURIComponent(w.id);}).join(',')+')').then(function(rows){rows.forEach(function(r){auditT(self,'SUPPRESSION','workorders',r.id,{action:'visite_retiree_serie',groupe_id:r.groupe_id});});
+    if(rows.length)rest('DELETE','planning_tasks?wo_id=in.('+rows.map(function(r){return encodeURIComponent(r.id);}).join(',')+')&descr=eq.'+encodeURIComponent(SUITE_DESCR),null,'return=minimal').catch(function(){});
+    rows.filter(function(r){return r.type==='hivernement';}).forEach(function(r){rest('DELETE','rapports_hivernage?wo_id=eq.'+encodeURIComponent(r.id)+'&status=eq.planifie').catch(function(){});});return rows;});};
+/* Crée des visites (copies de cette visite : détails, tâches décochées, sans pièces jointes) aux dates données */
+Comp.prototype.visitesCreer=function(f,dates,o){var self=this,now=nowIso(),body=Object.assign(woBody(f,now),{groupe_id:f.groupe_id});
+  var rid=function(){return'adm-'+Date.now().toString(36)+Math.random().toString(36).slice(2,7);};
+  var rows=dates.map(function(d){return Object.assign({},body,{id:rid(),date:d,status:'ouvert',assignes:o.techs.slice(),assigne:o.techs.join(', '),heure_debut:o.hd||'',heure_fin:o.hf||'',tasks:tachesVisite(f.tasks,[]),files:[],created_at:now,created_by:self.user.id});});
+  if(!rows.length)return Promise.resolve([]);
+  return woEcrire(function(b){return postRows('workorders',b);},rows).then(function(ins){ins.forEach(function(w){auditT(self,'CREATION','workorders',w.id,{action:'visite_recurrente',groupe_id:f.groupe_id});});
+    var hivSite=f.type==='hivernement'?self.siteDuWo(f):null;if(!hivSite)return ins;
+    return ins.reduce(function(p,w){return p.then(function(){return self.ceduleHiv(w,hivSite,true);});},Promise.resolve('')).then(function(){return ins;});});};
+Comp.prototype.feSerieFin=function(msg){var self=this;this.pl={};this._pl={};this.rng={};this.series=null;var fe=this.state.fe;
+  if(fe)this.setState({fe:Object.assign({},fe,{busy:false,rec:null,confirm:0})});if(fe&&fe.f.groupe_id)this.feSerieLoad(fe.f.groupe_id);this.flash(msg);return this.load().then(function(){self.update();});};
+Comp.prototype.feSerieEchec=function(e){var cur=this.state.fe;if(cur)this.setState({fe:Object.assign({},cur,{busy:false})});this.flash('Échec — '+netMsg(e));};
+/* Changer la récurrence à partir de cette visite : les visites à venir non commencées sont refaites selon la nouvelle règle
+   (jours, fréquence, fin, heures, techniciens) ; une visite déjà commencée est gardée telle quelle. */
+Comp.prototype.feSerieAppliquer=function(){var self=this,fe=this.state.fe;if(!fe||fe.busy||!fe.rec||!fe.f.groupe_id)return;var f=fe.f,r=fe.rec;
+  if(!r.fin||r.fin<f.date){this.flash('La fin de la série doit suivre cette visite');return;}
+  if(r.hd&&r.hf&&r.hf<=r.hd){this.flash('L’heure de fin doit suivre l’heure de début');return;}
+  if(!(r.techs||[]).length){this.flash('Choisissez au moins un technicien pour les visites');return;}
+  this.setState({fe:Object.assign({},fe,{busy:true})});var dates=this.feSerieDates();
+  this.serieApres(f.groupe_id,f.date).then(function(apres){var garder=apres.filter(visiteEntamee),pris={};garder.forEach(function(w){pris[w.date]=1;});
+      return self.visitesSupprimer(apres.filter(function(w){return!visiteEntamee(w);})).then(function(sup){
+        return self.visitesCreer(f,dates.filter(function(d){return!pris[d];}),r).then(function(ins){auditT(self,'MODIFICATION','workorders',fe.id,{action:'recurrence_modifiee',groupe_id:f.groupe_id,fin:r.fin,freq:r.rec,retirees:sup.length,ajoutees:ins.length});
+          return self.feSerieFin('Récurrence modifiée : '+ins.length+' visite'+(ins.length>1?'s':'')+' à venir jusqu’au '+fdate(r.fin)+(garder.length?' ('+garder.length+' déjà commencée'+(garder.length>1?'s':'')+' gardée'+(garder.length>1?'s':'')+')':''));});});})
+    .catch(function(e){self.feSerieEchec(e);});};
+/* Arrêter la série après cette visite : les visites à venir non commencées sont retirées, cette visite et le passé restent */
+Comp.prototype.feSerieArreter=function(){var self=this,fe=this.state.fe;if(!fe||fe.busy||!fe.f.groupe_id)return;if(fe.confirm!==3){this.setState({fe:Object.assign({},fe,{confirm:3})});return;}var f=fe.f;
+  this.setState({fe:Object.assign({},fe,{busy:true})});
+  this.serieApres(f.groupe_id,f.date).then(function(apres){var garder=apres.filter(visiteEntamee);return self.visitesSupprimer(apres.filter(function(w){return!visiteEntamee(w);})).then(function(sup){
+      auditT(self,'MODIFICATION','workorders',fe.id,{action:'serie_arretee',groupe_id:f.groupe_id,retirees:sup.length});
+      return self.feSerieFin('Série arrêtée après le '+fdate(f.date)+' : '+sup.length+' visite'+(sup.length>1?'s':'')+' retirée'+(sup.length>1?'s':'')+(garder.length?' ('+garder.length+' déjà commencée'+(garder.length>1?'s':'')+' gardée'+(garder.length>1?'s':'')+')':''));});})
+    .catch(function(e){self.feSerieEchec(e);});};
+/* Ajouter une visite à la série, à une date au choix (copie de cette visite) */
+Comp.prototype.feSerieAjouter=function(){var self=this,fe=this.state.fe;if(!fe||fe.busy||!fe.f.groupe_id)return;var f=fe.f,d=fe.serieDate;
+  if(!d){this.flash('Choisissez la date de la visite à ajouter');return;}
+  if((fe.serie||[]).some(function(w){return w.date===d;})){this.flash('La série a déjà une visite le '+jourTxt(d));return;}
+  this.setState({fe:Object.assign({},fe,{busy:true})});
+  this.visitesCreer(f,[d],{techs:f.assignes||[],hd:f.heure_debut,hf:f.heure_fin}).then(function(){var cur=self.state.fe;if(cur)cur.serieDate='';return self.feSerieFin('Visite ajoutée à la série : '+jourTxt(d).toLowerCase());}).catch(function(e){self.feSerieEchec(e);});};
+/* Sortir cette visite de la série : elle reste un bon à part entière, les changements de série ne la toucheront plus */
+Comp.prototype.feSerieDetacher=function(){var self=this,fe=this.state.fe;if(!fe||fe.busy||!fe.f.groupe_id)return;var gid=fe.f.groupe_id;this.setState({fe:Object.assign({},fe,{busy:true})});
+  rest('PATCH','workorders?id=eq.'+encodeURIComponent(fe.id),{groupe_id:null,updated_at:nowIso()}).then(function(r){if(!r.length)throw new Error('bon introuvable');auditT(self,'MODIFICATION','workorders',fe.id,{action:'visite_detachee',groupe_id:gid});
+    var cur=self.state.fe;if(cur&&cur.id===fe.id)self.setState({fe:Object.assign({},cur,{busy:false,serie:null,rec:null,f:Object.assign({},cur.f,{groupe_id:null}),orig:Object.assign({},cur.orig,{groupe_id:null})})});
+    self.pl={};self._pl={};self.series=null;self.flash('Visite sortie de la série : c’est maintenant un bon à part');return self.load().then(function(){self.update();});}).catch(function(e){self.feSerieEchec(e);});};
 /* Bon de travail temporaire (un seul jour) → bon récurrent : le bon devient la 1re visite d'une série (groupe_id) et chaque
    visite suivante est un bon à part entière (dates, heures et techniciens choisis ici, liste de tâches à refaire à chaque visite). */
 Comp.prototype.feRecOuvrir=function(){var fe=this.state.fe;if(!fe||fe.kind!=='wo'||!fe.id||fe.f.groupe_id)return;var f=fe.f,d=f.date||iso(new Date()),j={};j[new Date(d+'T12:00:00').getDay()]=true;
@@ -740,8 +807,9 @@ Comp.prototype.feSave=function(){var self=this,fe=this.state.fe;if(!fe||fe.busy|
       .then(function(rows){if(!rows.length)throw new Error('élément introuvable');auditT(self,'MODIFICATION',tb,fe.id);
         /* Bon prolongé : ses journées de plus suivent le client du bon ; leurs techniciens et heures restent ceux de chaque journée */
         if(k==='wo'&&(fe.suite||[]).some(function(t){return t.descr===SUITE_DESCR;}))rest('PATCH','planning_tasks?wo_id=eq.'+encodeURIComponent(fe.id)+'&descr=eq.'+encodeURIComponent(SUITE_DESCR),{titre:body.client,site_nom:(hivSite||self.siteDuWo(f)||{}).nom||body.client,updated_at:now},'return=minimal').catch(function(){});
-        var serie=(k==='wo'&&f.groupe_id&&!memesTaches(f.tasks,(fe.orig||{}).tasks))?self.tachesSerie(f,now).catch(function(){return -1;}):Promise.resolve(0);
-        return serie.then(function(n){var ms=n>0?' — liste de tâches appliquée aussi aux '+n+' visite'+(n>1?'s':'')+' à venir':n<0?' — ⚠️ tâches non recopiées sur les visites à venir':'';
+        /* Visite d'une série : « cette visite et les suivantes » recopie les champs CHANGÉS aux visites à venir encore ouvertes */
+        var serie=(k==='wo'&&f.groupe_id&&fe.portee!=='visite')?self.serieSuivantes(f,fe.orig||{},body,now).catch(function(){return -1;}):Promise.resolve(0);
+        return serie.then(function(n){var ms=n>1?' — appliqué aussi aux '+n+' visites suivantes':n===1?' — appliqué aussi à la visite suivante':n<0?' — ⚠️ visites suivantes non modifiées':'';
           return(hivWo?self.ceduleHiv(rows[0],hivSite):Promise.resolve('')).then(function(m){return done(FE_KIND[k][1]+' enregistré'+(k==='pt'?'e':'')+ms+m);});});}).catch(fail);return;}
   var dates=this.feDates();if(!dates.length){this.setState({fe:Object.assign({},fe,{busy:false})});this.flash('Choisissez la ou les dates');return;}
   var rid=function(){return'adm-'+Date.now().toString(36)+Math.random().toString(36).slice(2,7);},rows=[],gid=dates.length>1?('g'+Date.now().toString(36)):null;
@@ -827,13 +895,24 @@ Comp.prototype.feVals=function(){var self=this,fe=this.state.fe,D=this.D;if(!fe)
     feHasSerie:!isNew&&((k==='wo'&&!!f.groupe_id)||(k==='pt'&&!!(f.recurrence&&f.recurrence.serie))),feDel2Lbl:fe.confirm===2?'Confirmer : supprimer les à venir':'Supprimer les à venir de la série',feDel2:function(){self.feDelete(2);},
     fePrint:function(){self.printWO();},canPrint:k==='wo'&&!isNew,
     woRecShow:k==='wo'&&!isNew&&!f.groupe_id&&!woDone(f.status),woRecOpen:!!fe.rec,woRecToggle:function(){self.feRecOuvrir();},woRecToggleLbl:fe.rec?'Annuler la récurrence':'Passer ce bon en récurrence',
-    woSerieNote:k==='wo'&&!isNew&&!!f.groupe_id?'Visite d’une série récurrente : les tâches ajoutées ou retirées ici s’appliquent aussi aux visites à venir de la série. Elles sont obligatoires à chaque visite.':'',
+    woSerieNote:k==='wo'&&!isNew&&!!f.groupe_id?(fe.portee==='visite'?'Visite d’une série : vos changements (tâches comprises) ne toucheront que cette visite.':'Visite d’une série : les tâches ajoutées ou retirées ici s’appliquent aussi aux visites suivantes (voir « Enregistrer pour » plus haut). Elles sont obligatoires à chaque visite.'):'',
+    woSerieShow:k==='wo'&&!isNew&&!!f.groupe_id,serieLoading:k==='wo'&&!!f.groupe_id&&!fe.serie,serieReady:k==='wo'&&!!f.groupe_id&&!!fe.serie,
+    serieTitre:fe.serie?(function(){var L=fe.serie,i=L.map(function(w){return w.id;}).indexOf(fe.id);return'Visite '+(i+1)+' sur '+L.length+(L.length?' · du '+fdate(L[0].date)+' au '+fdate(L[L.length-1].date):'');})():'',
+    serieVisites:(fe.serie||[]).map(function(w){var cur=w.id===fe.id,ts=w.tasks;if(typeof ts==='string'){try{ts=JSON.parse(ts);}catch(e){ts=[];}}ts=Array.isArray(ts)?ts:[];
+      return{l:jourTxt(w.date)+(w.heure_debut?' · '+creneauTxt(null,w.heure_debut,w.heure_fin):''),sous:[idList(w.assignes,w.assigne).map(function(i){return(D.comptes.filter(function(c){return c.id===i;})[0]||{prenom:i,nom:''}).prenom;}).join(', ')||'—',(function(st){return(WO_STAT.filter(function(x){return x[0]===st;})[0]||['',st])[1];})(w.status==='termine'?'complete':w.status),ts.length?ts.filter(function(t){return t&&t.done;}).length+'/'+ts.length+' tâches':''].filter(Boolean).join(' · '),
+        fw:cur?700:400,bd:cur?'var(--color-text)':'var(--color-divider)',cur:cur,pasCur:!cur,open:function(){if(!cur)self.openFE('wo',w.id);}};}),
+    porteeOpts:[['suivantes','Cette visite et les suivantes'],['visite','Cette visite seulement']].map(function(x){return Object.assign({label:x[1],go:function(){self.setState({fe:Object.assign({},self.state.fe,{portee:x[0]})});}},segS((fe.portee||'suivantes')===x[0]));}),
+    serieEditOpen:!!(f.groupe_id&&fe.rec),serieEdit:function(){self.feSerieEdit();},serieEditLbl:fe.rec&&f.groupe_id?'Fermer':'Modifier la récurrence',
+    serieAppliquer:function(){self.feSerieAppliquer();},serieAppliquerLbl:fe.busy?'Enregistrement…':'Appliquer aux visites à venir',
+    serieArreter:function(){self.feSerieArreter();},serieArreterLbl:fe.confirm===3?'Confirmer : arrêter après cette visite':'Arrêter la série après cette visite',
+    serieDate:fe.serieDate||'',onSerieDate:function(e){self.setState({fe:Object.assign({},self.state.fe,{serieDate:e.target.value})});},serieAjouter:function(){self.feSerieAjouter();},
+    serieDetacher:function(){self.feSerieDetacher();},
     rDebut:(fe.rec||{}).debut||'',onRDebut:function(e){self.feRecSet({debut:e.target.value});},rFin:(fe.rec||{}).fin||'',onRFin:function(e){self.feRecSet({fin:e.target.value});},
     rHD:(fe.rec||{}).hd||'',onRHD:function(e){self.feRecSet({hd:e.target.value});},rHF:(fe.rec||{}).hf||'',onRHF:function(e){self.feRecSet({hf:e.target.value});},
     rFreq:[['hebdo','Chaque semaine'],['bihebdo','Aux 2 semaines']].map(function(x){return Object.assign({label:x[1],go:function(){self.feRecSet({rec:x[0]});}},segS((fe.rec||{}).rec===x[0]));}),
     rJours:DLd.map(function(x){return Object.assign({l:x[0],go:function(){var j=Object.assign({},self.state.fe.rec.jours);j[x[1]]=!j[x[1]];self.feRecSet({jours:j});}},segS(!!((fe.rec||{}).jours||{})[x[1]]));}),
     rTechs:fe.rec?techs.map(function(c){var on=fe.rec.techs.indexOf(c.id)>=0;return{l:(c.prenom+' '+c.nom).trim(),box:on?'var(--color-text)':'transparent',on:on,go:function(){var cur=self.state.fe.rec.techs.slice(),i=cur.indexOf(c.id);if(i>=0)cur.splice(i,1);else cur.push(c.id);self.feRecSet({techs:cur});}};}):[],
-    rCount:fe.rec?(function(){var L=self.feRecDates();return L.length?L.length+' visite'+(L.length>1?'s':'')+' ser'+(L.length>1?'ont':'a')+' ajoutée'+(L.length>1?'s':'')+' : '+L.slice(0,6).map(fdate).join(', ')+(L.length>6?'…':''):'Choisissez la prochaine visite, la date de fin et les jours.';})():'',
+    rCount:fe.rec?(function(){var L=f.groupe_id?self.feSerieDates():self.feRecDates();if(f.groupe_id)return L.length?'Après cette visite : '+L.length+' visite'+(L.length>1?'s':'')+' ('+L.slice(0,6).map(fdate).join(', ')+(L.length>6?'…':'')+'). Les visites à venir non commencées sont refaites ; celles déjà commencées sont gardées.':'Aucune visite après celle-ci : la série s’arrêtera ici.';return L.length?L.length+' visite'+(L.length>1?'s':'')+' ser'+(L.length>1?'ont':'a')+' ajoutée'+(L.length>1?'s':'')+' : '+L.slice(0,6).map(fdate).join(', ')+(L.length>6?'…':''):'Choisissez la prochaine visite, la date de fin et les jours.';})():'',
     rNbTaches:(f.tasks||[]).length?(f.tasks.length+' tâche'+(f.tasks.length>1?'s':'')+' obligatoire'+(f.tasks.length>1?'s':'')+' à chaque visite (à cocher avant de dépuncher).'):'Aucune tâche sur ce bon : ajoutez-en plus bas pour les rendre obligatoires à chaque visite.',
     rCreer:function(){self.feRecurrence();},rCreerLbl:fe.busy?'Création…':'Créer la série',
     woSuiteShow:k==='wo'&&!isNew,woSuiteLoading:k==='wo'&&!isNew&&!fe.suite,woSuiteReady:k==='wo'&&!isNew&&!!fe.suite,
