@@ -390,7 +390,8 @@ Comp.prototype.siteManque=function(siteId){if(!siteId)return[];var st=this.state
   if(req.p&&!a(st.photoData))add('Photo dans la fiche');
   if(req.n&&!a(st.notes))add('Note dans la fiche');
   return m;};
-function estSuperviseur(u){return!!u&&['superviseur','admin','superadmin'].indexOf(u.role)>=0;}
+/* Rôle lu sans tenir compte des majuscules ni des espaces (« Superviseur », « admin ») */
+function estSuperviseur(u){return!!u&&['superviseur','admin','superadmin'].indexOf(String(u.role||'').trim().toLowerCase())>=0;}
 /* OK du superviseur pour ce site aujourd'hui : demande « Déblocage » approuvée au bureau */
 Comp.prototype.deblocage=function(siteId){var td=this.today;return(this.dem||[]).filter(function(d){return d.type==='Déblocage'&&String(d.site_id)===String(siteId)&&d.created_at&&iso(new Date(d.created_at))===td;});};
 Comp.prototype.etatDepunch=function(act){var manque=act&&act.siteId?this.siteManque(act.siteId):[];if(!manque.length)return{mode:'ok',manque:manque};
@@ -471,8 +472,12 @@ Comp.prototype.commUnread=function(c){var v=this.commLus&&this.commLus[c.id];ret
 Comp.prototype.commRead=function(c){if(!this.commUnread(c))return;var now=new Date().toISOString(),v=c.version||1;this.commLus=Object.assign({},this.commLus);this.commLus[c.id]=v;
   jset('sa_terrain_comm_'+this.user.id,{l:this.comm||[],r:this.commLus});
   this.enqueue({_t:'communication_lectures',id:c.id+'_'+this.user.id,comm_id:c.id,uid:this.user.id,emp_nom:this.me.nom,version:v,lu_at:now,updated_at:now});};
+/* Rôle à jour depuis le serveur : un compte promu superviseur n'a pas à se reconnecter */
+Comp.prototype.loadRole=function(){var self=this;if(!this.user||!this.user.id)return Promise.resolve();
+  return get('comptes_publics?id=eq.'+encodeURIComponent(this.user.id)+'&select=role').then(function(r){var ro=r&&r[0]&&r[0].role;if(!ro||ro===self.user.role)return;
+    self.user.role=ro;try{var u=jget(SES_KEY,null);if(u&&u.id===self.user.id){u.role=ro;localStorage.setItem(SES_KEY,JSON.stringify(u));}}catch(e){}self.update();}).catch(function(){});};
 Comp.prototype.loadBureau=function(){var self=this;return get('comptes_publics?id=eq.cwweil&select=tel').then(function(r){self.bureau=(r[0]&&r[0].tel)||'';}).catch(function(){});};
-Comp.prototype.refresh=function(){var self=this;this.loadComm();this.loadBonsMoi();this.loadAff();return Promise.all([this.loadRef(),this.loadBureau(),this.loadDem()]).then(function(){return Promise.all([self.loadJobs(),self.loadPunch()]);}).then(function(){var c=self.curJob();if(c)self.loadLast(c.site);self.flush();self.flushOps();self.update();});};
+Comp.prototype.refresh=function(){var self=this;this.loadComm();this.loadBonsMoi();this.loadAff();return Promise.all([this.loadRef(),this.loadBureau(),this.loadDem(),this.loadRole()]).then(function(){return Promise.all([self.loadJobs(),self.loadPunch()]);}).then(function(){var c=self.curJob();if(c)self.loadLast(c.site);self.flush();self.flushOps();self.update();});};
 
 /* ---------- File d'attente : rien n'est perdu si le réseau tombe ---------- */
 Comp.prototype.flush=function(){var self=this,q=jget('sa_terrain_queue',[]);if(!q.length||!navigator.onLine||this._fq){self.queueN=q.length;return;}
@@ -728,7 +733,7 @@ Comp.prototype.vals=function(){
     cur.todos=tds.map(function(j){return todoView(j.todo,j.hl,self);});cur.hasTodos=cur.todos.length>0;
     cur._site=s;cur._T=T;cur._fields=fields;cur._checks=checks;cur._pts=PTS;cur._ps=ps;cur._acts=acts;cur._items=items;cur._missing=missing;
     var stepV={step:step,stStart:step==='start',stEau:step==='eau',stSys:step!=='start'&&step!=='eau'&&step!=='resume',stResume:step==='resume',notResume:step!=='resume',notStart:step!=='start',sysRows:sysRows,sysCur:sysCur,sysPts:sysPts,
-      resumeTxt:I.resume(items),validateLbl:missing.length?missing.length+' point'+(missing.length>1?'s':'')+' à répondre':'Valider et envoyer',
+      resumeTxt:I.resume(items),validateLbl:missing.length?(estSuperviseur(self.user)?'Valider et envoyer (accès superviseur)':missing.length+' point'+(missing.length>1?'s':'')+' à répondre'):'Valider et envoyer',
       nextLbl:step==='start'?'Continuer : '+(nxS?nxS.nom:'Résumé'):'Suivant : '+(nxS?nxS.nom:'Résumé'),stepNext:function(){self.setStep(sid,nx||'resume');},stepBack:function(){self.setStep(sid,steps[Math.max(0,si-1)]);}};
   }
   var punchOn=!!(this.punch&&cj&&(String(this.punch.siteId)===cj.site||cj.id==='punch'));
@@ -902,15 +907,21 @@ Comp.prototype.vals=function(){
     validate:function(){if(!cj)return;var s=cur._site,T=cur._T,k=cur.sid,vv=st.vals[k]||{},tt=st.touched[k]||{},vout={},ch={},pr={};
       if(s.interne){self.flash('Bureau / entrepôt : aucun relevé à faire ici');return;}
       var I=window.SAInsp,ps=cur._ps,PTS=cur._pts,nPts=Object.keys(ps).filter(function(id){return ps[id]&&ps[id].etat;}).length;
-      if(cur._missing.length){self.flash(cur._missing.length+' point(s) obligatoire(s) à répondre : '+cur._missing.map(function(p){return p.libelle;}).join(', '));self.setStep(k,cur._missing[0].systeme_code);return;}
+      /* Accès superviseur (30/11/2026) : un superviseur ou un admin valide la fiche sans les points obligatoires ; ce qui est sauté est noté au rapport */
+      var sup=estSuperviseur(self.user),saut=[];
+      if(cur._missing.length&&sup)saut.push(cur._missing.length+' point'+(cur._missing.length>1?'s':'')+' obligatoire'+(cur._missing.length>1?'s':'')+' non répondu'+(cur._missing.length>1?'s':'')+' ('+cur._missing.map(function(p){return p.libelle;}).join(', ')+')');
+      else if(cur._missing.length){self.flash(cur._missing.length+' point(s) obligatoire(s) à répondre : '+cur._missing.map(function(p){return p.libelle;}).join(', '));self.setStep(k,cur._missing[0].systeme_code);return;}
       var sansNote=PTS.filter(function(p){var x=ps[p.id];return p.mode==='ouinon'&&x&&x.etat==='action'&&!String(x.note||'').trim();});
-      if(sansNote.length){self.flash('« Non » exige une note : '+sansNote[0].libelle);self.setStep(k,sansNote[0].systeme_code);return;}
-      if(!cur.nTouched&&!nPts&&!String(st.notes[k]||'').trim()){self.flash('Aucune mesure saisie — mesurez au moins une valeur, ou écrivez une note (ex. bassin fermé)');return;}
+      if(sansNote.length&&sup)saut.push('« Non » sans note ('+sansNote.map(function(p){return p.libelle;}).join(', ')+')');
+      else if(sansNote.length){self.flash('« Non » exige une note : '+sansNote[0].libelle);self.setStep(k,sansNote[0].systeme_code);return;}
+      if(!cur.nTouched&&!nPts&&!String(st.notes[k]||'').trim()&&sup)saut.push('aucune mesure');
+      else if(!cur.nTouched&&!nPts&&!String(st.notes[k]||'').trim()){self.flash('Aucune mesure saisie — mesurez au moins une valeur, ou écrivez une note (ex. bassin fermé)');return;}
       Object.keys(tt).forEach(function(k){if(vv[k]!=null)vout[k]=vv[k];});
       PTS.forEach(function(p){ch[p.libelle]=!!(ps[p.id]&&ps[p.id].etat==='ok');});T.produits.forEach(function(p,i){var q=(st.prods[k]||{})[i]||0;if(q>0)pr[p[0]]=q;});
       var bs=s.bassins||[],b=bs.length>1?bs.filter(function(x){return k===s.id+'#'+x.id;})[0]:(bs[0]||null);
       var now=new Date(),rec={_sk:k,id:self.user.id+'-'+self.today+'-'+s.id+(bs.length>1&&b?'-'+b.id:'')+'-'+pad(now.getHours())+pad(now.getMinutes())+pad(now.getSeconds())+('00'+now.getMilliseconds()).slice(-3),site_id:s.id,site_nom:s.nom,tech:self.user.id,tech_nom:self.me.nom,date:self.today,heure:hhmm(now),type_code:b?b.code:s.type,bassin:b?b.nom:null,
         vals:vout,touched:tt,checks:ch,prods:pr,note:st.notes[k]||null,photo:st.photoData[k]||null,hors_zone:cur.nOut};
+      if(saut.length)rec.note='Accès superviseur — '+saut.join(' ; ')+(rec.note?' · '+rec.note:'');
       /* Visite par système : états des points, mesures prises, résumé ; bon de travail urgent créé pour les points cochés */
       var pout={},aout={},wos=[];PTS.forEach(function(p){var x=ps[p.id];if(!x||!x.etat)return;var o={etat:x.etat};if(x.note)o.note=x.note;if(x.valeur!=null&&x.valeur!=='')o.valeur=x.valeur;if(x.photos&&x.photos.length)o.photos=x.photos;
         if(x.wo&&(x.etat==='watch'||x.etat==='action')){o.wo_id='wo-insp-'+rec.id+'-'+p.id;wos.push({id:o.wo_id,client:s.nom,site:s.addr||s.nom,type:'réparation',priorite:'urgent',status:'ouvert',date:self.today,assigne:'',
@@ -923,7 +934,7 @@ Comp.prototype.vals=function(){
       if(self.nivOk()){var nvs=(st.niv||{})[s.id]||{};produitsSite(s).forEach(function(p){var x=nvs[p.nom];if(!x||(x.q==null&&!x.bas))return;
         self.enqueue({_t:'niveaux_produits',id:'niv-'+self.today+'-'+s.id+'-'+nivId(p.nom)+'-'+self.user.id,site_id:s.id,site_nom:s.nom,produit:p.nom,unite:p.unite||null,quantite:x.q==null?null:x.q,a_commander:!!x.bas,
           date:self.today,heure:hhmm(now),tech:self.user.id,tech_nom:self.me.nom,releve_id:rec.id,source:'terrain',updated_at:now.toISOString()});});}
-      self.flash(navigator.onLine?'Fiche enregistrée':'Fiche enregistrée — sera envoyée au retour du réseau');},
+      self.flash((saut.length?'Accès superviseur — ':'')+(navigator.onLine?'Fiche enregistrée':'Fiche enregistrée — sera envoyée au retour du réseau'));},
     planDays:days.map(function(d,i){return Object.assign({dow:d.dow,num:d.num,go:function(){self.setState({planDay:i});}},segStyle(st.planDay===i));}),
     planTitle:dsel.title,planItems:dsel.items.map(function(it){var s=siteById(it[1])||pseudoSite(it[1],'');var td=it[4]&&!it[4].vide?todoView(it[4],it[0],self):null;return{h:it[0]||'—',nom:s.nom,ville:s.ville,tache:it[2],rec:it[3],hasTodo:!!td,todo:td||{tasks:[]}};}),recurrences:Object.keys(recMap).map(function(k){return recMap[k];}),
     myWeek:this.hours==null?'—':fr(Math.round(this.hours*100)/100),me:this.me,queueLbl:this.queueN?this.queueN+' fiche(s) à envoyer':'Rien en attente',
