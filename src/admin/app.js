@@ -176,9 +176,9 @@ Comp.prototype.siteAction=function(id,mode,canonId){var self=this,D=this.D,s=D.b
   else{notes=('Site validé le '+d+'. '+orig).trim();p=rest('PATCH','sites?id=eq.'+encodeURIComponent(id),{notes:notes,updated_at:now});}
   p.then(function(){self.flash(mode==='merge'?'Fusionné dans « '+c.nom+' » — l’historique des punchs est conservé':'Site validé');return self.reloadAll();}).catch(function(err){self.flash('Échec — rien n’a été modifié : '+err.message);});};
 Comp.prototype.loadSond=function(slug){var self=this;
-  fetch(SB+'/rest/v1/rpc/sondage_stats',{method:'POST',headers:Object.assign({'Content-Type':'application/json'},H),body:JSON.stringify({p_slug:slug,p_cle:this.state.sondKey})})
+  fetch(SB+'/rest/v1/rpc/sondage_stats',{method:'POST',headers:Object.assign({'Content-Type':'application/json'},H),body:JSON.stringify({p_slug:slug,p_cle:this.state.sondKey||null})})
    .then(function(r){if(!r.ok)throw new Error('cle');return r.json();}).then(function(rows){if(!Array.isArray(rows))throw new Error('cle');self.sd[slug]=rows;self.update();})
-   .catch(function(){delete self._sd[slug];try{localStorage.removeItem('sa_admin_sondkey');}catch(e){}self.setState({sondKey:''});self.flash('Clé d’accès incorrecte');});};
+   .catch(function(){delete self._sd[slug];self.sondRefus();});};
 Comp.prototype.geoData=function(){var D=this.D,g={},techs={},today=D.today;
   D.geo.forEach(function(x){if(x.lat==null||x.lng==null||(x.acc!=null&&Number(x.acc)>500))return;
     if(x.site_id){(g[x.site_id]=g[x.site_id]||[]).push(x);}

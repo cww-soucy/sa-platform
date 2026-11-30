@@ -1,0 +1,116 @@
+'use strict';
+// Sondages clients (30/11/2026) : admin connecté sans clé, questions personnalisées par sondage, lien d'avis Google offert à tous.
+const { test, before, after } = require('node:test');
+const assert = require('node:assert/strict');
+const { startServer, openApp, launch, FakeDB } = require('./harness');
+const { base } = require('./fixtures');
+
+const USER = { id: 'cwweil', prenom: 'Charles', nom: 'W', role: 'superadmin' };
+const AVIS = 'https://g.page/r/test-soucy/review';
+let browser, srv;
+before(async () => { browser = await launch(); srv = await startServer(); });
+after(async () => { await browser.close(); srv.close(); });
+
+const toast = (page, re) => page.waitForFunction((s) => new RegExp(s).test(window.__admin.state.toast || ''), re.source);
+const zone = (page) => page.locator('[data-mod="sondages"]');
+
+test('sa-admin : superadmin connecté sans clé ; modifier les questions, en masquer, en ajouter, lien d’avis Google', async () => {
+  const { page, db, errors } = await openApp(browser, srv.url, { app: 'admin', user: USER, tables: base() });
+  const sond = [{ slug: 'levis-2026', titre: 'Formation hivernement', client: 'Ville de Lévis', actif: true, created_at: '2026-09-22T10:50:00Z', avis_google: null, config: null }];
+  const rep = [{ sondage_slug: 'levis-2026', nom: 'Marc', q2_qualite: 4, q3_clarte: 5, q10_nps: 9, q6_sujets: [], q9_besoins: [], extra: { a1: 'Oui', a2: 'Très ponctuel et propre' } }];
+  db.appels = [];
+  // base migrée : jeton admin accepté sans clé (p_cle null), colonnes avis_google et config renvoyées
+  db.rpc.sondages_liste = (b) => { assert.equal(b.p_cle, null); return sond.map((s) => Object.assign({ reponses: 1 }, s)); };
+  db.rpc.sondage_stats = (b) => { assert.equal(b.p_cle, null); return rep; };
+  db.rpc.sondage_enregistrer = (b) => { db.appels.push(b); const s = sond.find((x) => x.slug === b.p_slug);
+    Object.assign(s, { titre: b.p_titre, client: b.p_client, actif: b.p_actif, avis_google: b.p_avis_google, config: b.p_config || s.config }); return s; };
+  await page.waitForFunction(() => window.__admin && window.__admin.D);
+  await page.evaluate(() => window.__admin.go('sondages'));
+  await zone(page).locator('[data-sondage="levis-2026"]').waitFor();
+  assert.equal(await zone(page).getByLabel('Clé d’accès').count(), 0, 'aucune clé demandée');
+  await zone(page).getByText('Aucun lien d’avis Google', { exact: false }).waitFor();
+
+  await zone(page).getByRole('button', { name: 'Modifier' }).click();
+  await zone(page).getByLabel('Lien d’avis Google', { exact: false }).fill(AVIS);
+  await zone(page).getByLabel('Texte d’introduction', { exact: false }).fill('Merci de nous aider à nous améliorer.');
+  await zone(page).getByLabel('Texte de la question q2').fill('Qualité du service reçu');
+  await zone(page).locator('[data-question="q5"]').getByLabel('Masquer cette question').check();
+  await zone(page).getByLabel('Choix de la question q4').fill('Oui\nNon');
+  await zone(page).getByRole('button', { name: 'Ajouter une question' }).click();
+  await zone(page).getByLabel('Question ajoutée 1', { exact: true }).fill('Le technicien était-il ponctuel ?');
+  await zone(page).getByLabel('Type de la question ajoutée 1').selectOption('ouinon');
+  await zone(page).locator('[data-ajout]').getByLabel('Obligatoire').check();
+  await zone(page).getByRole('button', { name: 'Ajouter une question' }).click();
+  await zone(page).getByLabel('Question ajoutée 2', { exact: true }).fill('Un mot sur le technicien');
+  await zone(page).getByLabel('Type de la question ajoutée 2').selectOption('texte');
+  await zone(page).getByRole('button', { name: 'Enregistrer' }).click();
+  await toast(page, /Sondage modifié/);
+  const b = db.appels.pop();
+  assert.equal(b.p_cle, null);
+  assert.equal(b.p_avis_google, AVIS);
+  assert.deepEqual(b.p_config, {
+    intro: 'Merci de nous aider à nous améliorer.',
+    questions: { q2: { texte: 'Qualité du service reçu' }, q4: { options: ['Oui', 'Non'] }, q5: { masque: true } },
+    ajouts: [{ id: 'a1', texte: 'Le technicien était-il ponctuel ?', type: 'ouinon', requis: true }, { id: 'a2', texte: 'Un mot sur le technicien', type: 'texte', requis: false }] });
+
+  // résultats : libellé personnalisé, oui/non et texte des questions ajoutées, lien d'avis affiché
+  await zone(page).getByText('Qualité du service reçu', { exact: true }).waitFor();
+  await zone(page).getByText('Le technicien était-il ponctuel ?', { exact: true }).waitFor();
+  await zone(page).getByText('Très ponctuel et propre', { exact: false }).waitFor();
+  await zone(page).locator('[data-avis] a[href="' + AVIS + '"]').waitFor();
+
+  // « Modifier » relit la personnalisation enregistrée
+  await zone(page).getByRole('button', { name: 'Modifier' }).click();
+  assert.equal(await zone(page).getByLabel('Texte de la question q2').inputValue(), 'Qualité du service reçu');
+  assert.equal(await zone(page).getByLabel('Question ajoutée 1', { exact: true }).inputValue(), 'Le technicien était-il ponctuel ?');
+  assert.equal(await zone(page).getByLabel('Texte de la question q5').count(), 0, 'question masquée repliée');
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+test('page sondage : personnalisation appliquée, question ajoutée obligatoire, avis Google proposé à tous', async () => {
+  const config = { intro: 'Merci de nous aider.', questions: { q2: { texte: 'Qualité du service reçu' }, q4: { options: ['Oui', 'Non'] }, q5: { masque: true } },
+    ajouts: [{ id: 'a1', texte: 'Le technicien était-il ponctuel ?', type: 'ouinon', requis: true }, { id: 'a2', texte: 'Un mot', type: 'texte' }] };
+  const db = new FakeDB({ sondages: [{ slug: 'levis-2026', titre: 'Formation hivernement', client: 'Lévis', actif: true, avis_google: AVIS, config }], sondage_reponses: [] });
+  const page = await browser.newPage();
+  await page.route('https://ldqvdiaewvhnukuaxdmc.supabase.co/**', (r) => db.handle(r));
+  await page.goto(srv.url + '/sondage-hivernement-levis.html?slug=levis-2026');
+  await page.getByText('Le technicien était-il ponctuel ?').waitFor();
+  assert.equal(await page.locator('#sondIntro').innerText(), 'Merci de nous aider.');
+  assert.match(await page.locator('[data-q="q2"] h2').innerText(), /Qualité du service reçu/);
+  assert.equal(await page.locator('[data-q="q5"]').isVisible(), false, 'question masquée');
+  assert.deepEqual(await page.locator('[data-q="q4"] .chip').allInnerTexts(), ['Oui', 'Non']);
+  // le lien d'avis est visible avant même de répondre (pas conditionnel à la note)
+  assert.equal(await page.locator('#avisLien').getAttribute('href'), AVIS);
+  assert.ok(await page.locator('#avisBox').isVisible());
+  // obligatoires : q2 q3 q4 q6 q10 + question ajoutée (q5 masquée ne compte plus)
+  await page.locator('[data-stars="q2"] .star').nth(4).click();
+  await page.locator('[data-stars="q3"] .star').nth(3).click();
+  await page.locator('[data-q="q4"] .chip', { hasText: 'Oui' }).click();
+  await page.locator('[data-q="q6"] .citem').first().click();
+  await page.locator('[data-nps="q10"] .npsbtn').nth(9).click();
+  assert.ok(await page.locator('#sendBtn').isDisabled(), 'question ajoutée obligatoire');
+  await page.locator('[data-q="x_a1"] .chip', { hasText: 'Oui' }).click();
+  await page.locator('[data-q="x_a2"] textarea').fill('Très bien');
+  assert.ok(await page.locator('#sendBtn').isEnabled());
+  await page.locator('#sendBtn').click();
+  await page.locator('#confirmScreen').waitFor();
+  await page.waitForFunction(() => document.getElementById('confirmScreen').dataset.saved === 'true');
+  const r = db.t.sondage_reponses[0];
+  assert.equal(r.q4_reponses, 'Oui');
+  assert.equal(r.q5_duree, null);
+  assert.deepEqual(r.extra, { a1: 'Oui', a2: 'Très bien' });
+  assert.ok(await page.locator('#avisBox').isVisible(), 'avis proposé après l’envoi');
+  await page.close();
+});
+
+test('page sondage : sans personnalisation ni lien, rien ne change (pas de bouton d’avis, pas de colonne extra)', async () => {
+  const db = new FakeDB({ sondages: [{ slug: 'u-2026', titre: 'Formation hivernement', client: 'Uashat', actif: true }], sondage_reponses: [] });
+  const page = await browser.newPage();
+  await page.route('https://ldqvdiaewvhnukuaxdmc.supabase.co/**', (r) => db.handle(r));
+  await page.goto(srv.url + '/sondage-hivernement-levis.html?slug=u-2026');
+  await page.waitForFunction(() => document.getElementById('sondClient').textContent.includes('Uashat'));
+  assert.equal(await page.locator('#avisBox').isVisible(), false);
+  assert.equal(await page.locator('.card:visible').count(), 11);
+  await page.close();
+});

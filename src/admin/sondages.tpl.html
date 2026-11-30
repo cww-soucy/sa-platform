@@ -34,6 +34,35 @@
         <div class="field"><label for="so-titre">Titre du sondage</label><input id="so-titre" class="input" value="{{ so.f.titre }}" onInput="{{ so.f.onTitre }}"></div>
         <div class="field"><label for="so-client">Client</label><input id="so-client" class="input" placeholder="Ex. Ville de Lévis" value="{{ so.f.client }}" onInput="{{ so.f.onClient }}"></div>
         <div class="field"><label for="so-site">Site(s) concerné(s)</label><input id="so-site" class="input" placeholder="Ex. Quai Paquet, Anse Benson" value="{{ so.f.site }}" onInput="{{ so.f.onSite }}"></div>
+        <sc-if value="{{ so.f.avisOk }}"><div class="field"><label for="so-avis">Lien d’avis Google (affiché à tous les répondants)</label><input id="so-avis" class="input" type="url" placeholder="https://g.page/r/…/review" value="{{ so.f.avis }}" onInput="{{ so.f.onAvis }}"><span style="font-size:12px">Bouton « Donner une note sur Google » sur la page du sondage, facultatif pour le client. Google interdit de l’exiger ou de le réserver aux clients satisfaits.</span></div></sc-if>
+        <sc-if value="{{ so.f.perso }}">
+          <div data-editeur style="display:flex;flex-direction:column;gap:12px;border-top:1px solid var(--color-divider);padding-top:14px">
+            <h3 style="margin:0;font-size:22px">Questions du sondage</h3>
+            <p style="margin:0;font-size:13px">Laissez un champ vide pour garder le texte d’origine. Les réponses déjà reçues sont conservées.</p>
+            <div class="field"><label for="so-intro">Texte d’introduction (sous le titre)</label><input id="so-intro" class="input" placeholder="Votre avis nous aide à améliorer la formation offerte à vos équipes." value="{{ so.f.intro }}" onInput="{{ so.f.onIntro }}"></div>
+            <sc-for list="{{ so.f.questions }}" as="q">
+              <div data-question="{{ q.id }}" style="display:flex;flex-direction:column;gap:6px;padding:10px 12px;border:1px solid var(--color-divider)">
+                <div style="display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap"><span style="font-weight:600">{{ q.n }}. {{ q.def }}</span>
+                  <label style="display:flex;gap:6px;align-items:center;font-size:13px"><input type="checkbox" checked="{{ q.masque }}" onChange="{{ q.onMasque }}"> Masquer cette question</label></div>
+                <sc-if value="{{ q.visible }}">
+                  <input class="input" aria-label="Texte de la question {{ q.id }}" placeholder="{{ q.def }}" value="{{ q.texte }}" onInput="{{ q.onTexte }}">
+                  <input class="input" aria-label="Précision de la question {{ q.id }}" placeholder="Précision sous la question (facultatif)" value="{{ q.aide }}" onInput="{{ q.onAide }}" style="font-size:13px">
+                  <sc-if value="{{ q.a_opts }}"><textarea class="input" aria-label="Choix de la question {{ q.id }}" rows="3" value="{{ q.options }}" onInput="{{ q.onOptions }}" style="font-size:13px"></textarea><span style="font-size:12px">Un choix par ligne.</span></sc-if>
+                </sc-if>
+              </div>
+            </sc-for>
+            <h3 style="margin:6px 0 0;font-size:20px">Questions ajoutées</h3>
+            <sc-for list="{{ so.f.ajouts }}" as="a">
+              <div data-ajout style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 12px;border:1px solid var(--color-divider)">
+                <input class="input" aria-label="Question ajoutée {{ a.n }}" placeholder="Texte de la question" value="{{ a.texte }}" onInput="{{ a.onTexte }}" style="flex:1 1 240px;min-width:0">
+                <select class="input" aria-label="Type de la question ajoutée {{ a.n }}" onChange="{{ a.onType }}" style="flex:0 0 auto;width:auto"><sc-for list="{{ a.types }}" as="t"><option value="{{ t.v }}" selected="{{ t.sel }}">{{ t.l }}</option></sc-for></select>
+                <label style="display:flex;gap:6px;align-items:center;font-size:13px"><input type="checkbox" checked="{{ a.requis }}" onChange="{{ a.onRequis }}"> Obligatoire</label>
+                <button class="btn btn-ghost btn-icon" onClick="{{ a.retirer }}" aria-label="Retirer la question {{ a.n }}"><sa-i n="x" s="18"></sa-i></button>
+              </div>
+            </sc-for>
+            <button class="btn btn-secondary" onClick="{{ so.f.ajouter }}" style="align-self:flex-start"><sa-i n="plus" s="16"></sa-i>Ajouter une question</button>
+          </div>
+        </sc-if>
         <sc-if value="{{ so.f.edit }}"><label style="display:flex;gap:8px;align-items:center;font-size:15px"><input type="checkbox" checked="{{ so.f.actif }}" onChange="{{ so.f.onActif }}"> Sondage ouvert (le lien accepte des réponses)</label></sc-if>
         <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-primary" onClick="{{ so.f.save }}">{{ so.f.btn }}</button><button class="btn btn-secondary" onClick="{{ so.fermer }}">Annuler</button></div>
       </section>
@@ -47,6 +76,8 @@
           <button class="btn btn-primary" onClick="{{ so.v.copier }}"><sa-i n="clipboard" s="16"></sa-i>Copier le lien</button>
           <a class="btn btn-secondary" href="{{ so.v.url }}" target="_blank" rel="noopener" style="text-decoration:none">Ouvrir</a>
         </div>
+        <sc-if value="{{ so.v.avis }}"><div data-avis style="font-size:13px">★ Avis Google proposé aux répondants : <a href="{{ so.v.avis }}" target="_blank" rel="noopener">{{ so.v.avis }}</a></div></sc-if>
+        <sc-if value="{{ so.v.avisAbsent }}"><div data-avis style="font-size:13px">★ Aucun lien d’avis Google : ajoutez-le avec « Modifier ».</div></sc-if>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
           <button class="btn btn-secondary" onClick="{{ so.v.modifier }}"><sa-i n="edit" s="16"></sa-i>Modifier</button>
           <button class="btn btn-secondary" onClick="{{ so.v.reutiliser }}"><sa-i n="plus" s="16"></sa-i>Réutiliser pour un autre client</button>
