@@ -158,6 +158,10 @@ function matchSite(a,b){var keys=[a,b].filter(Boolean).map(norm).filter(Boolean)
   for(var j=0;j<REF.list.length;j++){var m=norm(REF.list[j].nom);if(m.length>4&&keys.some(function(k){return k.indexOf(m)>=0||m.indexOf(k)>=0&&k.length>4;}))return REF.list[j];}
   return null;}
 var TYPE_FALLBACK=null;
+/* Niveau des produits sur place (réapprovisionnement) : liste des produits du site = produits des types de ses bassins, sans doublon */
+function produitsSite(s){var seen={},out=[],codes=(s.bassins&&s.bassins.length)?s.bassins.map(function(b){return b.code;}):[s.type];
+  codes.forEach(function(c){(TY(c).produits||[]).forEach(function(p){var k=String(p[0]||'').trim();if(!k||seen[k.toLowerCase()])return;seen[k.toLowerCase()]=1;out.push({nom:k,unite:p[1]||''});});});return out;}
+function nivId(t){return String(t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');}
 function TY(code){return REF.types[code]||REF.types.GEN||{label:'Bassin',court:'Bassin',norme:'',fields:[],checks:[],produits:[],photo:'Vue d’ensemble'};}
 
 /* ---------- Composant ---------- */
@@ -169,7 +173,7 @@ function Comp(user){
   var prefs=jget('sa_terrain_prefs',{});this.prefs={sun:!!prefs.sun,big:!!prefs.big};
   var saved=jget('sa_terrain_state_'+user.id+'_'+this.today,{});
   this.inv=[];this.bons=[];this.hivRep={};this.hivPrevu={};this.lastSortie=null;this._sig={strokes:[],w:0};
-  this.dem=[];this.ft=jget(LSK_FT+user.id+'_'+iso(mondayOf(new Date())),null);this.state=Object.assign({pf:{q:'',lieu:'',siteId:null,odt:'',detail:'',km:'',src:null},sf:{km:''},demande:null,demChip:null,demandeTxt:'',screen:'today',logTab:'sortie',sortie:{},invQ:'',bonSel:null,signer:'',hivFilter:'todo',hivSel:null,hivData:{},hivPh:{},hivSent:{},demPhoto:null,pe:null,openJob:null,vals:{},touched:{},checks:{},prods:{},photo:{},photoData:{},notes:{},validated:{},sync:{},pts:{},acts:{},step:{},planDay:0,toast:null,soon:''},saved);
+  this.dem=[];this.ft=jget(LSK_FT+user.id+'_'+iso(mondayOf(new Date())),null);this.state=Object.assign({pf:{q:'',lieu:'',siteId:null,odt:'',detail:'',km:'',src:null},sf:{km:''},demande:null,demChip:null,demandeTxt:'',screen:'today',logTab:'sortie',sortie:{},invQ:'',bonSel:null,signer:'',hivFilter:'todo',hivSel:null,hivData:{},hivPh:{},hivSent:{},demPhoto:null,pe:null,openJob:null,vals:{},touched:{},checks:{},prods:{},photo:{},photoData:{},notes:{},validated:{},sync:{},pts:{},acts:{},niv:{},step:{},planDay:0,toast:null,soon:''},saved);
   this.state.toast=null;this.state.screen='today';this.state.pf={q:'',lieu:'',siteId:null,odt:'',detail:'',km:'',src:null};this.state.sf={km:''};
   /* Saisie en cours (punch, fin de journée, correction, demande, sortie) retrouvée après une sortie involontaire de l'app */
   var br=jget(BRK+user.id,null);this._recup=false;
@@ -200,7 +204,7 @@ Comp.prototype.retour=function(){var s=this.state,scr=s.screen;
   if(scr==='hivForm'){this.setState({hivSel:null,screen:'hivernage'});return true;}
   if(scr!=='today'){this.go('today');return true;}
   return false;};
-Comp.prototype.persist=function(){var s=this.state,keep={vals:s.vals,touched:s.touched,checks:s.checks,prods:s.prods,photo:s.photo,notes:s.notes,validated:s.validated,sync:s.sync,photoData:s.photoData,pts:s.pts,acts:s.acts,step:s.step,hivData:s.hivData,hivPh:s.hivPh,hivSent:s.hivSent};
+Comp.prototype.persist=function(){var s=this.state,keep={vals:s.vals,touched:s.touched,checks:s.checks,prods:s.prods,photo:s.photo,notes:s.notes,validated:s.validated,sync:s.sync,photoData:s.photoData,pts:s.pts,acts:s.acts,niv:s.niv,step:s.step,hivData:s.hivData,hivPh:s.hivPh,hivSent:s.hivSent};
   var self=this,n=this._pseq=(this._pseq||0)+1,key='sa_terrain_state_'+this.user.id+'_'+this.today;
   phOut(keep).then(function(k2){if(n!==self._pseq)return;if(!jset(key,k2)){k2.photoData={};jset(key,k2);}});};
 Comp.prototype.setState=function(p){var n=typeof p==='function'?p(this.state):p;this.state=Object.assign({},this.state,n);this.persist();this.brouillon();this.update();
@@ -247,7 +251,13 @@ Comp.prototype.soon=function(t){this.setState({soon:t});this.go('soon');};
 Comp.prototype.loadRef=function(){var self=this;var cached=jget('sa_terrain_ref',null);if(cached)buildRef(cached);
   return Promise.all([get('types_bassin?select=*'),get('sites?select=id,nom,addr,notes,bassins,type'),get('contrats?select=*'),get('inspection_points?select=*&actif=eq.true').catch(function(){return null;}),get('gabarits_hivernage?select=*').catch(function(){return null;}),get('ouvrage_ajustements?select=*&actif=eq.true').catch(function(){return null;})]).then(function(r){var raw={types:r[0],sites:r[1],contrats:r[2],cat:r[3]||(cached&&cached.cat)||[],gab:r[4]||(cached&&cached.gab)||[],adj:r[5]||(cached&&cached.adj)||[]};
     /* ajustements faits sur ce téléphone et pas encore envoyés : gardés jusqu’à leur envoi */
-    var enAttente=jget('sa_terrain_queue',[]).filter(function(x){return x._t==='ouvrage_ajustements'||x._t==='inspection_points';});enAttente.forEach(function(x){if(x._t==='inspection_points'){if(!raw.cat.some(function(p){return p.id===x.id;}))raw.cat=raw.cat.concat([x]);}else if(x._m==='PATCH')raw.adj=raw.adj.filter(function(a){return'annul-'+a.id!==x.id;});else if(!raw.adj.some(function(a){return a.id===x.id;}))raw.adj=raw.adj.concat([x]);});jset('sa_terrain_ref',raw);buildRef(raw);self.syncAt=new Date();self.okLoad('ref');}).catch(function(e){self.failLoad('ref','sites et contrats'+(cached?' (copie locale utilisée)':''),e);});};
+    var enAttente=jget('sa_terrain_queue',[]).filter(function(x){return x._t==='ouvrage_ajustements'||x._t==='inspection_points';});enAttente.forEach(function(x){if(x._t==='inspection_points'){if(!raw.cat.some(function(p){return p.id===x.id;}))raw.cat=raw.cat.concat([x]);}else if(x._m==='PATCH')raw.adj=raw.adj.filter(function(a){return'annul-'+a.id!==x.id;});else if(!raw.adj.some(function(a){return a.id===x.id;}))raw.adj=raw.adj.concat([x]);});jset('sa_terrain_ref',raw);buildRef(raw);self.syncAt=new Date();self.okLoad('ref');self.nivSonde();}).catch(function(e){self.failLoad('ref','sites et contrats'+(cached?' (copie locale utilisée)':''),e);});};
+/* La section « Niveau des produits » n'apparaît que si la base a la table niveaux_produits (MIGRATION_2026-11-30_niveaux_produits.sql).
+   Réponse gardée sur le téléphone : hors réseau, on garde la dernière connue. */
+Comp.prototype.nivSonde=function(){var self=this;get('niveaux_produits?select=id&limit=1').then(function(){if(!self._nivOk){self._nivOk=true;jset('sa_terrain_niv_ok',true);self.update();}})
+  .catch(function(e){if(/HTTP (404|400)/.test(String(e&&e.message))){self._nivOk=false;jset('sa_terrain_niv_ok',false);self.update();}});};
+Comp.prototype.nivOk=function(){if(this._nivOk==null)this._nivOk=!!jget('sa_terrain_niv_ok',false);return this._nivOk;};
+Comp.prototype.setNiv=function(sk,nom,patch){this.setState(function(s2){var o=Object.assign({},s2.niv||{}),x=Object.assign({},o[sk]||{});x[nom]=Object.assign({},x[nom]||{},patch);o[sk]=x;return{niv:o};});};
 Comp.prototype.loadJobs=function(){var self=this,uid=encodeURIComponent(this.user.id),d0=this.today,d6=iso(addDays(new Date(),6));
   var q=[get('workorders?select=id,client,site,type,date,heure_debut,heure_fin,ordre,assigne,status,descr,notes,tasks,groupe_id&date=gte.'+d0+'&date=lte.'+d6+'&assigne=ilike.*'+uid+'*'),
     get('planning_tasks?select=id,titre,descr,emp,site_id,site_nom,date_debut,date_fin,heure_debut,heure_fin,ordre,statut,recurrence,wo_id,plan_id&date_debut=lte.'+d6+'&date_fin=gte.'+d0+'&emp=ilike.*'+uid+'*'),
@@ -458,6 +468,8 @@ Comp.prototype.flush=function(){var self=this,q=jget('sa_terrain_queue',[]);if(!
   return req.then(function(r){clearTimeout(to);self._fq=false;
     if(r.ok){var cur=jget('sa_terrain_queue',[]).filter(function(x){return x.id!==item.id;});jset('sa_terrain_queue',cur);self.queueN=cur.length;
       self.sendErr='';if(tbl==='releves'){var s=Object.assign({},self.state.sync);s[item._sk||item.site_id]='ok';self.state=Object.assign({},self.state,{sync:s});self.persist();}else if(tbl==='demandes'){self.loadDem();}else if(tbl==='rapports_hivernage'){self.loadHiv();}else if(tbl==='bons_livraison'){self.loadLog();}self.update();if(cur.length)self.flush();}
+    else if(tbl==='niveaux_produits'&&(r.status===404||r.status===400)){/* base pas encore prête : la ligne est mise de côté sur le téléphone, la file continue */
+      var cur2=jget('sa_terrain_queue',[]).filter(function(x){return x.id!==item.id;});jset('sa_terrain_queue',cur2);jset('sa_terrain_niv_attente',jget('sa_terrain_niv_attente',[]).concat([item]).slice(-200));self.queueN=cur2.length;self.update();if(cur2.length)self.flush();}
     else{self.queueN=q.length;self.sendErr=(tbl==='demandes'?'demande':'fiche')+' refusée par le serveur (HTTP '+r.status+') — gardée sur le téléphone, prévenez le bureau';self.update();}});}).catch(function(){clearTimeout(to);self._fq=false;self.queueN=q.length;self.update();});};
 Comp.prototype.enqueue=function(rec0){var self=this;this.queueN++;this._pend=(this._pend||0)+1;this.update();
   phOut(rec0).then(function(rec){self._pend--;var q=jget('sa_terrain_queue',[]).filter(function(x){return x.id!==rec.id;});q.push(rec);
@@ -607,7 +619,7 @@ Comp.prototype.vals=function(){
   var jobs=this.jobs.map(function(j){var s=siteById(j.site)||pseudoSite(j.site,''),isDone=j.statut==='fait'||!!st.validated[j.site],isCur=!!cj&&cj.id===j.id&&!isDone;
     return Object.assign({},j,{h:j.hl,nom:s.nom,ville:s.ville,typeCourt:TY(s.type).court,isDone:isDone,isCur:isCur,canPunch:!isDone&&!isCur,nodeBg:isDone?'var(--color-accent-700)':isCur?'var(--color-text)':'var(--color-bg)',op:isDone?0.6:1,fw:isCur?600:400,punch:function(){self.open(j.id);}});});
   var next=jobs.filter(function(j){return j.canPunch;})[0];
-  var cur={},fields=[],checks=[],prods=[],ph=null;
+  var cur={},fields=[],checks=[],prods=[],niveaux=[],ph=null;
   if(cj){var s=siteById(cj.site)||pseudoSite(cj.site,''),bl=s.interne?[]:(s.bassins||[]),bsel=bl.length?(bl.filter(function(x){return x.id===(st.bassinSel||{})[s.id];})[0]||bl[0]):null,T=TY(bsel?bsel.code:s.type),sid=bsel&&bl.length>1?s.id+'#'+bsel.id:s.id;
     if(sid!==s.id&&self.last[sid]===undefined)self.loadLast(sid);var vals=st.vals[sid]||{},tch=st.touched[sid]||{},lastRow=self.last[sid];
     fields=T.fields.map(function(f){var stp=self.stepOf(f),lv=lastRow&&lastRow.vals&&lastRow.vals[f.key],hasLast=lv!=null;var base=hasLast?lv:(f.lo+f.hi)/2;base=Math.min(f.max,Math.max(f.min,+(Math.round(base/stp)*stp).toFixed(self.dec(stp))));
@@ -642,6 +654,11 @@ Comp.prototype.vals=function(){
     var pq=st.prods[sid]||{};
     prods=T.produits.map(function(p,i){var q=pq[i]||0;var set=function(n){self.setState(function(s2){var o={};o[sid]=Object.assign({},s2.prods[sid]||{});o[sid][i]=Math.max(0,+(n).toFixed(2));return{prods:Object.assign({},s2.prods,o)};});};return{nom:p[0],unite:p[1],qty:self.fmt(q,p[2]),minus:function(){set(q-p[2]);},plus:function(){set(q+p[2]);}};});
     if(s.interne){fields=[];checks=[];prods=[];}
+    var nv=(st.niv||{})[s.id]||{};
+    niveaux=(s.interne||!self.nivOk())?[]:produitsSite(s).map(function(p){var x=nv[p.nom]||{},bas=!!x.bas;
+      return{nom:p.nom,unite:p.unite||'',val:x.q==null?'':fr(x.q),aria:'Quantité sur place : '+p.nom,basAria:p.nom+' : à réapprovisionner',bas:bas,basBg:bas?'var(--color-accent-900)':'transparent',basFg:bas?'#ffffff':'var(--color-text)',
+        onVal:function(e){var t=String(e.target.value||'').trim().replace(',','.').replace(/[^\d.]/g,''),n=parseFloat(t);self.setNiv(s.id,p.nom,{q:t===''||!isFinite(n)?null:Math.round(n*100)/100});},
+        toggleBas:function(){self.setNiv(s.id,p.nom,{bas:!bas});}};});
     var I=window.SAInsp,PTS=s.interne?[]:I.pointsDuType(bsel?bsel.code:s.type,REF.cat,T.checks,ouvrageInsp(s,bsel)),ps=(st.pts||{})[sid]||{},acts=(st.acts||{})[sid]||{},vv0={};
     Object.keys(tch).forEach(function(k){if(vals[k]!=null)vv0[k]=vals[k];});
     var items=I.itemsVisite({type_code:bsel?bsel.code:s.type,vals:vv0,touched:tch,points:ps,actions:acts},T,REF.cat),se=I.etatsSystemes(items);
@@ -842,7 +859,7 @@ Comp.prototype.vals=function(){
     punchLbl:punchOn?'Punché depuis '+this.punch.start:'Fiche ouverte · aucun punch actif',punchShort:punchOn?'Punché à '+this.punch.start:'Aucun punch actif',
     punchElapsed:(punchOn&&this.punch.start)?(function(){var p=self.punch.start.split(':'),m=(nowD.getHours()*60+nowD.getMinutes())-(+p[0]*60+ +p[1]);if(m<0)return'';return m>=60?Math.floor(m/60)+' h '+pad(m%60):m+' min';})():'',
     nextJob:next?{punchHere:function(){var jj=self.jobs.filter(function(x){return x.id===next.id;})[0];self.openPunchForm(jj);},nom:next.nom,h:next.h||'sans heure',ville:next.ville,punch:next.punch}:{},
-    depunch:function(){self.closeFiche();},cur:cur,fields:fields,checks:checks,prods:prods,stStart:false,stEau:false,stSys:false,stResume:false,notResume:true,sysRows:[],sysCur:{},sysPts:[],
+    depunch:function(){self.closeFiche();},cur:cur,fields:fields,checks:checks,prods:prods,niveaux:niveaux,hasNiv:niveaux.length>0,stStart:false,stEau:false,stSys:false,stResume:false,notResume:true,sysRows:[],sysCur:{},sysPts:[],
     noteTxt:cj?(st.notes[cur.sid]||''):'',onNote:function(e){var v=e.target.value;if(!cj)return;self.setState(function(s2){var o={};o[cur.sid]=v;return{notes:Object.assign({},s2.notes,o)};});},
     takePhoto:function(){if(cj)self.pickPhoto(cur.sid);},
     photoTitle:ph?'Photo prise à '+ph:'Prendre la photo',photoSub:ph?'Toucher pour reprendre':'Requise : '+(cur.photoReq||''),
@@ -870,6 +887,10 @@ Comp.prototype.vals=function(){
       cur._fields.forEach(function(f){if(f.out&&cur._acts[f.key])aout[f.key]=cur._acts[f.key];});
       Object.assign(rec,{points:pout,actions:aout,statut:'publiee',source:'terrain',resume:I.resume(cur._items),publiee_le:now.toISOString()});
       var va={};va[k]=hhmm(now);if(k!==s.id&&bs.every(function(x){var kk=s.id+'#'+x.id;return kk===k||st.validated[kk];}))va[s.id]=hhmm(now);self.setState(function(s2){return{validated:Object.assign({},s2.validated,va)};});self.enqueue(rec);wos.forEach(function(w){self.enqueue(Object.assign({_t:'workorders'},w));});
+      /* Niveau des produits sur place : une ligne par produit vérifié (quantité notée ou « Bas »), une par jour, site, produit et technicien */
+      if(self.nivOk()){var nvs=(st.niv||{})[s.id]||{};produitsSite(s).forEach(function(p){var x=nvs[p.nom];if(!x||(x.q==null&&!x.bas))return;
+        self.enqueue({_t:'niveaux_produits',id:'niv-'+self.today+'-'+s.id+'-'+nivId(p.nom)+'-'+self.user.id,site_id:s.id,site_nom:s.nom,produit:p.nom,unite:p.unite||null,quantite:x.q==null?null:x.q,a_commander:!!x.bas,
+          date:self.today,heure:hhmm(now),tech:self.user.id,tech_nom:self.me.nom,releve_id:rec.id,source:'terrain',updated_at:now.toISOString()});});}
       self.flash(navigator.onLine?'Fiche enregistrée':'Fiche enregistrée — sera envoyée au retour du réseau');},
     planDays:days.map(function(d,i){return Object.assign({dow:d.dow,num:d.num,go:function(){self.setState({planDay:i});}},segStyle(st.planDay===i));}),
     planTitle:dsel.title,planItems:dsel.items.map(function(it){var s=siteById(it[1])||pseudoSite(it[1],'');var td=it[4]&&!it[4].vide?todoView(it[4],it[0],self):null;return{h:it[0]||'—',nom:s.nom,ville:s.ville,tache:it[2],rec:it[3],hasTodo:!!td,todo:td||{tasks:[]}};}),recurrences:Object.keys(recMap).map(function(k){return recMap[k];}),

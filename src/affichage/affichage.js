@@ -22,7 +22,7 @@
         ['menu.monitoring', 'Monitoring', { sec: 'Terrain' }], ['menu.carte', 'Carte des sites', { sec: 'Terrain' }], ['menu.sites', 'Sites et inspections', { sec: 'Terrain' }],
         ['menu.globale', 'Vue globale', { sec: 'Gestion' }], ['menu.planmatch', 'Plan de Match', { sec: 'Gestion' }], ['menu.operations', 'Opérations', { sec: 'Gestion' }],
         ['menu.planning', 'Planning équipe', { sec: 'Gestion' }], ['menu.facturation', 'Facturation', { sec: 'Gestion' }],
-        ['menu.logistique', 'Logistique', { sec: 'Matériel' }], ['menu.stock', 'Stock', { sec: 'Matériel' }], ['menu.flotte', 'Flotte', { sec: 'Matériel' }], ['menu.outils', 'Outils · QR', { sec: 'Matériel' }],
+        ['menu.logistique', 'Logistique', { sec: 'Matériel' }], ['menu.stock', 'Stock', { sec: 'Matériel' }], ['menu.niveaux', 'Produits chez les clients', { sec: 'Matériel' }], ['menu.flotte', 'Flotte', { sec: 'Matériel' }], ['menu.outils', 'Outils · QR', { sec: 'Matériel' }],
         ['menu.sondages', 'Sondages clients', { sec: 'Équipe' }], ['menu.communication', 'Communication', { sec: 'Équipe' }], ['menu.temps', 'Temps · Paie', { sec: 'Équipe' }],
         ['menu.stats', 'Stats', { sec: 'Équipe' }], ['menu.comptes', 'Comptes', { sec: 'Équipe' }],
         ['menu.affichage', 'Configuration de la plateforme', { sec: 'Configuration', verrou: 'admin' }]]),
