@@ -299,9 +299,19 @@ FEDLG=('<template data-sc="if" value="{{ feOpen }}"><div class="dialog-backdrop"
           '<div style="display:flex;gap:8px;flex-wrap:wrap"><input class="input" type="date" value="{{ woSuiteDate }}" onInput="{{ onWoSuiteDate }}" aria-label="Journée à ajouter" style="flex:1;min-width:150px">'
           '<input class="input" type="time" value="{{ woSuiteHD }}" onInput="{{ onWoSuiteHD }}" aria-label="Heure de début (optionnelle)" title="Heure de début (optionnelle)" style="width:120px"><input class="input" type="time" value="{{ woSuiteHF }}" onInput="{{ onWoSuiteHF }}" aria-label="Heure de fin (optionnelle)" title="Heure de fin (optionnelle)" style="width:120px">'
           '<button class="btn btn-secondary" onClick="{{ woProlonger }}">{{ woProlongerLbl }}</button></div>')+'</div>'))
+    # Bon temporaire → récurrent : dates, heures et techniciens des visites ; tâches obligatoires à chaque visite
+    +IF('woRecShow',FL('Récurrence','<div style="display:flex;flex-direction:column;gap:10px"><button class="btn btn-secondary" onClick="{{ woRecToggle }}" style="align-self:flex-start;gap:6px"><sa-i n="repeat" s="16"></sa-i>{{ woRecToggleLbl }}</button>'
+        +IF('woRecOpen','<div style="display:flex;flex-direction:column;gap:10px;border:1px solid var(--color-text);padding:12px">'
+          '<div style="font-size:13px">Ce bon devient la 1re visite d’une série. Chaque visite suivante reprend le client, l’ODT, la description, les notes, les exigences et la liste de tâches (à refaire à chaque visite).</div>'
+          +G2(FL('Prochaine visite',INP('rDebut','onRDebut','date')),FL('Jusqu’au',INP('rFin','onRFin','date')))+SEG('rFreq')
+          +'<div style="display:flex;gap:6px"><sc-for list="{{ rJours }}" as="d"><button onClick="{{ d.go }}" style="all:unset;cursor:pointer;width:34px;height:34px;display:flex;align-items:center;justify-content:center;border:1px solid var(--color-divider);font-weight:600;background:{{ d.bg }};color:{{ d.fg }}">{{ d.l }}</button></sc-for></div>'
+          +G2(FL('Heure début des visites',INP('rHD','onRHD','time')),FL('Heure fin des visites',INP('rHF','onRHF','time')))
+          +FL('Technicien(s) des visites',CHK('rTechs','l'))
+          +'<div style="font-size:13px">{{ rNbTaches }}</div><div style="font-size:13px;font-weight:600">{{ rCount }}</div>'
+          +BTNX('btn-primary','rCreer','{{ rCreerLbl }}')+'</div>')+'</div>'))
     +FL('Technicien(s)',CHK('fTechs','l'))+IF('showIndep','<button class="btn btn-ghost" onClick="{{ toggleIndep }}" style="align-self:flex-start">{{ indepLbl }} (changer)</button>')
     +FL('Description / travaux à effectuer',TXT('fDescr','onDescr','Décrivez les travaux…'))
-    +IF('isWO',FL('Liste de tâches','<div style="display:flex;flex-direction:column;gap:4px"><sc-for list="{{ fTasks }}" as="t"><div style="display:flex;align-items:center;gap:8px">'
+    +IF('isWO',FL('Liste de tâches (obligatoires avant de dépuncher)','<div style="display:flex;flex-direction:column;gap:4px"><sc-if value="{{ woSerieNote }}"><div style="font-size:13px;border-left:3px solid var(--color-text);padding:4px 10px">{{ woSerieNote }}</div></sc-if><sc-for list="{{ fTasks }}" as="t"><div style="display:flex;align-items:center;gap:8px">'
         '<button onClick="{{ t.toggle }}" aria-label="Cocher" style="all:unset;cursor:pointer;width:20px;height:20px;border:1.5px solid var(--color-text);background:{{ t.box }};color:var(--color-bg);display:flex;align-items:center;justify-content:center"><sc-if value="{{ t.on }}"><sa-i n="check" s="14" w="3"></sa-i></sc-if></button>'
         '<span style="flex:1">{{ t.label }}</span><button class="btn btn-ghost btn-icon" onClick="{{ t.del }}" aria-label="Retirer"><sa-i n="x" s="16"></sa-i></button></div></sc-for>'
         '<div style="display:flex;gap:8px"><input class="input" value="{{ taskIn }}" onInput="{{ onTaskIn }}" placeholder="Ajouter une tâche…" style="flex:1"><button class="btn btn-secondary" onClick="{{ addTask }}">Ajouter</button></div></div>')
