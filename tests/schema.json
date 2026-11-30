@@ -214,7 +214,8 @@
     "a_valider",
     "cree_par",
     "cree_le",
-    "client_id"
+    "client_id",
+    "entretien"
   ],
   "sorties_inventaire": [
     "id",
