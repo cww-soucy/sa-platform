@@ -147,6 +147,7 @@ test('page sondage (direction 30/11) : projet inscrit par le client, liste des f
   await page.goto(srv.url + '/sondage-hivernement-levis.html?slug=v-2026');
   await page.locator('#f_formateur').waitFor();
   assert.equal(await page.locator('#sondClient').isVisible(), false, 'nom du client masqué');
+  assert.doesNotMatch(await page.locator('[data-q="q1"] h2').innerText(), /facultatif/);
   for (const q of ['q3', 'q9', 'q10']) assert.equal(await page.locator(`[data-q="${q}"]`).isVisible(), false, q);
   assert.equal(await page.locator('#promoLien').getAttribute('href'), 'mailto:service@exemple.ca');
   await page.locator('[data-stars="q2"] .star').nth(4).click();

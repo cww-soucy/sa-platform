@@ -393,6 +393,8 @@ function appliquerConfig(cfg){
     state.f_formateur=''; REQUIRED.push('f_formateur'); EXTRA.formateur='f_formateur';
     document.getElementById('f_formateur').addEventListener('change',e=>{state.f_formateur=e.target.value;updateProgress();});
   }
+  // Q1 n'est plus facultative quand elle porte le projet ou le formateur (champs obligatoires)
+  if(q1&&(EXTRA.projet||EXTRA.formateur)){ q1.querySelectorAll('h2 span').forEach(x=>{ if(/facultatif/.test(x.textContent)) x.remove(); }); }
   // Encadré « Saviez-vous… » : question oui/non + bouton vers le département service
   const pr=cfg.promo||{};
   if(String(pr.texte||'').trim()){
