@@ -77,6 +77,8 @@ textarea{min-height:90px}
 /* Fields grid */
 .fgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-left:34px}
 .field{}
+.field select{width:100%;border:1.5px solid var(--line);border-radius:12px;padding:12px 14px;font-family:inherit;font-size:14.5px;color:var(--ink);background:#fff}
+.promobtn{display:inline-flex;align-items:center;gap:8px;margin:14px 0 0 34px;background:var(--brand);color:#fff;font-weight:700;font-size:14.5px;text-decoration:none;border-radius:12px;padding:12px 20px}
 .field label{display:block;font-size:12.5px;color:var(--muted);font-weight:600;margin-bottom:5px}
 
 /* Submit */
@@ -351,6 +353,9 @@ updateProgress();
    { intro, questions: { qN: { texte, aide, masque, options:[…] } }, ajouts: [ { id, texte, type:'note'|'ouinon'|'texte', requis } ] }
    Les questions de base gardent leurs colonnes ; les ajouts vont dans sondage_reponses.extra. */
 const AJOUTS=[];
+const EXTRA={}; // projet, formateur, promo : champs du sondage réglés dans sa-admin (colonne extra)
+function champ(card,id,label,html){const d=document.createElement('div');d.className='field';d.style.margin='12px 0 0 34px';
+  d.innerHTML='<label for="'+id+'">'+label+' <span class="req">*</span></label>'+html;card.appendChild(d);return d;}
 const esc=t=>String(t==null?'':t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function setTitre(card,texte,requis){
   const h=card.querySelector('h2'); const qn=h.querySelector('.qn');
@@ -374,6 +379,29 @@ function appliquerConfig(cfg){
     }
   });
   const sub=document.querySelector('.submitcard');
+  // Gabarit vierge : le client inscrit lui-même le nom de son projet (le client du sondage n'est plus affiché)
+  const q1=document.querySelector('.card[data-q="q1"]');
+  if(cfg.projet_client&&q1){
+    q1.hidden=false; champ(q1,'f_projet','Nom de votre projet ou de votre site','<input type="text" id="f_projet" placeholder="Ex. Piscine du Jardin de Vérone">');
+    state.f_projet=''; REQUIRED.push('f_projet'); EXTRA.projet='f_projet';
+    document.getElementById('f_projet').addEventListener('input',e=>{state.f_projet=e.target.value.trim();updateProgress();});
+  }
+  // Formateur : liste déroulante (les commentaires sont rattachés au bon formateur)
+  const fm=(cfg.formateurs||[]).map(x=>String(x).trim()).filter(Boolean);
+  if(fm.length&&q1){
+    q1.hidden=false; champ(q1,'f_formateur','Votre formateur','<select id="f_formateur"><option value="">Choisir…</option>'+fm.map(n=>'<option>'+esc(n)+'</option>').join('')+'</select>');
+    state.f_formateur=''; REQUIRED.push('f_formateur'); EXTRA.formateur='f_formateur';
+    document.getElementById('f_formateur').addEventListener('change',e=>{state.f_formateur=e.target.value;updateProgress();});
+  }
+  // Encadré « Saviez-vous… » : question oui/non + bouton vers le département service
+  const pr=cfg.promo||{};
+  if(String(pr.texte||'').trim()){
+    const card=document.createElement('div'); card.className='card'; card.dataset.q='promo';
+    card.innerHTML='<h2><span class="qn"></span></h2><div class="hint">'+esc(pr.aide||'')+'</div><div class="chips" data-chips="f_promo"><div class="chip" data-val="Oui">Oui, je le savais</div><div class="chip" data-val="Non">Non</div></div>'
+      +(/^(https:\/\/|mailto:|tel:)/i.test(pr.url||'')?'<a class="promobtn" id="promoLien" target="_blank" rel="noopener" href="'+esc(pr.url)+'">'+esc(pr.bouton||'Contacter le département service')+' →</a>':'');
+    sub.parentNode.insertBefore(card,sub); setTitre(card,String(pr.texte).trim(),false);
+    state.f_promo=''; bindChips(card.querySelector('[data-chips]')); EXTRA.promo='f_promo';
+  }
   (cfg.ajouts||[]).forEach((a,n)=>{
     if(!a||!String(a.texte||'').trim()) return;
     const id='x_'+String(a.id||('a'+n)).replace(/[^a-z0-9_-]/gi,''), type=a.type==='note'||a.type==='ouinon'?a.type:'texte';
@@ -382,7 +410,7 @@ function appliquerConfig(cfg){
       +(type==='note'?'<div class="stars" data-stars="'+id+'"></div><div class="starlabel" id="'+id+'_label"></div>'
        :type==='ouinon'?'<div class="chips" data-chips="'+id+'"><div class="chip" data-val="Oui">Oui</div><div class="chip" data-val="Non">Non</div></div>'
        :'<div class="ta"><textarea maxlength="500" placeholder="Votre réponse..."></textarea></div>');
-    sub.parentNode.insertBefore(card,sub);
+    sub.parentNode.insertBefore(card,sub.parentNode.querySelector('[data-q="promo"]')||sub);
     state[id]=type==='note'?0:'';
     setTitre(card,String(a.texte).trim(),!!a.requis);
     if(type==='note') bindStars(card.querySelector('[data-stars]'));
@@ -415,6 +443,9 @@ function buildSummary(){
   lines.push('8. Besoins pour prochaine formation : '+(state.q9.length?state.q9.join(', '):'aucun sélectionné'));
   lines.push('9. Recommandation (0-10) : '+(state.q10!==null?state.q10:'—'));
   lines.push('10. Commentaires libres : '+(state.q11||'—'));
+  if(EXTRA.projet) lines.splice(1,0,'Projet : '+(state.f_projet||'—'));
+  if(EXTRA.formateur) lines.splice(1,0,'Formateur : '+(state.f_formateur||'—'));
+  if(EXTRA.promo) lines.push('Connaissait nos services : '+(state.f_promo||'—'));
   AJOUTS.forEach(x=>lines.push(x.texte+' : '+(state[x.id]===''||state[x.id]===0||state[x.id]==null?'—':state[x.id])));
   return lines.join('\n');
 }
@@ -435,7 +466,7 @@ fetch(SB_URL+'/rest/v1/sondages?select=*&slug=eq.'+encodeURIComponent(SONDAGE_SL
       document.getElementById('sondClient').textContent='Ce sondage est fermé. Merci de votre intérêt!';
       return;
     }
-    SOND.titre=s.titre||SOND.titre; SOND.client=s.client||'';
+    SOND.titre=s.titre||SOND.titre; SOND.client=(s.config&&s.config.projet_client)?'':(s.client||'');
     // Lien d'avis Google réglé dans sa-admin › Sondages clients : montré à tous, avant et après l'envoi
     try{ appliquerConfig(s.config); }catch(e){}
     if(/^https:\/\//i.test(s.avis_google||'')){document.getElementById('avisLien').href=s.avis_google;document.getElementById('avisBox').hidden=false;}
@@ -462,7 +493,8 @@ async function saveToSupabase(){
     q11_commentaire: state.q11 || null
   };
   // questions ajoutées dans sa-admin (colonne extra, seulement s'il y en a : la page reste compatible avec l'ancienne base)
-  if(AJOUTS.length){ payload.extra={}; AJOUTS.forEach(a=>{ const v=state[a.id]; if(v!==''&&v!==0&&v!=null) payload.extra[a.cle]=v; }); }
+  if(AJOUTS.length||Object.keys(EXTRA).length){ payload.extra={}; AJOUTS.forEach(a=>{ const v=state[a.id]; if(v!==''&&v!==0&&v!=null) payload.extra[a.cle]=v; });
+    Object.keys(EXTRA).forEach(k=>{ const v=state[EXTRA[k]]; if(v) payload.extra[k]=v; }); }
   const res = await fetch(SB_URL+'/rest/v1/sondage_reponses',{
     method:'POST',
     headers:{

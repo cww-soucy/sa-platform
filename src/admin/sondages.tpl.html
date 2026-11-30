@@ -51,6 +51,16 @@
                 </sc-if>
               </div>
             </sc-for>
+            <h3 style="margin:6px 0 0;font-size:20px">Client et formateur</h3>
+            <label style="display:flex;gap:8px;align-items:center;font-size:14px"><input type="checkbox" checked="{{ so.f.projetClient }}" onChange="{{ so.f.onProjetClient }}"> Le client inscrit lui-même le nom de son projet (gabarit vierge : le nom du client n’est plus affiché en haut)</label>
+            <div class="field"><label for="so-formateurs">Formateurs proposés dans une liste déroulante (un par ligne, vide = pas de liste)</label><textarea id="so-formateurs" class="input" rows="3" value="{{ so.f.formateurs }}" onInput="{{ so.f.onFormateurs }}"></textarea></div>
+            <h3 style="margin:6px 0 0;font-size:20px">Encadré « Saviez-vous… »</h3>
+            <div class="field"><label for="so-promo">Question (vide = pas d’encadré)</label><textarea id="so-promo" class="input" rows="2" value="{{ so.f.promo.texte }}" onInput="{{ so.f.onPromoTexte }}"></textarea></div>
+            <div class="field"><label for="so-promo-aide">Précision sous la question</label><input id="so-promo-aide" class="input" value="{{ so.f.promo.aide }}" onInput="{{ so.f.onPromoAide }}"></div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <div class="field" style="flex:2 1 260px"><label for="so-promo-url">Lien du bouton (https://…, mailto:… ou tel:…)</label><input id="so-promo-url" class="input" placeholder="mailto:service@soucyaquatik.com" value="{{ so.f.promo.url }}" onInput="{{ so.f.onPromoUrl }}"></div>
+              <div class="field" style="flex:1 1 200px"><label for="so-promo-bouton">Texte du bouton</label><input id="so-promo-bouton" class="input" placeholder="Contacter le département service" value="{{ so.f.promo.bouton }}" onInput="{{ so.f.onPromoBouton }}"></div>
+            </div>
             <h3 style="margin:6px 0 0;font-size:20px">Questions ajoutées</h3>
             <sc-for list="{{ so.f.ajouts }}" as="a">
               <div data-ajout style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 12px;border:1px solid var(--color-divider)">
