@@ -348,3 +348,20 @@ test('Facturation : export en vrai classeur Excel', { skip: !openpyxl && 'openpy
   assert.doesNotMatch(await page.locator('main').innerText(), /\$|Prix|Écart/, 'aucun prix à l’écran Facturation');
   await page.close();
 });
+
+test('Paie : « Excel anonyme » — aucun nom d’employé dans le fichier, pseudonyme EMP-XXXXX stable (feuilles, sommaire, journal)', { skip: !openpyxl && 'openpyxl absent' }, async () => {
+  const { page } = await openApp(browser, srv.url, { app: 'admin', user: USER, tables: base() });
+  await temps(page);
+  await A(page, () => window.__admin.setState({ tempsTab: 'paie' }));
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Excel anonyme' }).click()]);
+  assert.match(dl.suggestedFilename(), /^SoucyAquatik_Feuilles_de_temps_ANONYME_\d{4}-\d\d-\d\d\.xlsx$/);
+  const wb = lireXlsx(fs.readFileSync(await dl.path()));
+  const texte = JSON.stringify(wb);
+  assert.doesNotMatch(texte, /Kaël|Kael|Test/, 'aucun nom dans le fichier');
+  const code = wb.Sommaire[3][0];
+  assert.match(code, /^EMP-[0-9A-Z]{5}$/);
+  assert.ok(Object.keys(wb).includes(code), 'la feuille de l’employé porte son pseudonyme');
+  assert.equal(wb.Sommaire[3][1], 1, 'heures inchangées (1 h dans le jeu de test)');
+  assert.match(wb[code][0][0], new RegExp('^' + code + ' — '), 'titre de la feuille anonymisé');
+  await page.close();
+});
