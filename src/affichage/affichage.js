@@ -32,7 +32,7 @@
         ['sites.insp', 'Inspections et rapports', P('menu.sites')], ['sites.hiv', 'Hivernage', P('menu.sites')], ['sites.clients', 'Clients et sites', P('menu.sites')],
         ['sites.lieux', 'Lieux à classer', P('menu.sites')], ['sites.rep', 'Répertoire', P('menu.sites')]]),
       G('fiche', 'Fiche d’un site · onglets', 'Les onglets d’un site dans Inspections et rapports.', [
-        ['fiche.bilan', 'Bilan par système', P('sites.insp')], ['fiche.visite', 'Visites (historique de Visites et tendances)', P('sites.insp')], ['fiche.perso', 'Inspections', P('sites.insp')],
+        ['fiche.bilan', 'Bilan par système', P('sites.insp')], ['fiche.visite', 'Visites (historique de Visites et tendances)', P('sites.insp')], ['fiche.produits', 'Produits chez le client', P('sites.insp')], ['fiche.perso', 'Inspections', P('sites.insp')],
         ['fiche.tendances', 'Tendance de l’eau (graphique de Visites et tendances)', P('sites.insp')], ['fiche.saisie', 'Nouvelle inspection (saisie bureau)', P('sites.insp')], ['fiche.bassins', 'Bassins et plan', P('sites.insp')],
         ['fiche.hiver', 'Hivernement et ouverture', P('sites.insp')], ['fiche.acces', 'Accès client', P('sites.insp')], ['fiche.points', 'Points de contrôle', P('sites.insp')]]),
       G('monitoring', 'Monitoring · sections', 'Les blocs de l’écran Monitoring.', [

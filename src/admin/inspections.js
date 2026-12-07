@@ -126,7 +126,7 @@ Comp.prototype.inspVals=function(){
     .map(function(s){var x=sum[s.id],on=s.id===site.id;return{on:on,pick:function(){choisir(s);},nom:s.nom,sub:[s.ville,self.T(s.type).court,x.lastV?fdate(x.lastV.date):'aucune visite'].filter(Boolean).join(' · '),bg:on?'var(--color-accent-100)':'transparent',bar:on?'inset 3px 0 0 var(--color-accent-700)':'none',
       pz:['eau','meca','secu','struct'].map(function(k){return{t:PZT[k]+' : '+I.LIB[x.pz[k]],st:pzSt(x.pz[k])};}),go:function(){self.setState({inspSite:s.id,inspVisite:null,isf:null,inspBassin:null});}};});
   /* Onglets regroupés par catégorie (Suivi, Inspections, Opérations, Site). « Nouvelle inspection » (saisie bureau) s'ouvre par son bouton et reste rangée sous « Inspections ». */
-  var TABS=[['bilan','Bilan par système','Suivi'],['visite','Visites et tendances','Suivi'],['perso','Inspections','Inspections'],['points','Points de contrôle','Inspections'],['hiver','Hivernement et ouverture','Opérations'],['bassins','Bassins et plan','Site'],['acces','Accès client','Site']];
+  var TABS=[['bilan','Bilan par système','Suivi'],['visite','Visites et tendances','Suivi'],['produits','Produits chez le client','Suivi'],['perso','Inspections','Inspections'],['points','Points de contrôle','Inspections'],['hiver','Hivernement et ouverture','Opérations'],['bassins','Bassins et plan','Site'],['acces','Accès client','Site']];
   var GRP=['Suivi','Inspections','Opérations','Site'],GDE={};TABS.forEach(function(t){GDE[t[0]]=t[2];});var vTab=view==='saisie'?'perso':view;
   var go=function(v){return function(){var p={inspView:v};if(v==='saisie'&&!st.isf)p.isf=self.isfNew(site);self.setState(p);if(v==='acces'||v==='bassins'){if(self.admTok()&&!self.adm)self.admLoad();}};};
   // Onglets personnalisables (ordre et visibilité), mémorisés sur ce navigateur
@@ -153,7 +153,7 @@ Comp.prototype.inspVals=function(){
       up:function(){if(!i)return;var o=ordre.slice();o.splice(i-1,0,o.splice(i,1)[0]);savePref(o,pref.cache);},
       down:function(){if(i>=ordre.length-1)return;var o=ordre.slice();o.splice(i+1,0,o.splice(i,1)[0]);savePref(o,pref.cache);},
       upDis:i===0,downDis:i===ordre.length-1};}),
-    persoReset:function(){savePref([],[]);self.flash('Onglets réinitialisés');},isBilan:view==='bilan',isVisite:view==='visite',isSaisie:view==='saisie',isBassins:view==='bassins',isHiver:view==='hiver',isAcces:view==='acces',isPoints:view==='points',
+    persoReset:function(){savePref([],[]);self.flash('Onglets réinitialisés');},isBilan:view==='bilan',isVisite:view==='visite',isSaisie:view==='saisie',isBassins:view==='bassins',isHiver:view==='hiver',isAcces:view==='acces',isPoints:view==='points',isProduits:view==='produits',
     h:{nom:site.nom,type:T.label,contrat:site.contrat||'—',logo:cp&&cp.logo_url?cp.logo_url:'',sub:[cp?cp.nom:site.ville,nb>1?nb+' bassins':(nb?site.bassins[0].nom:'1 bassin'),lv?'dernière visite le '+fdateL(lv.date)+' par '+(lv.r.tech_nom||lv.r.tech):'aucune visite publiée'].filter(Boolean).join(' · ')},
     goRapport:go('visite'),goTend:function(){self.setState({inspView:'visite',iqTbl:true});setTimeout(function(){var el=document.querySelector('[data-tendance]');if(el&&el.scrollIntoView)el.scrollIntoView({block:'start',behavior:'smooth'});},0);},goSaisie:function(){self.setState({inspView:'saisie',isf:self.isfNew(site)});},
     modeles:window.SAHiv.modelesInsp(D.gab).map(function(m){return{v:m.code,l:m.nom,sel:(st.inspModele||'insp-apres-chantier')===m.code};}),onModele:function(e){self.setState({inspModele:e.target.value});},
@@ -161,6 +161,8 @@ Comp.prototype.inspVals=function(){
     hasVisit:!!(view==='visite'?S.vis.length:lv),noVisit:!(view==='visite'?S.vis.length:lv)};
   /* ----- Hivernement du site : listes de contrôle (créer, reprendre, imprimer, envoyer) et configuration par ouvrage ----- */
   if(view==='hiver')iq.hiv=this.hivSiteVals(site);
+  /* ----- Produits laissés chez ce client : récapitulatif, apport / retrait, accès à « Produits chez les clients » (produits.js) ----- */
+  if(view==='produits')iq.prod=this.pcSiteVals(site);
   iq.perso=this.persoSiteVals(site);iq.isPerso=view==='perso';
   /* ----- 2a Bilan ----- */
   if(view==='bilan'){var c=I.compteurs(S.items);iq.verdict=I.verdict(S.items);

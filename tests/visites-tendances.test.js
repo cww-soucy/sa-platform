@@ -68,7 +68,7 @@ test('onglets : une ligne par catégorie, menu « Personnaliser » fermé au dé
   const { page, errors } = await openApp(browser, srv.url, { app: 'admin', user: USER, tables: tables() });
   await open(page, 'bilan');
   const tabs = await page.getByRole('tablist', { name: 'Onglets du site' }).getByRole('tab').allTextContents();
-  assert.deepEqual(tabs, ['Bilan par système', 'Visites et tendances', 'Inspections', 'Points de contrôle', 'Hivernement et ouverture', 'Bassins et plan', 'Accès client']);
+  assert.deepEqual(tabs, ['Bilan par système', 'Visites et tendances', 'Produits chez le client', 'Inspections', 'Points de contrôle', 'Hivernement et ouverture', 'Bassins et plan', 'Accès client']);
   assert.equal(await page.getByRole('dialog', { name: 'Onglets affichés' }).count(), 0, 'menu fermé tant qu’on ne clique pas');
   await page.getByRole('button', { name: 'Personnaliser' }).click();
   await page.getByRole('dialog', { name: 'Onglets affichés' }).waitFor();

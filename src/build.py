@@ -34,6 +34,7 @@ def main():
     subprocess.run(['node', '--check', os.path.join(SRC, 'admin', 'inspections.js')], check=True)
     subprocess.run(['node', '--check', os.path.join(SRC, 'admin', 'sondages.js')], check=True)
     subprocess.run(['node', '--check', os.path.join(SRC, 'admin', 'ouvrages.js')], check=True)
+    subprocess.run(['node', '--check', os.path.join(SRC, 'admin', 'produits.js')], check=True)
     subprocess.run(['node', '--check', os.path.join(SRC, 'inspection', 'model.js')], check=True)
     subprocess.run(['node', '--check', os.path.join(SRC, 'hivernage', 'checklist.js')], check=True)
     subprocess.run(['node', '--check', os.path.join(SRC, 'affichage', 'affichage.js')], check=True)
