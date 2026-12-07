@@ -99,3 +99,19 @@ test('opérations : ouverture au printemps et hivernement séparés, « Nouvelle
   assert.deepEqual(errors, []);
   await page.close();
 });
+
+test('affichage : la règle qui masquait « Visites » (tendance gardée) laisse voir la tendance de l’eau (correctif du 7 déc.)', async () => {
+  const t = tables();
+  // règle réelle « tous » : fiche.visite, fiche.bilan… masqués, fiche.tendances visible
+  t.affichage_regles = [{ id: 'admin|tous', app: 'admin', cible: 'tous', masques: { 'fiche.visite': true, 'fiche.bilan': true, 'fiche.acces': true, 'fiche.points': true }, updated_by: 'x', updated_at: new Date().toISOString() }];
+  const { page, errors } = await openApp(browser, srv.url, { app: 'admin', user: USER, tables: t });
+  await page.waitForFunction(() => window.__admin && window.__admin.D);
+  await page.evaluate(() => window.__admin.go('inspections', { inspSite: '1' }));
+  const bar = page.getByRole('tablist', { name: 'Onglets du site' });
+  await bar.getByRole('tab', { name: 'Tendance de l’eau' }).click();
+  await page.locator('[data-tendance]').waitFor();
+  assert.equal(await page.getByRole('heading', { name: /^Visite du / }).count(), 0, 'l’historique des visites reste masqué');
+  assert.ok(!(await bar.getByRole('tab').allTextContents()).includes('Bilan par système'));
+  assert.deepEqual(errors, []);
+  await page.close();
+});
