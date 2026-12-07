@@ -108,7 +108,7 @@
     </div></sc-if>
 
     <!-- ═ Visites et tendances : la tendance de l'eau en haut, l'historique des visites dessous (2b) ═ -->
-    <sc-if value="{{ iq.isVisite }}"><section data-tendance style="padding:12px 22px 14px;border-bottom:1px solid var(--color-divider);display:flex;flex-direction:column;gap:10px">
+    <sc-if value="{{ iq.isVisite }}"><sc-if value="{{ iq.tendOn }}"><section data-tendance style="padding:12px 22px 14px;border-bottom:1px solid var(--color-divider);display:flex;flex-direction:column;gap:10px">
       <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
         <sa-i n="chart" s="18"></sa-i><h3 style="margin:0;font-size:20px">{{ iq.t.titre }}</h3><span style="font-size:13px">{{ iq.t.sub }}</span><span style="flex:1"></span>
         <button class="btn btn-secondary" onClick="{{ iq.t.print }}" style="min-height:32px;padding:4px 10px;font-size:14px;white-space:nowrap"><sa-i n="file" s="15"></sa-i>Imprimer les relevés</button>
@@ -142,9 +142,9 @@
       <div style="display:flex;align-items:center;gap:10px;font-size:13px"><button class="btn btn-ghost" onClick="{{ iq.t.toggleTbl }}" aria-expanded="{{ iq.t.tbl }}" style="min-height:30px;padding:3px 8px;font-size:14px">{{ iq.t.tblLbl }}</button><span>Cliquez un point du graphique ou une ligne pour ouvrir la visite.</span></div>
       <sc-if value="{{ iq.t.tbl }}"><div style="overflow-x:auto"><table class="table" data-releves style="font-size:14px"><thead><tr><th style="text-transform:none;letter-spacing:0;font-size:12px">Date</th><sc-for list="{{ iq.t.cols }}" as="c"><th style="text-transform:none;letter-spacing:0;font-size:12px;white-space:nowrap">{{ c }}</th></sc-for></tr></thead>
         <tbody><sc-for list="{{ iq.t.rows }}" as="r"><tr onClick="{{ r.go }}" style="cursor:pointer;background:{{ r.bg }}"><td style="font-weight:500;white-space:nowrap">{{ r.d }}</td><sc-for list="{{ r.cells }}" as="c"><td><span style="display:inline-block;padding:1px 6px;font:600 14px var(--font-heading);background:{{ c.bg }};color:{{ c.fg }}">{{ c.v }}</span></td></sc-for></tr></sc-for></tbody></table></div></sc-if>
-    </section></sc-if>
+    </section></sc-if></sc-if>
     <!-- ═ Rapport de visite (2b) ═ -->
-    <sc-if value="{{ iq.isVisite }}"><div style="display:grid;grid-template-columns:220px minmax(0,1fr) 250px;flex:1">
+    <sc-if value="{{ iq.isVisite }}"><sc-if value="{{ iq.visOn }}"><div style="display:grid;grid-template-columns:220px minmax(0,1fr) 250px;flex:1">
       <div style="border-right:1px solid var(--color-divider);overflow-y:auto">
         <div style="padding:10px 12px;display:flex;gap:6px"><button class="btn btn-ghost" onClick="{{ iq.prevSite }}" aria-label="Site précédent"><sa-i n="left" s="16"></sa-i></button><span style="flex:1;font-size:13px;align-self:center">Visites</span><button class="btn btn-ghost" onClick="{{ iq.nextSite }}" aria-label="Site suivant"><sa-i n="right" s="16"></sa-i></button></div>
         <sc-if value="{{ iq.noVisit }}"><div style="padding:12px;font-size:14px">Aucune visite.</div></sc-if>
@@ -176,7 +176,7 @@
           <sc-if value="{{ iq.v.brouillon }}"><button class="btn btn-secondary" onClick="{{ iq.v.editer }}">Reprendre le brouillon</button></sc-if>
         </sc-if>
       </aside>
-    </div></sc-if>
+    </div></sc-if></sc-if>
 
     <!-- ═ Saisie bureau (5a-2) ═ -->
     <sc-if value="{{ iq.isSaisie }}"><div style="display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:0;flex:1">

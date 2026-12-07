@@ -133,11 +133,13 @@ Comp.prototype.inspVals=function(){
   var pref=this.inspTabsPref(),LIBT={};TABS.forEach(function(t){LIBT[t[0]]=t[1];});
   var ordre=pref.ordre.filter(function(k){return LIBT[k];}).concat(TABS.map(function(t){return t[0];}).filter(function(k){return pref.ordre.indexOf(k)<0;}));
   var vis=ordre.filter(function(k){return(pref.cache.indexOf(k)<0||k===vTab)&&self.affOk('fiche.'+k);});
+  var tendOn=this.affPart('fiche.tendances'),visOn=this.affPart('fiche.visite');if(!tendOn&&!visOn){tendOn=true;visOn=true;}
+  LIBT.visite=tendOn&&visOn?LIBT.visite:tendOn?'Tendance de l’eau':'Visites';
   var tabs=vis.map(function(k){return{label:LIBT[k],on:vTab===k,bd:vTab===k?'var(--color-accent-700)':'transparent',go:go(k),_g:GDE[k]};});
   var tabGroups=GRP.map(function(g,i){return{g:g,sep:i>0,tabs:tabs.filter(function(t){return t._g===g;})};}).filter(function(x){return x.tabs.length;});if(tabGroups.length)tabGroups[0].sep=false;
   var perso=!!st.inspPerso,savePref=function(o,c){self.inspTabsPref({ordre:o,cache:c});self.setState({inspPrefV:(st.inspPrefV||0)+1});};
   var cp=this.compteOf(site),lv=S.lastV,nb=(site.bassins||[]).length;
-  var iq={q:st.iqQ||'',onQ:function(e){self.setState({iqQ:e.target.value});},sites:list,tabs:tabs,tabGroups:tabGroups,
+  var iq={q:st.iqQ||'',onQ:function(e){self.setState({iqQ:e.target.value});},sites:list,tabs:tabs,tabGroups:tabGroups,tendOn:tendOn,visOn:visOn,
     listOn:listOn,listOff:!listOn,cols:listOn?'272px minmax(0,1fr)':'minmax(0,1fr)',toggleList:function(){self.inspListPref(!listOn);self.setState({iqPick:false});},
     pick:pick,togglePick:function(){self.setState({iqPick:!pick,iqQ:''});if(!pick)setTimeout(function(){var el=document.querySelector('input[aria-label="Chercher un site"]');if(el)el.focus();},0);},
     closePick:function(){self.setState({iqPick:false,iqQ:''});},noSite:!list.length,

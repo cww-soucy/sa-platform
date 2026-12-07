@@ -53,7 +53,11 @@ Comp.prototype.affEtat=function(){var A=window.SAAff;if(!A)return null;if(this._
   var e=ap?A.resoudre(this.affAvecBrouillon(),'admin',ap.qui,null,this.modRows()):A.resoudre(this.affRows(),'admin',{role:this.user.role,compte:this.user.id},null,this.modRows());
   if(ap)delete e.masque['menu.affichage']; /* en aperçu, on garde toujours le chemin du retour */
   return(this._affE=e);};
-Comp.prototype.affOk=function(k){var A=window.SAAff;return!A||A.visible(this.affEtat(),k);};
+Comp.prototype.affOk=function(k){var A=window.SAAff;if(!A)return true;var e=this.affEtat();
+  /* « Visites et tendances » réunit deux anciens onglets : il reste affiché tant que l'un des deux l'est (fiche.visite ou fiche.tendances) */
+  if(k==='fiche.visite')return A.visible(e,'fiche.visite')||A.visible(e,'fiche.tendances');return A.visible(e,k);};
+/* Une des deux parties de « Visites et tendances » (sans la règle de regroupement ci-dessus) */
+Comp.prototype.affPart=function(k){var A=window.SAAff;return!A||A.visible(this.affEtat(),k);};
 /* Appelé au début de chaque rendu : module ou onglet masqué → premier visible ; règles CSS des sections */
 Comp.prototype.affNorm=function(){var self=this,st=this.state,ok=function(k){return self.affOk(k);};this._affE=null;
   var mk=function(m){return m==='inspections'||m==='hivernage'?'sites':m;};

@@ -658,7 +658,7 @@ html.nav-repli .sa-shell{grid-template-columns:72px minmax(0,1fr)!important}html
     </div></template>
 
     <!-- ═ Visites et tendances : la tendance de l'eau en haut, l'historique des visites dessous (2b) ═ -->
-    <template data-sc="if" value="{{ iq.isVisite }}"><section data-tendance style="padding:12px 22px 14px;border-bottom:1px solid var(--color-divider);display:flex;flex-direction:column;gap:10px">
+    <template data-sc="if" value="{{ iq.isVisite }}"><template data-sc="if" value="{{ iq.tendOn }}"><section data-tendance style="padding:12px 22px 14px;border-bottom:1px solid var(--color-divider);display:flex;flex-direction:column;gap:10px">
       <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
         <sa-i n="chart" s="18"></sa-i><h3 style="margin:0;font-size:20px">{{ iq.t.titre }}</h3><span style="font-size:13px">{{ iq.t.sub }}</span><span style="flex:1"></span>
         <button class="btn btn-secondary" onClick="{{ iq.t.print }}" style="min-height:32px;padding:4px 10px;font-size:14px;white-space:nowrap"><sa-i n="file" s="15"></sa-i>Imprimer les relevés</button>
@@ -692,9 +692,9 @@ html.nav-repli .sa-shell{grid-template-columns:72px minmax(0,1fr)!important}html
       <div style="display:flex;align-items:center;gap:10px;font-size:13px"><button class="btn btn-ghost" onClick="{{ iq.t.toggleTbl }}" aria-expanded="{{ iq.t.tbl }}" style="min-height:30px;padding:3px 8px;font-size:14px">{{ iq.t.tblLbl }}</button><span>Cliquez un point du graphique ou une ligne pour ouvrir la visite.</span></div>
       <template data-sc="if" value="{{ iq.t.tbl }}"><div style="overflow-x:auto"><table class="table" data-releves style="font-size:14px"><thead><tr><th style="text-transform:none;letter-spacing:0;font-size:12px">Date</th><template data-sc="for" list="{{ iq.t.cols }}" as="c"><th style="text-transform:none;letter-spacing:0;font-size:12px;white-space:nowrap">{{ c }}</th></template></tr></thead>
         <tbody><template data-sc="for" list="{{ iq.t.rows }}" as="r"><tr onClick="{{ r.go }}" style="cursor:pointer;background:{{ r.bg }}"><td style="font-weight:500;white-space:nowrap">{{ r.d }}</td><template data-sc="for" list="{{ r.cells }}" as="c"><td><span style="display:inline-block;padding:1px 6px;font:600 14px var(--font-heading);background:{{ c.bg }};color:{{ c.fg }}">{{ c.v }}</span></td></template></tr></template></tbody></table></div></template>
-    </section></template>
+    </section></template></template>
     <!-- ═ Rapport de visite (2b) ═ -->
-    <template data-sc="if" value="{{ iq.isVisite }}"><div style="display:grid;grid-template-columns:220px minmax(0,1fr) 250px;flex:1">
+    <template data-sc="if" value="{{ iq.isVisite }}"><template data-sc="if" value="{{ iq.visOn }}"><div style="display:grid;grid-template-columns:220px minmax(0,1fr) 250px;flex:1">
       <div style="border-right:1px solid var(--color-divider);overflow-y:auto">
         <div style="padding:10px 12px;display:flex;gap:6px"><button class="btn btn-ghost" onClick="{{ iq.prevSite }}" aria-label="Site précédent"><sa-i n="left" s="16"></sa-i></button><span style="flex:1;font-size:13px;align-self:center">Visites</span><button class="btn btn-ghost" onClick="{{ iq.nextSite }}" aria-label="Site suivant"><sa-i n="right" s="16"></sa-i></button></div>
         <template data-sc="if" value="{{ iq.noVisit }}"><div style="padding:12px;font-size:14px">Aucune visite.</div></template>
@@ -726,7 +726,7 @@ html.nav-repli .sa-shell{grid-template-columns:72px minmax(0,1fr)!important}html
           <template data-sc="if" value="{{ iq.v.brouillon }}"><button class="btn btn-secondary" onClick="{{ iq.v.editer }}">Reprendre le brouillon</button></template>
         </template>
       </aside>
-    </div></template>
+    </div></template></template>
 
     <!-- ═ Saisie bureau (5a-2) ═ -->
     <template data-sc="if" value="{{ iq.isSaisie }}"><div style="display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:0;flex:1">
@@ -3385,8 +3385,8 @@ svg.leaflet-image-layer.leaflet-interactive path {
         ['sites.insp', 'Inspections et rapports', P('menu.sites')], ['sites.hiv', 'Hivernage', P('menu.sites')], ['sites.clients', 'Clients et sites', P('menu.sites')],
         ['sites.lieux', 'Lieux à classer', P('menu.sites')], ['sites.rep', 'Répertoire', P('menu.sites')]]),
       G('fiche', 'Fiche d’un site · onglets', 'Les onglets d’un site dans Inspections et rapports.', [
-        ['fiche.bilan', 'Bilan par système', P('sites.insp')], ['fiche.visite', 'Visites et tendances de l’eau', P('sites.insp')], ['fiche.perso', 'Inspections', P('sites.insp')],
-        ['fiche.saisie', 'Nouvelle inspection (saisie bureau)', P('sites.insp')], ['fiche.bassins', 'Bassins et plan', P('sites.insp')],
+        ['fiche.bilan', 'Bilan par système', P('sites.insp')], ['fiche.visite', 'Visites (historique de Visites et tendances)', P('sites.insp')], ['fiche.perso', 'Inspections', P('sites.insp')],
+        ['fiche.tendances', 'Tendance de l’eau (graphique de Visites et tendances)', P('sites.insp')], ['fiche.saisie', 'Nouvelle inspection (saisie bureau)', P('sites.insp')], ['fiche.bassins', 'Bassins et plan', P('sites.insp')],
         ['fiche.hiver', 'Hivernement et ouverture', P('sites.insp')], ['fiche.acces', 'Accès client', P('sites.insp')], ['fiche.points', 'Points de contrôle', P('sites.insp')]]),
       G('monitoring', 'Monitoring · sections', 'Les blocs de l’écran Monitoring.', [
         ['mon.mur', 'Bouton « Mur de contrôle »', P('menu.monitoring')], ['mon.livraisons', 'Livraisons en cours', P('menu.monitoring')], ['mon.equipe', 'Équipe en ce moment', P('menu.monitoring')],
@@ -6675,11 +6675,13 @@ Comp.prototype.inspVals=function(){
   var pref=this.inspTabsPref(),LIBT={};TABS.forEach(function(t){LIBT[t[0]]=t[1];});
   var ordre=pref.ordre.filter(function(k){return LIBT[k];}).concat(TABS.map(function(t){return t[0];}).filter(function(k){return pref.ordre.indexOf(k)<0;}));
   var vis=ordre.filter(function(k){return(pref.cache.indexOf(k)<0||k===vTab)&&self.affOk('fiche.'+k);});
+  var tendOn=this.affPart('fiche.tendances'),visOn=this.affPart('fiche.visite');if(!tendOn&&!visOn){tendOn=true;visOn=true;}
+  LIBT.visite=tendOn&&visOn?LIBT.visite:tendOn?'Tendance de l’eau':'Visites';
   var tabs=vis.map(function(k){return{label:LIBT[k],on:vTab===k,bd:vTab===k?'var(--color-accent-700)':'transparent',go:go(k),_g:GDE[k]};});
   var tabGroups=GRP.map(function(g,i){return{g:g,sep:i>0,tabs:tabs.filter(function(t){return t._g===g;})};}).filter(function(x){return x.tabs.length;});if(tabGroups.length)tabGroups[0].sep=false;
   var perso=!!st.inspPerso,savePref=function(o,c){self.inspTabsPref({ordre:o,cache:c});self.setState({inspPrefV:(st.inspPrefV||0)+1});};
   var cp=this.compteOf(site),lv=S.lastV,nb=(site.bassins||[]).length;
-  var iq={q:st.iqQ||'',onQ:function(e){self.setState({iqQ:e.target.value});},sites:list,tabs:tabs,tabGroups:tabGroups,
+  var iq={q:st.iqQ||'',onQ:function(e){self.setState({iqQ:e.target.value});},sites:list,tabs:tabs,tabGroups:tabGroups,tendOn:tendOn,visOn:visOn,
     listOn:listOn,listOff:!listOn,cols:listOn?'272px minmax(0,1fr)':'minmax(0,1fr)',toggleList:function(){self.inspListPref(!listOn);self.setState({iqPick:false});},
     pick:pick,togglePick:function(){self.setState({iqPick:!pick,iqQ:''});if(!pick)setTimeout(function(){var el=document.querySelector('input[aria-label="Chercher un site"]');if(el)el.focus();},0);},
     closePick:function(){self.setState({iqPick:false,iqQ:''});},noSite:!list.length,
@@ -7440,7 +7442,11 @@ Comp.prototype.affEtat=function(){var A=window.SAAff;if(!A)return null;if(this._
   var e=ap?A.resoudre(this.affAvecBrouillon(),'admin',ap.qui,null,this.modRows()):A.resoudre(this.affRows(),'admin',{role:this.user.role,compte:this.user.id},null,this.modRows());
   if(ap)delete e.masque['menu.affichage']; /* en aperçu, on garde toujours le chemin du retour */
   return(this._affE=e);};
-Comp.prototype.affOk=function(k){var A=window.SAAff;return!A||A.visible(this.affEtat(),k);};
+Comp.prototype.affOk=function(k){var A=window.SAAff;if(!A)return true;var e=this.affEtat();
+  /* « Visites et tendances » réunit deux anciens onglets : il reste affiché tant que l'un des deux l'est (fiche.visite ou fiche.tendances) */
+  if(k==='fiche.visite')return A.visible(e,'fiche.visite')||A.visible(e,'fiche.tendances');return A.visible(e,k);};
+/* Une des deux parties de « Visites et tendances » (sans la règle de regroupement ci-dessus) */
+Comp.prototype.affPart=function(k){var A=window.SAAff;return!A||A.visible(this.affEtat(),k);};
 /* Appelé au début de chaque rendu : module ou onglet masqué → premier visible ; règles CSS des sections */
 Comp.prototype.affNorm=function(){var self=this,st=this.state,ok=function(k){return self.affOk(k);};this._affE=null;
   var mk=function(m){return m==='inspections'||m==='hivernage'?'sites':m;};
