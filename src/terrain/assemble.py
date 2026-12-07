@@ -65,7 +65,20 @@ rep('{{ myBank }} h</span><span style="font-size:14px">Banque d’heures','{{ jo
 rep('tel:18195620000','tel:{{ bureauTel }}')
 rep('envoyée au bureau','{{ cur.syncTxt }}',1)
 rep('le bureau sera avisé','signalez-le au bureau')
-rep('<textarea class="input" placeholder="Note pour le bureau ou le prochain technicien"','<textarea class="input" value="{{ noteTxt }}" onChange="{{ onNote }}" placeholder="Note pour le bureau ou le prochain technicien"',1)
+# note lue à chaque frappe (onInput) : gardée sur le téléphone tout de suite, même si l'app se ferme
+rep('<textarea class="input" placeholder="Note pour le bureau ou le prochain technicien"','<textarea class="input" value="{{ noteTxt }}" onInput="{{ onNote }}" aria-label="Note de la fiche" placeholder="Note pour le bureau ou le prochain technicien"',1)
+# Photos de la fiche : prendre OU importer de la galerie, plusieurs photos, aperçu avec « retirer »
+_ph=re.search(r'<button onClick="\{\{ takePhoto \}\}".*?</button>',M,re.S)
+assert _ph, 'ancre bouton photo de la fiche'
+M=M[:_ph.start()]+(
+ '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">'
+ '<button class="btn btn-secondary" onClick="{{ takePhoto }}" aria-label="Prendre une photo" disabled="{{ photoFull }}" style="min-height:64px;font-size:18px;gap:8px"><sa-i n="camera" s="22"></sa-i>Prendre</button>'
+ '<button class="btn btn-secondary" onClick="{{ importPhoto }}" aria-label="Importer une photo de la galerie" disabled="{{ photoFull }}" style="min-height:64px;font-size:18px;gap:8px"><sa-i n="image" s="22"></sa-i>Importer</button></div>'
+ '<div style="font-size:14px">{{ photoSub }}</div>'
+ '<sc-if value="{{ hasPhotos }}"><div style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><sc-for list="{{ photos }}" as="ph">'
+ '<div style="position:relative"><img src="{{ ph.src }}" alt="Photo {{ ph.n }} de la fiche" style="width:100%;aspect-ratio:4/3;object-fit:cover;display:block;border:1px solid var(--color-divider)">'
+ '<button onClick="{{ ph.del }}" aria-label="Retirer la photo {{ ph.n }}" style="all:unset;cursor:pointer;position:absolute;top:6px;right:6px;width:40px;height:40px;background:var(--color-bg);border:1px solid var(--color-text);display:flex;align-items:center;justify-content:center"><sa-i n="x" s="20"></sa-i></button></div>'
+ '</sc-for></div></sc-if>')+M[_ph.end():]
 
 # ---------- PUNCH (écrans ajoutés, style du design) ----------
 CORN='<i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i>'
@@ -245,6 +258,7 @@ rep(r'<span style="display:flex;align-items:center;gap:6px"><span style="width:1
 rep('>À planifier</span>','>À faire</span>',1)
 # nom lu à chaque frappe (onChange n'arrive qu'à la sortie du champ : « Confirmer » touché juste après aurait lu un nom vide)
 rep('value="{{ signer }}" onChange="{{ onSigner }}"','value="{{ signer }}" onInput="{{ onSigner }}"',1)
+rep('value="{{ demandeTxt }}" onChange="{{ onDemTxt }}"','value="{{ demandeTxt }}" onInput="{{ onDemTxt }}"',1)
 # Hivernage : la liste de contrôle « Hivernement » (src/hivernage/checklist.js) remplace la liste de pré-hivernage de la maquette
 HVTOG=lambda lst,lab,extra='':('<sc-for list="{{ %s }}" as="c"><button onClick="{{ c.toggle }}" style="all:unset;cursor:pointer;display:flex;align-items:center;gap:14px;padding:10px 20px;min-height:58px;box-sizing:border-box;border-bottom:1px solid var(--color-divider)%s">'
   '<span style="width:30px;height:30px;flex:none;box-sizing:border-box;border:1.5px solid var(--color-text);background:{{ c.box }};color:var(--color-bg);display:flex;align-items:center;justify-content:center"><sc-if value="{{ c.on }}"><sa-i n="check" s="20" w="2.5"></sa-i></sc-if></span>'
@@ -372,7 +386,7 @@ SYS=('<sc-if value="{{ stSys }}"><div style="padding:20px 20px 8px;display:flex;
   '<sc-if value="{{ sysCur.edit }}"><button onClick="{{ q.retirer }}" style="all:unset;cursor:pointer;align-self:flex-start;display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 12px;border:1px solid var(--color-text);font-size:15px"><sa-i n="x" s="16"></sa-i>Ne s’applique pas ici</button></sc-if>'
   '<div role="group" aria-label="{{ q.libelle }}" style="display:flex;border:1.5px solid var(--color-text)"><sc-for list="{{ q.opts }}" as="o"><button onClick="{{ o.go }}" aria-pressed="{{ o.on }}" style="all:unset;cursor:pointer;flex:1;text-align:center;min-height:44px;line-height:44px;font:600 15px var(--font-body);background:{{ o.bg }};color:{{ o.fg }};border-left:1px solid var(--color-divider)">{{ o.label }}</button></sc-for></div>'
   '<sc-if value="{{ q.isMesure }}"><input class="input" inputmode="decimal" value="{{ q.valeur }}" onChange="{{ q.onVal }}" placeholder="Mesure ({{ q.unite }})" aria-label="Mesure : {{ q.libelle }}" style="font:600 20px var(--font-heading);min-height:40px"></sc-if>'
-  '<sc-if value="{{ q.bad }}"><textarea class="input" value="{{ q.note }}" onChange="{{ q.onNote }}" placeholder="{{ q.notePh }}" aria-label="Note : {{ q.libelle }}" style="min-height:64px;font-size:16px"></textarea>'
+  '<sc-if value="{{ q.bad }}"><textarea class="input" value="{{ q.note }}" onInput="{{ q.onNote }}" placeholder="{{ q.notePh }}" aria-label="Note : {{ q.libelle }}" style="min-height:64px;font-size:16px"></textarea>'
   '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><sc-for list="{{ q.thumbs }}" as="t"><img src="{{ t.src }}" alt="Photo" style="width:52px;height:52px;object-fit:cover;border:1px solid var(--color-divider)"></sc-for>'
   '<button onClick="{{ q.addPhoto }}" style="all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 12px;border:1px solid var(--color-text)"><sa-i n="camera" s="20"></sa-i>Photo</button></div>'
   '<button onClick="{{ q.toggleWo }}" style="all:unset;cursor:pointer;display:flex;align-items:center;gap:10px;min-height:44px"><span style="width:26px;height:26px;box-sizing:border-box;border:1.5px solid var(--color-text);background:{{ q.woBg }};color:var(--color-bg);display:flex;align-items:center;justify-content:center"><sc-if value="{{ q.wo }}"><sa-i n="check" s="18" w="2.5"></sa-i></sc-if></span><span style="font-size:16px">Créer un bon de travail urgent</span></button></sc-if>'
