@@ -56,12 +56,12 @@ Comp.prototype.voirClient=function(site,niveau){var t=this.admTok();if(!t){this.
 Comp.prototype.isfNew=function(site,draft){var r=draft||null,b=(site.bassins||[])[0],me=this.user.id;
   var f={id:r?r.id:null,date:r?r.date:iso(new Date()),heure:r?r.heure||'':pad(new Date().getHours())+':'+pad(new Date().getMinutes()),tech:r?r.tech||me:me,src:r?r.source_detail||'telephone':'telephone',
     bassin:r?(r.bassin||(b&&b.nom)||''):(b?b.nom:''),vals:{},pts:{},note:r?r.note||'':'',envoyer:false};
-  if(r){Object.keys(r.vals||{}).forEach(function(k){if(!r.touched||r.touched[k])f.vals[k]=String(r.vals[k]).replace('.',',');});Object.keys(r.points||{}).forEach(function(k){f.pts[k]=Object.assign({},r.points[k]);});}
+  var TF=(this.T(r?r.type_code:site.type).fields||[]);if(r){Object.keys(r.vals||{}).forEach(function(k){var fx=TF.filter(function(x){return x.key===k;})[0];if(!r.touched||r.touched[k])f.vals[k]=fx&&window.SAInsp.estChoix(fx)?(SAInsp.choixTxt(fx,r.vals[k])||''):String(r.vals[k]).replace('.',',');});Object.keys(r.points||{}).forEach(function(k){f.pts[k]=Object.assign({},r.points[k]);});}
   return f;};
 Comp.prototype.isfSave=function(site,statut){var self=this,I=window.SAInsp,f=this.state.isf,D=this.D;if(!f||this.state.isfBusy)return;
   var b=(site.bassins||[]).filter(function(x){return x.nom===f.bassin;})[0]||null,code=b&&b.type_code&&D.types[b.type_code]?b.type_code:site.type,T=this.T(code);
   var PTS=I.pointsDuType(code,D.cat||[],T.checks,this.ouvInsp(site,b)),vals={},tch={},pts={},ch={};
-  (T.fields||[]).forEach(function(x){var v=num(f.vals[x.key]);if(v!=null){vals[x.key]=v;tch[x.key]=true;}});
+  (T.fields||[]).forEach(function(x){var v=I.lireValeur(x,f.vals[x.key]);if(v!=null){vals[x.key]=v;tch[x.key]=true;}});
   PTS.forEach(function(p){var x=f.pts[p.id];ch[p.libelle]=!!(x&&x.etat==='ok');if(x&&x.etat){pts[p.id]={etat:x.etat};if(x.note)pts[p.id].note=x.note;}});
   if(statut==='publiee'){var miss=PTS.filter(function(p){return p.obligatoire&&!pts[p.id];});if(miss.length){this.flash(miss.length+' point(s) obligatoire(s) à répondre : '+miss.map(function(p){return p.libelle;}).join(', '));return;}
     var sn=PTS.filter(function(p){return p.mode==='ouinon'&&pts[p.id]&&pts[p.id].etat==='action'&&!pts[p.id].note;});if(sn.length){this.flash('« Non » exige une note : '+sn[0].libelle);return;}
@@ -199,12 +199,12 @@ Comp.prototype.inspVals=function(){
   var f=st.isf;
   if(view==='saisie'&&f){var b=(site.bassins||[]).filter(function(x){return x.nom===f.bassin;})[0]||null,code=b&&b.type_code&&D.types[b.type_code]?b.type_code:site.type,TT=this.T(code),PTS=I.pointsDuType(code,D.cat||[],TT.checks,this.ouvInsp(site,b));
     var setF=function(p){self.setState(function(s2){return{isf:Object.assign({},s2.isf,p)};});},setP=function(id,p){var o=Object.assign({},f.pts);o[id]=Object.assign({},o[id]||{},p);setF({pts:o});};
-    var vals={},tch={};(TT.fields||[]).forEach(function(x){var v=num(f.vals[x.key]);if(v!=null){vals[x.key]=v;tch[x.key]=true;}});
+    var vals={},tch={};(TT.fields||[]).forEach(function(x){var v=I.lireValeur(x,f.vals[x.key]);if(v!=null){vals[x.key]=v;tch[x.key]=true;}});
     var items=I.itemsVisite({type_code:code,vals:vals,touched:tch,points:f.pts},TT,D.cat||[]),se2=I.etatsSystemes(items);
     var techs=D.comptes.filter(function(c){return c.role!=='admin'||c.id===self.user.id;}).map(function(c){return{v:c.id,l:(c.prenom+' '+c.nom).trim(),sel:c.id===f.tech};});
     iq.f={date:f.date,heure:f.heure,onDate:function(e){setF({date:e.target.value});},onHeure:function(e){setF({heure:e.target.value});},techs:techs,onTech:function(e){setF({tech:e.target.value});},
       srcs:SRCS.map(function(x){return{v:x[0],l:x[1],sel:x[0]===f.src};}),onSrc:function(e){setF({src:e.target.value});},hasB:nb>1,bassins:(site.bassins||[]).map(function(x){return{v:x.nom,l:x.nom,sel:x.nom===f.bassin};}),onB:function(e){setF({bassin:e.target.value,pts:{}});},
-      eau:(TT.fields||[]).map(function(x){var v=num(f.vals[x.key]),e=v==null?'na':I.etatEau(x,v);return{label:x.label+' · '+fr(x.lo,x.step)+'–'+fr(x.hi,x.step)+(x.unit?' '+x.unit:''),aria:x.label,v:f.vals[x.key]||'',bg:e==='action'?'var(--color-accent-900)':'transparent',fg:e==='action'?'#ffffff':'var(--color-text)',
+      eau:(TT.fields||[]).map(function(x){var v=I.lireValeur(x,f.vals[x.key]),e=v==null?'na':I.etatEau(x,v),ch=I.estChoix(x);return{label:x.label+' · '+(ch?I.zoneTxt(x)+' ('+x.choix.join(' / ')+')':fr(x.lo,x.step)+'–'+fr(x.hi,x.step)+(x.unit?' '+x.unit:'')),aria:x.label,v:f.vals[x.key]||'',bg:e==='action'?'var(--color-accent-900)':'transparent',fg:e==='action'?'#ffffff':'var(--color-text)',
         on:function(ev){var o=Object.assign({},f.vals);o[x.key]=ev.target.value;setF({vals:o});}};}),
       sys:I.SYSTEMES.filter(function(s){return s.code!=='eau'&&PTS.some(function(p){return p.systeme_code===s.code;});}).map(function(s){var ps=PTS.filter(function(p){return p.systeme_code===s.code;}),fait=ps.filter(function(p){return f.pts[p.id]&&f.pts[p.id].etat;}).length;
         return{nom:s.nom,icone:s.icone,open:fait<ps.length,txt:fait+'/'+ps.length+' · '+I.LIB[se2[s.code]],canAll:s.code!=='securite',allOk:function(){var o=Object.assign({},f.pts);ps.forEach(function(p){if(p.mode!=='ouinon')o[p.id]=Object.assign({},o[p.id]||{},{etat:'ok'});});setF({pts:o});},
