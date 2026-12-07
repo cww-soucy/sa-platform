@@ -139,7 +139,7 @@ Comp.prototype.inspVals=function(){
   var tabGroups=GRP.map(function(g,i){return{g:g,sep:i>0,tabs:tabs.filter(function(t){return t._g===g;})};}).filter(function(x){return x.tabs.length;});if(tabGroups.length)tabGroups[0].sep=false;
   var perso=!!st.inspPerso,savePref=function(o,c){self.inspTabsPref({ordre:o,cache:c});self.setState({inspPrefV:(st.inspPrefV||0)+1});};
   var cp=this.compteOf(site),lv=S.lastV,nb=(site.bassins||[]).length;
-  var iq={q:st.iqQ||'',onQ:function(e){self.setState({iqQ:e.target.value});},sites:list,tabs:tabs,tabGroups:tabGroups,tendOn:tendOn,visOn:visOn,
+  var iq={q:st.iqQ||'',onQ:function(e){self.setState({iqQ:e.target.value});},sites:list,tabs:tabs,tabGroups:tabGroups,persoBloque:ordre.some(function(k){return!self.affOk('fiche.'+k);}),tendOn:tendOn,visOn:visOn,
     listOn:listOn,listOff:!listOn,cols:listOn?'272px minmax(0,1fr)':'minmax(0,1fr)',toggleList:function(){self.inspListPref(!listOn);self.setState({iqPick:false});},
     pick:pick,togglePick:function(){self.setState({iqPick:!pick,iqQ:''});if(!pick)setTimeout(function(){var el=document.querySelector('input[aria-label="Chercher un site"]');if(el)el.focus();},0);},
     closePick:function(){self.setState({iqPick:false,iqQ:''});},noSite:!list.length,
@@ -148,7 +148,7 @@ Comp.prototype.inspVals=function(){
     prev:function(){if(ordre_.length)choisir(ordre_[(pos-1+ordre_.length)%ordre_.length]);},next:function(){if(ordre_.length)choisir(ordre_[(pos+1)%ordre_.length]);},
     pos:(pos+1)+' / '+ordre_.length,curPz:['eau','meca','secu','struct'].map(function(k){return{t:PZT[k]+' : '+I.LIB[S.pz[k]],st:pzSt(S.pz[k])};}),
     persoOn:perso,persoLbl:'Personnaliser',togglePerso:function(){self.setState({inspPerso:!perso});},closePerso:function(){self.setState({inspPerso:false});},
-    persoRows:ordre.map(function(k,i){var cache=pref.cache.indexOf(k)>=0;return{label:LIBT[k],on:!cache,aria:'Afficher l’onglet '+LIBT[k],
+    persoRows:ordre.map(function(k,i){var cache=pref.cache.indexOf(k)>=0,bloque=!self.affOk('fiche.'+k);return{label:LIBT[k],on:!cache&&!bloque,bloque:bloque,op:bloque?0.55:1,aria:'Afficher l’onglet '+LIBT[k],
       toggle:function(e){var c=pref.cache.filter(function(x){return x!==k;});if(!e.target.checked){if(ordre.length-c.length<=1){self.flash('Gardez au moins un onglet');return;}c.push(k);}savePref(ordre,c);},
       up:function(){if(!i)return;var o=ordre.slice();o.splice(i-1,0,o.splice(i,1)[0]);savePref(o,pref.cache);},
       down:function(){if(i>=ordre.length-1)return;var o=ordre.slice();o.splice(i+1,0,o.splice(i,1)[0]);savePref(o,pref.cache);},
