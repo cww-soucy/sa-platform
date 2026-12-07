@@ -639,6 +639,23 @@ Comp.prototype.traiterDemande=function(d,statut){var self=this;if(this._dt)retur
     .then(function(){self._dt=false;auditT(self,'MODIFICATION','demandes',d.id,{action:statut==='Approuvée'?'deblocage_accorde':statut==='Refusée'?'deblocage_refuse':'demande_traitee',type:d.type,tech:d.tech||null,site:d.site_nom||null});
       self.flash(statut==='Approuvée'?'Déblocage accordé à '+(d.tech_nom||d.tech)+' : il peut dépuncher':statut==='Refusée'?'Déblocage refusé':'Demande marquée traitée');return self.load().then(function(){self.update();});})
     .catch(function(e){self._dt=false;self.flash('Demande non modifiée : '+e.message);});};
+/* Bandeau « Demandes du terrain » (07/12/2026) : Charles ne trouvait pas où arrivent les demandes d'OK du superviseur
+   (elles n'étaient que dans le flux du Monitoring, mêlées aux punchs). Le bandeau s'affiche en haut de TOUS les écrans
+   de sa-admin tant qu'une demande est ouverte : Déblocage d'abord, puis Urgence, puis le reste ; Accorder / Refuser sur place.
+   L'onglet du navigateur affiche aussi le nombre, pour le voir quand sa-admin est en arrière-plan. */
+var DEM_ORDRE={'Déblocage':0,'Urgence':1};
+Comp.prototype.demBanVals=function(){var self=this,D=this.D,MAX=4;
+  var open=((D&&D.dem)||[]).filter(demOuverte).slice().sort(function(a,b){var oa=a.type in DEM_ORDRE?DEM_ORDRE[a.type]:2,ob=b.type in DEM_ORDRE?DEM_ORDRE[b.type]:2;
+    return oa-ob||String(b.created_at||'').localeCompare(String(a.created_at||''));});
+  var nDeb=open.filter(function(d){return d.type==='Déblocage';}).length,n=open.length;
+  try{if(this._titre==null)this._titre=document.title.replace(/^\(\d+\)\s*/,'');document.title=(n?'('+n+') ':'')+this._titre;}catch(e){}
+  var items=open.slice(0,MAX).map(function(d){var t=new Date(d.created_at),deb=d.type==='Déblocage',tod=iso(t)===iso(new Date());
+    return{type:deb?'OK demandé':d.type,who:d.tech_nom||d.tech||'—',site:d.site_nom||'hors site',
+      h:(tod?'':t.getDate()+' '+MOIS[t.getMonth()].slice(0,3)+'. ')+pad(t.getHours())+':'+pad(t.getMinutes()),
+      txt:d.texte||d.motif||'',hasTxt:!!(d.texte||d.motif),okLbl:deb?'Accorder':'Marquer traitée',ok:function(){self.traiterDemande(d);},
+      canRef:deb,ref:function(){self.traiterDemande(d,'Refusée');},hasPhoto:!!d.has_photo,openPhoto:function(){self.openDemPhoto(d.id);}};});
+  return{hasDemBan:n>0,demBanTitre:nDeb?(nDeb>1?nDeb+' employés attendent ton OK':'Un employé attend ton OK')+(n>nDeb?' · '+(n-nDeb)+' autre(s) demande(s)':''):(n>1?n+' demandes du terrain à traiter':'1 demande du terrain à traiter'),
+    demBan:items,demBanPlus:n>MAX?'+ '+(n-MAX)+' autre(s) dans Monitoring':'',hasDemBanPlus:n>MAX,demBanVoir:function(){self.go('monitoring');}};};
 Comp.prototype.openFE=function(kind,id,preset){var self=this,p=preset||{},today=iso(new Date());
   if(kind==='pt'&&id&&/^bl-/.test(String(id))){this.openBlDe(id);return;}
   var blank={wo:{client:'',site:'',odt:'',type:'entretien',priorite:'normal',status:'ouvert',assignes:[],descr:'',notes:'',tasks:[],files:[],req_bassin:false,req_photo:false,req_notes:false,date:today,groupe_id:null,heure_debut:'',heure_fin:'',ordre:''},
@@ -2617,6 +2634,7 @@ Comp.prototype.vals=function(){
     logout:function(){jetonFin();localStorage.removeItem('sa_admin_user');location.reload();}};
   Object.assign(base,this.portalVals());
   if(!D)return Object.assign(base,{navGroups:[],modTitle:'Chargement…',modSub:this.err||'Lecture des données en cours',results:[],hasResults:false,liveTxt:'Connexion…',isLoading:true,loadErr:this.err,isMonitoring:false,isInspections:false,isOperations:false,isSites:false,isSoon:false});
+  Object.assign(base,this.demBanVals());
   var now=new Date(),lastRel=this.latest();
   // ---- équipe (feuilles de temps de la semaine : lecture seule)
   var di=(now.getDay()+6)%7,wk=iso(mondayOf(now)),team={};
