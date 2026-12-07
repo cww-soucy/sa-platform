@@ -359,6 +359,23 @@
     </div></sc-if>
 
     <!-- ═ Points de contrôle (catalogue) ═ -->
+    <sc-if value="{{ iq.isProduits }}"><div style="padding:18px 22px;display:flex;flex-direction:column;gap:14px" data-site-produits>
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><span style="font:600 20px var(--font-heading)">Produits chez le client</span><span style="font-size:14px">{{ iq.prod.resume }}</span><span style="flex:1"></span>
+        <button class="btn btn-primary" onClick="{{ iq.prod.ajout }}" style="gap:8px"><sa-i n="plus" s="17"></sa-i>Apport de produit</button><button class="btn btn-secondary" onClick="{{ iq.prod.retrait }}">Retrait</button>
+        <button class="btn btn-ghost" onClick="{{ iq.prod.voirTout }}">Voir dans Produits chez les clients</button></div>
+      <sc-if value="{{ iq.prod.err }}"><div role="alert" style="padding:10px 14px;border:2px solid var(--color-accent-900)">{{ iq.prod.err }}</div></sc-if>
+      <sc-if value="{{ iq.prod.none }}"><div style="font-size:15px;border:1px dashed var(--color-text);padding:14px">Aucun produit suivi chez ce client. Ajoutez-en un ci-dessous, ou donnez un type à ses bassins.</div></sc-if>
+      <sc-if value="{{ iq.prod.hasRows }}"><table class="table" style="font-size:14px"><thead><tr><th>Produit</th><th>Catégorie</th><th style="text-align:right">Sur place</th><th></th><th>Dernier niveau</th><th>Par</th><th></th></tr></thead><tbody>
+        <sc-for list="{{ iq.prod.rows }}" as="r"><tr><td style="font-weight:{{ r.fw }}">{{ r.produit }}</td><td>{{ r.cat }}</td><td style="text-align:right;font-weight:{{ r.fw }}">{{ r.qte }}</td><td style="font-weight:700">{{ r.etat }}</td><td>{{ r.date }}</td><td>{{ r.par }}</td>
+          <td style="text-align:right;white-space:nowrap"><button class="btn btn-secondary" onClick="{{ r.ajuster }}" aria-label="{{ r.aria }}" style="min-height:32px;padding:2px 10px">± Ajuster</button><sc-if value="{{ r.retirable }}"><button class="btn btn-ghost btn-icon" onClick="{{ r.retirer }}" aria-label="Ne plus suivre {{ r.produit }}" title="Ne plus suivre ce produit ici"><sa-i n="x" s="15"></sa-i></button></sc-if></td></tr></sc-for>
+      </tbody></table></sc-if>
+      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><select class="input" aria-label="Suivre un autre produit ici" onChange="{{ iq.prod.onAdd }}" style="max-width:360px"><sc-for list="{{ iq.prod.addOpts }}" as="o"><option value="{{ o.v }}" selected="{{ o.sel }}">{{ o.l }}</option></sc-for></select>
+        <button class="btn btn-ghost" onClick="{{ iq.prod.catalogue }}">Catégories et produits…</button></div>
+      <div style="font:600 17px var(--font-heading)">Derniers mouvements</div>
+      <sc-if value="{{ iq.prod.noHist }}"><span style="font-size:14px">Aucun niveau noté pour l’instant (terrain ou bureau).</span></sc-if>
+      <sc-if value="{{ iq.prod.hasHist }}"><table class="table" style="font-size:14px"><tbody><sc-for list="{{ iq.prod.hist }}" as="h"><tr><td style="white-space:nowrap">{{ h.date }}</td><td style="font-weight:600">{{ h.produit }}</td><td>{{ h.quoi }}</td><td>{{ h.par }}</td>
+        <td style="text-align:right"><sc-if value="{{ h.man }}"><button class="btn btn-ghost" onClick="{{ h.annuler }}" aria-label="{{ h.aria }}" style="min-height:30px;padding:2px 8px">Annuler</button></sc-if></td></tr></sc-for></tbody></table></sc-if>
+    </div></sc-if>
     <sc-if value="{{ iq.isPoints }}"><div style="padding:18px 22px;display:flex;flex-direction:column;gap:12px">
       <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><b>Type de bassin</b><select class="input" aria-label="Type de bassin" onChange="{{ iq.pc.onType }}" style="max-width:320px"><sc-for list="{{ iq.pc.types }}" as="o"><option value="{{ o.v }}" selected="{{ o.sel }}">{{ o.l }}</option></sc-for></select><span style="font-size:13px">{{ iq.pc.src }}</span></div>
       <table class="table" style="font-size:14px"><thead><tr><th>Système</th><th>Point de contrôle</th><th>Réponse</th><th>Obligatoire</th><th>Actif</th></tr></thead><tbody>

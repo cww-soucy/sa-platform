@@ -1643,7 +1643,7 @@ Comp.prototype.exportStock=function(){var L=Array.isArray(this.stk)?this.stk:[],
 /* ---------- Produits chez les clients (niveau sur place, noté par les techniciens dans sa-terrain) ----------
    Table niveaux_produits (docs/sql/MIGRATION_2026-11-30_niveaux_produits.sql) : une ligne par produit vérifié, par jour, site et technicien.
    Ici : le dernier niveau connu de chaque produit de chaque site, et le relevé d'avant (pour voir la consommation). Base du futur suivi de réapprovisionnement. */
-Comp.prototype.loadNiv=function(force){var self=this;if(!force&&this.nivL)return;this.nivL='loading';
+Comp.prototype.loadNiv=function(force){var self=this;if(!force&&this.nivL)return;this.nivL='loading';if(this.loadPc)this.loadPc(force);
   get('niveaux_produits?select=*&order=date.desc,heure.desc&limit=5000').then(function(r){self.nivL=r;self.update();})
     .catch(function(e){self.nivL='err';self.nivErr=/HTTP (404|400)/.test(String(e&&e.message))?'La base n’a pas encore la table des niveaux (migration du 30 novembre à appliquer).':'Lecture impossible : '+netMsg(e);self.update();});};
 function nivDernier(L){var o={},ordre=[];(L||[]).slice().sort(function(a,b){return String(b.date||'').localeCompare(String(a.date||''))||String(b.heure||'').localeCompare(String(a.heure||''));}).forEach(function(r){var k=String(r.site_id)+'|'+String(r.produit||'').toLowerCase();if(!o[k]){o[k]={der:r,prev:null};ordre.push(k);}else if(!o[k].prev&&r.date!==o[k].der.date)o[k].prev=r;});
@@ -1652,7 +1652,7 @@ function nivDernier(L){var o={},ordre=[];(L||[]).slice().sort(function(a,b){retu
 function nivModele(L,byId){var qn=function(v){return v==null||v===''?null:+v;};
   var items=nivDernier(L).map(function(x){var r=x.der,p=x.prev,s=byId[String(r.site_id)],q=qn(r.quantite),pq=p?qn(p.quantite):null;
     return{siteId:String(r.site_id),site:(s&&s.nom)||r.site_nom||String(r.site_id),produit:r.produit,unite:r.unite||'',q:q,bas:!!r.a_commander,date:r.date,heure:r.heure||'',par:r.tech_nom||r.tech||'',
-      prevQ:pq,prevDate:p?p.date:null,conso:q!=null&&pq!=null&&pq>q?Math.round((pq-q)*100)/100:null};});
+      prevQ:pq,prevDate:p?p.date:null,conso:q!=null&&pq!=null&&pq>q?Math.round((pq-q)*100)/100:null,src:r.source||'terrain',note:r.note||''};});
   var fr_=function(a,b){return String(a).localeCompare(String(b),'fr',{sensitivity:'base'});},bySite={},byProd={};
   items.forEach(function(it){(bySite[it.siteId]=bySite[it.siteId]||{id:it.siteId,nom:it.site,items:[]}).items.push(it);
     var k=it.produit.toLowerCase()+'|'+it.unite;(byProd[k]=byProd[k]||{nom:it.produit,unite:it.unite,items:[]}).items.push(it);});
@@ -1696,11 +1696,12 @@ Comp.prototype.exportNiv=function(){var M=nivModele(Array.isArray(this.nivL)?thi
 Comp.prototype.nivVals=function(){var self=this,st=this.state;if(st.mod!=='niveaux')return{isNiveaux:false};if(!this.nivL)this.loadNiv();
   var M=nivModele(Array.isArray(this.nivL)?this.nivL:[],(this.D&&this.D.byId)||{}),q=norm(st.nivQ),basOnly=!!st.nivBas,vue=st.nivVue||'prod',ouv=st.nivOuv||{};
   var tog=function(k,def){var o=Object.assign({},self.state.nivOuv||{});o[k]=!((k in o)?o[k]:def);self.setState({nivOuv:o});};
-  var okIt=function(i){return(!basOnly||i.bas)&&(!q||norm(i.site+' '+i.produit).indexOf(q)>=0);};
-  var ligne=function(i,avecSite){return{site:i.site,produit:i.produit,qte:nivQ(i.q,i.unite),bas:i.bas,etat:i.bas?'À livrer':'',fw:i.bas?700:400,date:fdate(i.date)+(i.heure?' · '+i.heure:''),par:i.par||'—',
+  var cf=st.nivCat||'',C=this.pcCat(),catOf=function(n){var p=self.pcProd(n);return p?p.categorie:'autres';},catN={};C.categories.forEach(function(c){catN[c.id]=c.nom;});
+  var okIt=function(i){return(!basOnly||i.bas)&&(!cf||catOf(i.produit)===cf)&&(!q||norm(i.site+' '+i.produit).indexOf(q)>=0);};
+  var ligne=function(i,avecSite){return{site:i.site,produit:i.produit,qte:nivQ(i.q,i.unite),bas:i.bas,etat:i.bas?'À livrer':'',fw:i.bas?700:400,date:fdate(i.date)+(i.heure?' · '+i.heure:''),par:(i.par||'—')+(i.src!=='terrain'?' · '+(PC_SRC[i.src]||'bureau'):''),ajuster:function(){self.pmOpen(i.siteId,i.produit,'apport');},aria:'Ajuster : '+i.produit+' — '+i.site,
     prev:i.prevQ==null?'—':nivQ(i.prevQ,i.unite)+' · '+fdate(i.prevDate),conso:i.conso==null?'':'−'+nivQ(i.conso,i.unite)};};
   var prods=M.prods.map(function(x){var its=x.items.filter(okIt);if(!its.length)return null;var k='p|'+x.nom+'|'+x.unite,open=(k in ouv)?ouv[k]:false;
-    return{nom:x.nom,unite:x.unite||'',nSites:x.items.length+' site'+(x.items.length>1?'s':''),total:x.total==null?'—':nivQ(x.total,x.unite),bas:x.nBas>0,
+    return{nom:x.nom,unite:x.unite||'',nSites:(catN[catOf(x.nom)]||'Autres')+' · '+x.items.length+' site'+(x.items.length>1?'s':''),total:x.total==null?'—':nivQ(x.total,x.unite),bas:x.nBas>0,
       basTxt:x.nBas?x.nBas+' à livrer : '+x.basSites.slice(0,4).join(', ')+(x.basSites.length>4?' et '+(x.basSites.length-4)+' autre(s)':''):'Rien à livrer',fw:x.nBas?700:400,
       open:open,chev:open?'down':'right',toggle:function(){tog(k,false);},rows:open?its.map(function(i){return ligne(i);}):[]};}).filter(Boolean);
   var sites=M.sites.map(function(x){var its=x.items.filter(okIt);if(!its.length)return null;var k='s|'+x.id,open=(k in ouv)?ouv[k]:x.nBas>0;
@@ -1712,6 +1713,8 @@ Comp.prototype.nivVals=function(){var self=this,st=this.state;if(st.mod!=='nivea
       {l:'Produits différents',v:M.prods.length,s:'chez l’ensemble des clients'},{l:'Dernier relevé',v:last?fdate(last):'—',s:'noté dans sa-terrain'}],
     nivVues:[['prod','Par produit'],['site','Par client']].map(function(c){return Object.assign({label:c[1],go:function(){self.setState({nivVue:c[0]});}},segS(vue===c[0]));}),
     nivBasBtn:Object.assign({on:basOnly,label:basOnly?'✓ À livrer seulement':'À livrer seulement',go:function(){self.setState({nivBas:!basOnly});}},segS(basOnly)),
+    nivCats:[{v:'',l:'Toutes les catégories',sel:!cf}].concat(C.categories.map(function(c){return{v:c.id,l:c.nom,sel:cf===c.id};})),onNivCat:function(e){self.setState({nivCat:e.target.value});},
+    nivAjout:function(){self.pmOpen('','','apport');},nivCatalogue:function(){self.pcOpen();},
     nivParProd:vue==='prod',nivParSite:vue==='site',nivProds:prods,nivSites:sites,
 nivOuvrirTout:function(){var o={};(vue==='prod'?M.prods.map(function(x){return'p|'+x.nom+'|'+x.unite;}):M.sites.map(function(x){return's|'+x.id;})).forEach(function(k){o[k]=true;});self.setState({nivOuv:Object.assign({},ouv,o)});},
     nivFermerTout:function(){var o={};(vue==='prod'?M.prods.map(function(x){return'p|'+x.nom+'|'+x.unite;}):M.sites.map(function(x){return's|'+x.id;})).forEach(function(k){o[k]=false;});self.setState({nivOuv:Object.assign({},ouv,o)});},
@@ -2826,7 +2829,7 @@ Comp.prototype.vals=function(){
     exportMsg:function(){self.printInsp(is.id);},
     opsFilters:opsFilters,dossiers:dossiers,newDossier:function(){self.openDlg({type:'Bon de travail'});},noDossier:dossiers.length===0,
     nouveaux:nouveaux,siteTypeOptions:siteTypeOptions,siteType:stype,onSiteType:function(e){self.setState({siteType:e.target.value});},siteRows:siteRows,siteCount:siteRows.length,noNouveaux:nouveaux.length===0},
-    monTeam,this.monModeVals(),this.siteCatVals(),this.livVals(),this.tempsVals(punchRows),this.empVals(),this.statsVals(),this.feVals(),this.pmmVals(),this.comptesVals(),this.docsVals(),this.stockVals(),this.nivVals(),this.outilsVals(),this.monVals(),this.siteFicheVals(),this.typesVals(),this.carteCtlVals(),this.plan2Vals(),this.calVals(),this.seriesVals(),this.globVals(),this.commVals(),this.inspVals(),this.clientsVals(),this.sondagesVals(),this.ocVals(),this.gbVals(),this.affVals());
+    monTeam,this.monModeVals(),this.siteCatVals(),this.livVals(),this.tempsVals(punchRows),this.empVals(),this.statsVals(),this.feVals(),this.pmmVals(),this.comptesVals(),this.docsVals(),this.stockVals(),this.nivVals(),this.pcVals(),this.outilsVals(),this.monVals(),this.siteFicheVals(),this.typesVals(),this.carteCtlVals(),this.plan2Vals(),this.calVals(),this.seriesVals(),this.globVals(),this.commVals(),this.inspVals(),this.clientsVals(),this.sondagesVals(),this.ocVals(),this.gbVals(),this.affVals());
 };
 Comp.prototype.update=function(){if(!this._host)return;SARender(document.getElementById('tpl'),this._host,this.vals());this.syncMap();var el=this.rootRef.current;if(el)el.style.setProperty('--sa-row','10px');};
 Comp.prototype.mount=function(host){var self=this;this._host=host;

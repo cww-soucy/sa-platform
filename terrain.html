@@ -1721,7 +1721,7 @@ button{font-family:inherit}
         ['sites.insp', 'Inspections et rapports', P('menu.sites')], ['sites.hiv', 'Hivernage', P('menu.sites')], ['sites.clients', 'Clients et sites', P('menu.sites')],
         ['sites.lieux', 'Lieux à classer', P('menu.sites')], ['sites.rep', 'Répertoire', P('menu.sites')]]),
       G('fiche', 'Fiche d’un site · onglets', 'Les onglets d’un site dans Inspections et rapports.', [
-        ['fiche.bilan', 'Bilan par système', P('sites.insp')], ['fiche.visite', 'Visites (historique de Visites et tendances)', P('sites.insp')], ['fiche.perso', 'Inspections', P('sites.insp')],
+        ['fiche.bilan', 'Bilan par système', P('sites.insp')], ['fiche.visite', 'Visites (historique de Visites et tendances)', P('sites.insp')], ['fiche.produits', 'Produits chez le client', P('sites.insp')], ['fiche.perso', 'Inspections', P('sites.insp')],
         ['fiche.tendances', 'Tendance de l’eau (graphique de Visites et tendances)', P('sites.insp')], ['fiche.saisie', 'Nouvelle inspection (saisie bureau)', P('sites.insp')], ['fiche.bassins', 'Bassins et plan', P('sites.insp')],
         ['fiche.hiver', 'Hivernement et ouverture', P('sites.insp')], ['fiche.acces', 'Accès client', P('sites.insp')], ['fiche.points', 'Points de contrôle', P('sites.insp')]]),
       G('monitoring', 'Monitoring · sections', 'Les blocs de l’écran Monitoring.', [
@@ -2149,6 +2149,8 @@ function titreTravail(o,n,def){var ty=typeLab(o&&o.type),d=String((o&&o.descr)||
 var REF={types:{},sites:{},list:[],cat:[],gab:[],adj:[]};
 function villeOf(addr){var p=String(addr||'').split(',').map(function(x){return x.trim();}).filter(function(x){return x&&!/^(qc|québec|quebec|canada)$/i.test(x)&&!/[a-z]\d[a-z]\s?\d[a-z]\d/i.test(x);});return p.length>1?p[p.length-1].replace(/^Ville de\s+/i,''):'';}
 function buildRef(raw){
+  /* Catalogue des produits chez les clients (sa-admin › Produits chez les clients) : produits suivis en plus par site */
+  REF.pcli=raw.pcli&&typeof raw.pcli==='object'?raw.pcli:{};
   REF.cat=Array.isArray(raw.cat)?raw.cat:[];REF.gab=Array.isArray(raw.gab)?raw.gab:[];REF.adj=Array.isArray(raw.adj)?raw.adj:[];
   REF.types={};(raw.types||[]).forEach(function(t){REF.types[t.code]={label:t.label,court:t.court||t.label,norme:t.norme||'',fields:t.fields||[],checks:t.checks||[],produits:t.produits||[],photo:t.photo||'Vue d’ensemble du bassin'};});
   var ct={};(raw.contrats||[]).forEach(function(c){ct[c.site_id]=c;});
@@ -2168,7 +2170,10 @@ function matchSite(a,b){var keys=[a,b].filter(Boolean).map(norm).filter(Boolean)
 var TYPE_FALLBACK=null;
 /* Niveau des produits sur place (réapprovisionnement) : liste des produits du site = produits des types de ses bassins, sans doublon */
 function produitsSite(s){var seen={},out=[],codes=(s.bassins&&s.bassins.length)?s.bassins.map(function(b){return b.code;}):[s.type];
-  codes.forEach(function(c){(TY(c).produits||[]).forEach(function(p){var k=String(p[0]||'').trim();if(!k||seen[k.toLowerCase()])return;seen[k.toLowerCase()]=1;out.push({nom:k,unite:p[1]||''});});});return out;}
+  codes.forEach(function(c){(TY(c).produits||[]).forEach(function(p){var k=String(p[0]||'').trim();if(!k||seen[k.toLowerCase()])return;seen[k.toLowerCase()]=1;out.push({nom:k,unite:p[1]||''});});});
+  /* + produits ajoutés pour ce site dans sa-admin (catalogue « produits_clients ») */
+  var P=(REF.pcli&&REF.pcli.produits)||[],ex=(REF.pcli&&REF.pcli.sites&&REF.pcli.sites[String(s.id)])||[];
+  (Array.isArray(ex)?ex:[]).forEach(function(n){var k=String(n||'').trim();if(!k||seen[k.toLowerCase()])return;seen[k.toLowerCase()]=1;var c=P.filter(function(x){return String(x&&x.nom||'').toLowerCase()===k.toLowerCase();})[0];out.push({nom:k,unite:(c&&c.unite)||''});});return out;}
 function nivId(t){return String(t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');}
 function TY(code){return REF.types[code]||REF.types.GEN||{label:'Bassin',court:'Bassin',norme:'',fields:[],checks:[],produits:[],photo:'Vue d’ensemble'};}
 
@@ -2257,7 +2262,7 @@ Comp.prototype.soon=function(t){this.setState({soon:t});this.go('soon');};
 
 /* ---------- Chargements ---------- */
 Comp.prototype.loadRef=function(){var self=this;var cached=jget('sa_terrain_ref',null);if(cached)buildRef(cached);
-  return Promise.all([get('types_bassin?select=*'),get('sites?select=id,nom,addr,notes,bassins,type'),get('contrats?select=*'),get('inspection_points?select=*&actif=eq.true').catch(function(){return null;}),get('gabarits_hivernage?select=*').catch(function(){return null;}),get('ouvrage_ajustements?select=*&actif=eq.true').catch(function(){return null;})]).then(function(r){var raw={types:r[0],sites:r[1],contrats:r[2],cat:r[3]||(cached&&cached.cat)||[],gab:r[4]||(cached&&cached.gab)||[],adj:r[5]||(cached&&cached.adj)||[]};
+  return Promise.all([get('types_bassin?select=*'),get('sites?select=id,nom,addr,notes,bassins,type'),get('contrats?select=*'),get('inspection_points?select=*&actif=eq.true').catch(function(){return null;}),get('gabarits_hivernage?select=*').catch(function(){return null;}),get('ouvrage_ajustements?select=*&actif=eq.true').catch(function(){return null;}),get('logistique_config?select=value&id=eq.produits_clients').catch(function(){return null;})]).then(function(r){var raw={types:r[0],sites:r[1],contrats:r[2],cat:r[3]||(cached&&cached.cat)||[],gab:r[4]||(cached&&cached.gab)||[],adj:r[5]||(cached&&cached.adj)||[],pcli:r[6]?((r[6][0]&&r[6][0].value)||{}):((cached&&cached.pcli)||{})};
     /* ajustements faits sur ce téléphone et pas encore envoyés : gardés jusqu’à leur envoi */
     var enAttente=jget('sa_terrain_queue',[]).filter(function(x){return x._t==='ouvrage_ajustements'||x._t==='inspection_points';});enAttente.forEach(function(x){if(x._t==='inspection_points'){if(!raw.cat.some(function(p){return p.id===x.id;}))raw.cat=raw.cat.concat([x]);}else if(x._m==='PATCH')raw.adj=raw.adj.filter(function(a){return'annul-'+a.id!==x.id;});else if(!raw.adj.some(function(a){return a.id===x.id;}))raw.adj=raw.adj.concat([x]);});jset('sa_terrain_ref',raw);buildRef(raw);self.syncAt=new Date();self.okLoad('ref');self.nivSonde();}).catch(function(e){self.failLoad('ref','sites et contrats'+(cached?' (copie locale utilisée)':''),e);});};
 /* La section « Niveau des produits » n'apparaît que si la base a la table niveaux_produits (MIGRATION_2026-11-30_niveaux_produits.sql).

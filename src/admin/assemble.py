@@ -585,9 +585,10 @@ FLT=('<sc-if value="{{ isFlotte }}"><div style="display:flex;flex-direction:colu
   '<sc-for list="{{ fRows }}" as="r"><tr><td style="padding:var(--sa-row,10px) 8px var(--sa-row,10px) 18px;font-weight:600">{{ r.nom }}</td>'+TD%('','{{ r.plaque }}')+TD%('','{{ r.annee }}')+TD%('','{{ r.couleur }}')+TD%('text-align:right','{{ r.km }}')+TD%('','{{ r.assigne }}')
   +OPENTD+'</tr></sc-for></tbody></table>','overflow-x:auto')+'</div></sc-if>\n')
 # Produits chez les clients : chiffres clés, vue Par produit (défaut) ou Par client, sections repliables
-NIVTAB=lambda avecSite:(CARD('<table class="table" style="font-size:14px"><thead><tr>'+(TH%('padding-left:18px','Client / site') if avecSite else TH%('padding-left:18px','Produit'))+TH%('text-align:right','Sur place')+TH%('','')+TH%('','Relevé le')+TH%('','Par')+TH%('','Relevé précédent')+TH%('text-align:right','Consommé')+'</tr></thead><tbody>'
+NIVTAB=lambda avecSite:(CARD('<table class="table" style="font-size:14px"><thead><tr>'+(TH%('padding-left:18px','Client / site') if avecSite else TH%('padding-left:18px','Produit'))+TH%('text-align:right','Sur place')+TH%('','')+TH%('','Relevé le')+TH%('','Par')+TH%('','Relevé précédent')+TH%('text-align:right','Consommé')+TH%('','')+'</tr></thead><tbody>'
   '<sc-for list="{{ g.rows }}" as="r"><tr><td style="padding:var(--sa-row,8px) 8px var(--sa-row,8px) 18px;font-weight:{{ r.fw }}">'+('{{ r.site }}' if avecSite else '{{ r.produit }}')+'</td>'+TD%('text-align:right;font-weight:{{ r.fw }}','{{ r.qte }}')+TD%('font-weight:700','{{ r.etat }}')
-  +TD%('','{{ r.date }}')+TD%('','{{ r.par }}')+TD%('','{{ r.prev }}')+TD%('text-align:right','{{ r.conso }}')+'</tr></sc-for></tbody></table>','overflow-x:auto;margin:0 0 4px 34px'))
+  +TD%('','{{ r.date }}')+TD%('','{{ r.par }}')+TD%('','{{ r.prev }}')+TD%('text-align:right','{{ r.conso }}')
+  +'<td style="padding:4px 12px 4px 8px;text-align:right"><button class="btn btn-secondary" onClick="{{ r.ajuster }}" aria-label="{{ r.aria }}" title="Apport, retrait ou nouvelle quantité" style="white-space:nowrap;min-height:32px;padding:2px 10px">± Ajuster</button></td></tr></sc-for></tbody></table>','overflow-x:auto;margin:0 0 4px 34px'))
 NIVHEAD=lambda titre,sous,bas:('<button onClick="{{ g.toggle }}" aria-expanded="{{ g.open }}" style="all:unset;cursor:pointer;box-sizing:border-box;width:100%;display:flex;align-items:center;gap:12px;padding:12px 16px;border:1px solid var(--color-divider);background:var(--color-bg)">'
   '<sa-i n="{{ g.chev }}" s="18"></sa-i><span style="flex:1;min-width:0;display:flex;flex-direction:column"><span style="font:600 17px var(--font-heading)">'+titre+'</span><span style="font-size:13px">'+sous+'</span></span>'
   '<sc-if value="{{ g.bas }}"><span style="padding:3px 10px;background:var(--color-accent-900);color:#ffffff;font-weight:600;font-size:13px;white-space:nowrap">'+bas+'</span></sc-if></button>')
@@ -597,7 +598,8 @@ NIVX=('<sc-if value="{{ isNiveaux }}"><div style="display:flex;flex-direction:co
   '<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">'+SEG('nivVues')
   +'<button onClick="{{ nivBasBtn.go }}" aria-pressed="{{ nivBasBtn.on }}" style="all:unset;cursor:pointer;white-space:nowrap;padding:7px 14px;font:600 15px var(--font-heading);border:1px solid var(--color-divider);background:{{ nivBasBtn.bg }};color:{{ nivBasBtn.fg }}">{{ nivBasBtn.label }}</button>'
   '<input class="input" type="search" placeholder="Rechercher un client ou un produit…" value="{{ nivQ }}" onInput="{{ onNivQ }}" aria-label="Rechercher un client ou un produit" style="max-width:300px">'
-  '<span style="flex:1"></span><button class="btn btn-ghost" onClick="{{ nivOuvrirTout }}">Tout ouvrir</button><button class="btn btn-ghost" onClick="{{ nivFermerTout }}">Tout fermer</button>'
+  '<select class="input" aria-label="Catégorie de produits" onChange="{{ onNivCat }}" style="max-width:230px"><template data-sc="for" list="{{ nivCats }}" as="o"><option value="{{ o.v }}" selected="{{ o.sel }}">{{ o.l }}</option></template></select>'
+  '<span style="flex:1"></span><button class="btn btn-primary" onClick="{{ nivAjout }}" style="gap:8px"><sa-i n="plus" s="17"></sa-i>Ajouter ou retirer un produit</button><button class="btn btn-secondary" onClick="{{ nivCatalogue }}">Catégories et produits</button></div><div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:-6px"><span style="flex:1"></span><button class="btn btn-ghost" onClick="{{ nivOuvrirTout }}">Tout ouvrir</button><button class="btn btn-ghost" onClick="{{ nivFermerTout }}">Tout fermer</button>'
   '<button class="btn btn-secondary" onClick="{{ nivReload }}">Actualiser</button><button class="btn btn-primary" onClick="{{ nivExport }}" style="gap:8px"><sa-i n="download" s="17"></sa-i>Excel de réapprovisionnement</button></div>'
   '<sc-if value="{{ nivLoading }}"><div>Chargement…</div></sc-if><sc-if value="{{ nivErr }}"><div role="alert" style="padding:10px 14px;border:2px solid var(--color-accent-900)">{{ nivErr }}</div></sc-if>'
   '<sc-if value="{{ nivAlert }}"><div role="status" style="padding:10px 14px;border:2px solid var(--color-accent-900);font-weight:600">{{ nivAlert }}</div></sc-if>'
@@ -625,6 +627,32 @@ SE=WRAP('seOpen','seCloseBg',DLGHEAD('seTitle','seClose')
   +FL('Notes',TXT('sNotes.v','sNotes.on',''))
   +'<div class="dialog-actions" style="margin-top:0;flex-wrap:wrap">'+IF('seCanDel',BTNX('btn-secondary','seDel','{{ seDelLbl }}'))+'<span style="flex:1"></span>'+BTNX('btn-secondary','seClose','Fermer')+BTNX('btn-primary','seSave','{{ seSaveLbl }}')+'</div>')
 M=M.rstrip()+'\n'+SE
+# Produits chez les clients : apport / retrait / nouvelle quantité (pm) et catalogue catégories + produits (pcat) — produits.js
+PM=WRAP('pmOpen','pmCloseBg',DLGHEAD('pmTitle','pmClose')
+  +FL('Client / site','<select class="input" aria-label="Client / site" onChange="{{ pmSites_on }}"><template data-sc="for" list="{{ pmSites }}" as="o"><option value="{{ o.v }}" selected="{{ o.sel }}">{{ o.l }}</option></template></select>'.replace('pmSites_on','onPmSite'))
+  +FL('Produit','<select class="input" aria-label="Produit" onChange="{{ onPmProd }}"><template data-sc="for" list="{{ pmProds }}" as="o"><option value="{{ o.v }}" selected="{{ o.sel }}">{{ o.l }}</option></template></select>')
+  +IF('pmAutre',FL('Nom du nouveau produit','<input class="input" aria-label="Nom du nouveau produit" value="{{ pmAutreV }}" onInput="{{ onPmAutre }}">'))
+  +'<div role="status" style="font-size:14px;padding:8px 12px;border:1px dashed var(--color-divider)">{{ pmActuel }}</div>'
+  +SEG('pmModes')
+  +G2(FL('{{ pmQLbl }}','<input class="input" type="number" min="0" step="0.01" aria-label="Quantité" value="{{ pmQ }}" onInput="{{ onPmQ }}">'),FL('Date','<input class="input" type="date" aria-label="Date du mouvement" value="{{ pmDate }}" onInput="{{ onPmDate }}">'))
+  +'<label style="display:flex;align-items:center;gap:8px;font-size:15px"><input type="checkbox" checked="{{ pmBas }}" onChange="{{ onPmBas }}">À réapprovisionner (« Bas »)</label>'
+  +FL('Note (facultatif)','<input class="input" aria-label="Note" placeholder="Ex. : livré avec le bon 1234, retour d’un bidon entamé…" value="{{ pmNote }}" onInput="{{ onPmNote }}">')
+  +'<div style="font-weight:600">{{ pmApres }}</div>'
+  +'<div class="dialog-actions" style="margin-top:0"><span style="flex:1"></span>'+BTNX('btn-secondary','pmClose','Fermer')+BTNX('btn-primary','pmSave','{{ pmSaveLbl }}')+'</div>')
+PCAT=WRAP('pcatOpen','pcatCloseBg',DLGHEAD('pcatTitle','pcatClose')
+  +'<div style="font-size:14px">Les produits des types de bassin y sont d’office (on change leur catégorie et leur unité ici, leur liste par type dans « Paramètres de relevé »). Ajoutez ici les autres produits que vous laissez chez les clients.</div>'
+  +'<b style="font:600 18px var(--font-heading)">Catégories</b>'
+  +'<sc-for list="{{ pcatCats }}" as="c"><div style="display:flex;gap:8px;align-items:center"><input class="input" aria-label="{{ c.aria }}" value="{{ c.nom }}" onInput="{{ c.on }}" style="flex:1"><span style="font-size:13px;white-space:nowrap">{{ c.n }}</span><button class="btn btn-ghost btn-icon" onClick="{{ c.del }}" aria-label="Supprimer la catégorie {{ c.nom }}"><sa-i n="x" s="16"></sa-i></button></div></sc-for>'
+  +'<div style="display:flex;gap:8px"><input class="input" aria-label="Nouvelle catégorie" placeholder="Nouvelle catégorie" value="{{ pcatNCat }}" onInput="{{ onPcatNCat }}" style="flex:1">'+BTNX('btn-secondary','pcatAddCat','+ Ajouter la catégorie')+'</div>'
+  +'<b style="font:600 18px var(--font-heading)">Produits</b>'
+  +'<sc-for list="{{ pcatProds }}" as="p"><div style="display:grid;grid-template-columns:minmax(0,2.4fr) 70px minmax(0,1.6fr) 36px;gap:8px;align-items:center;border-bottom:1px solid var(--color-divider);padding-bottom:6px">'
+  +'<div style="display:flex;flex-direction:column;min-width:0"><sc-if value="{{ p.fixe }}"><span style="font-weight:600">{{ p.nom }}</span></sc-if><sc-if value="{{ p.neuf }}"><input class="input" aria-label="Nom du produit" placeholder="Nom du produit" value="{{ p.nom }}" onInput="{{ p.onNom }}"></sc-if><span style="font-size:12px">{{ p.orig }}</span></div>'
+  +'<input class="input" aria-label="Unité : {{ p.aria }}" value="{{ p.unite }}" onInput="{{ p.onUnite }}">'
+  +'<select class="input" aria-label="Catégorie : {{ p.aria }}" onChange="{{ p.onCat }}"><template data-sc="for" list="{{ p.cats }}" as="o"><option value="{{ o.v }}" selected="{{ o.sel }}">{{ o.l }}</option></template></select>'
+  +'<sc-if value="{{ p.peutSuppr }}"><button class="btn btn-ghost btn-icon" onClick="{{ p.del }}" aria-label="Retirer {{ p.aria }}"><sa-i n="x" s="16"></sa-i></button></sc-if></div></sc-for>'
+  +BTNX('btn-secondary','pcatAddProd','+ Nouveau produit')
+  +'<div class="dialog-actions" style="margin-top:0"><span style="flex:1"></span>'+BTNX('btn-secondary','pcatClose','Fermer')+BTNX('btn-primary','pcatSave','{{ pcatSaveLbl }}')+'</div>')
+M=M.rstrip()+'\n'+PM+PCAT
 
 # ---------- OUTILS · QR + EMPLACEMENTS + CONFIGURATION ----------
 OT_LIST=IF('otOutils','<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">'+SEG('outFilters')+'<input class="input" type="search" placeholder="Rechercher (nom, repérage, détenteur)…" value="{{ outQ }}" onInput="{{ onOutQ }}" style="max-width:300px"><span style="flex:1"></span>'
@@ -1144,6 +1172,7 @@ _k=app.rindex('})();'); app=app[:_k]+open(os.path.join(HERE,'inspections.js'),en
 _k=app.rindex('})();'); app=app[:_k]+open(os.path.join(HERE,'clients.js'),encoding='utf-8').read()+'\n'+app[_k:]
 _k=app.rindex('})();'); app=app[:_k]+open(os.path.join(HERE,'sondages.js'),encoding='utf-8').read()+'\n'+app[_k:]
 _k=app.rindex('})();'); app=app[:_k]+open(os.path.join(HERE,'ouvrages.js'),encoding='utf-8').read()+'\n'+app[_k:]
+_k=app.rindex('})();'); app=app[:_k]+open(os.path.join(HERE,'produits.js'),encoding='utf-8').read()+'\n'+app[_k:]
 _k=app.rindex('})();'); app=app[:_k]+open(os.path.join(HERE,'affichage.js'),encoding='utf-8').read()+'\n'+app[_k:]
 import base64
 LOGO='data:image/png;base64,'+base64.b64encode(open(os.path.join(SRC,'design','logo-soucy-aquatik.png'),'rb').read()).decode()
