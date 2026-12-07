@@ -219,14 +219,14 @@ test('onglets personnalisables : masquer et réordonner, gardé sur le navigateu
   const { page, errors } = await openApp(browser, srv.url, { app: 'admin', user: USER, tables: tables() });
   await open(page, 'bilan');
   const onglets = () => page.getByRole('tablist', { name: 'Onglets du site' }).getByRole('tab').allTextContents();
-  assert.deepEqual((await onglets()).slice(0, 2), ['Bilan par système', 'Visites']);
+  assert.deepEqual((await onglets()).slice(0, 2), ['Bilan par système', 'Visites et tendances']);
   await page.getByRole('button', { name: 'Personnaliser' }).click();
   await page.getByLabel('Afficher l’onglet Points de contrôle').uncheck();
-  await page.getByRole('button', { name: 'Monter Nouvelle inspection' }).click();
+  await page.getByRole('button', { name: 'Monter Accès client' }).click();
   await page.getByRole('button', { name: 'Terminé' }).click();
   const t = await onglets();
   assert.ok(!t.includes('Points de contrôle'));
-  assert.ok(t.indexOf('Nouvelle inspection') < t.indexOf('Tendances de l’eau'));
+  assert.ok(t.indexOf('Accès client') < t.indexOf('Bassins et plan'));
   const pref = await page.evaluate(() => JSON.parse(localStorage.getItem('sa_admin_insp_onglets')));
   assert.deepEqual(pref.cache, ['points']);
   assert.deepEqual(errors, []);

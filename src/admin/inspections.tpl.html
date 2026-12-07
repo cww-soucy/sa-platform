@@ -16,9 +16,9 @@
     </div>
   </aside></sc-if>
   <section style="min-width:0;display:flex;flex-direction:column">
-    <sc-if value="{{ iq.listOff }}"><div style="position:relative;padding:8px 22px;border-bottom:1px solid var(--color-divider);display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:14px">
+    <sc-if value="{{ iq.listOff }}"><div style="position:relative;padding:3px 22px;border-bottom:1px solid var(--color-divider);display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:14px">
       <button class="btn btn-ghost btn-icon" onClick="{{ iq.prev }}" aria-label="Site précédent" title="Site précédent (ordre de gravité)"><sa-i n="left" s="16"></sa-i></button>
-      <button onClick="{{ iq.togglePick }}" aria-haspopup="listbox" aria-expanded="{{ iq.pick }}" aria-label="Changer de site" style="all:unset;cursor:pointer;box-sizing:border-box;display:flex;align-items:center;gap:8px;padding:6px 10px;border:1px solid var(--color-divider);min-width:min(340px,100%);max-width:100%">
+      <button onClick="{{ iq.togglePick }}" aria-haspopup="listbox" aria-expanded="{{ iq.pick }}" aria-label="Changer de site" style="all:unset;cursor:pointer;box-sizing:border-box;display:flex;align-items:center;gap:8px;padding:4px 10px;border:1px solid var(--color-divider);min-width:min(340px,100%);max-width:100%">
         <sa-i n="search" s="15"></sa-i><span style="flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600">{{ iq.h.nom }}</span>
         <sc-for list="{{ iq.curPz }}" as="p"><i title="{{ p.t }}" style="{{ p.st }}"></i></sc-for><sa-i n="down" s="15"></sa-i></button>
       <button class="btn btn-ghost btn-icon" onClick="{{ iq.next }}" aria-label="Site suivant" title="Site suivant (ordre de gravité)"><sa-i n="right" s="16"></sa-i></button>
@@ -36,39 +36,46 @@
             <sc-if value="{{ iq.noSite }}"><div style="padding:12px">Aucun site ne correspond.</div></sc-if>
           </div></div></sc-if>
     </div></sc-if>
-    <div style="padding:16px 22px 12px;border-bottom:2px solid var(--color-accent-500);display:flex;gap:16px;align-items:flex-end;flex-wrap:wrap">
-      <sc-if value="{{ iq.h.logo }}"><img src="{{ iq.h.logo }}" alt="Logo du client" style="width:56px;height:56px;object-fit:contain;border:1px solid var(--color-divider)"></sc-if>
-      <div style="flex:1;min-width:240px;display:flex;flex-direction:column;gap:2px">
-        <span style="font-size:14px;color:var(--color-accent-700)">{{ iq.h.type }} · contrat {{ iq.h.contrat }}</span>
-        <h2 style="margin:0;font-size:32px;line-height:1.05">{{ iq.h.nom }}</h2>
-        <span style="font-size:14px">{{ iq.h.sub }}</span>
+    <!-- En-tête compact du site : nom, infos sur une ligne, actions en petits boutons (les moins fréquentes en icônes) -->
+    <div style="padding:10px 22px 8px;display:flex;gap:12px;align-items:center;flex-wrap:wrap">
+      <sc-if value="{{ iq.h.logo }}"><img src="{{ iq.h.logo }}" alt="Logo du client" style="width:40px;height:40px;object-fit:contain;border:1px solid var(--color-divider)"></sc-if>
+      <div style="flex:1;min-width:260px;display:flex;flex-direction:column;gap:0">
+        <h2 style="margin:0;font-size:24px;line-height:1.15">{{ iq.h.nom }}</h2>
+        <span style="font-size:13px"><span style="color:var(--color-accent-700)">{{ iq.h.type }} · contrat {{ iq.h.contrat }}</span> · {{ iq.h.sub }}</span>
       </div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap">
-        <button class="btn btn-primary" onClick="{{ iq.nouveauBon }}"><sa-i n="plus" s="16"></sa-i>Nouveau bon de travail</button>
-        <button class="btn btn-primary" onClick="{{ iq.goRapport }}"><sa-i n="file" s="16"></sa-i>Rapport client</button>
-        <button class="btn btn-secondary" onClick="{{ iq.goTend }}"><sa-i n="chart" s="16"></sa-i>Tendances de l’eau</button>
-        <button class="btn btn-secondary" onClick="{{ iq.goSaisie }}"><sa-i n="plus" s="16"></sa-i>Nouvelle inspection</button>
-        <span role="group" aria-label="Inspection personnalisée" style="display:inline-flex;gap:4px;align-items:center"><select class="input" onChange="{{ iq.onModele }}" aria-label="Modèle d’inspection" style="max-width:230px;padding:6px 8px"><template data-sc="for" list="{{ iq.modeles }}" as="o"><option value="{{ o.v }}" selected="{{ o.sel }}">{{ o.l }}</option></template></select>
-          <button class="btn btn-secondary" onClick="{{ iq.goPerso }}"><sa-i n="clipboard" s="16"></sa-i>Inspection personnalisée</button><button class="btn btn-ghost" onClick="{{ iq.goModeles }}">Modèles</button></span>
-        <button class="btn btn-secondary" onClick="{{ iq.goHivNew }}"><sa-i n="snow" s="16"></sa-i>Nouvel hivernement</button>
-        <button class="btn btn-secondary" onClick="{{ iq.ficheSite }}"><sa-i n="building" s="16"></sa-i>Fiche du site</button><button class="btn btn-secondary" onClick="{{ iq.voirClient }}"><sa-i n="eye" s="16"></sa-i>Voir comme le client</button>
+      <div data-site-actions style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
+        <button class="btn btn-primary" onClick="{{ iq.nouveauBon }}" style="min-height:34px;padding:5px 10px;font-size:14px"><sa-i n="plus" s="15"></sa-i>Nouveau bon de travail</button>
+        <button class="btn btn-secondary" onClick="{{ iq.goRapport }}" style="min-height:34px;padding:5px 10px;font-size:14px"><sa-i n="file" s="15"></sa-i>Rapport client</button>
+        <button class="btn btn-secondary" onClick="{{ iq.goSaisie }}" style="min-height:34px;padding:5px 10px;font-size:14px"><sa-i n="plus" s="15"></sa-i>Nouvelle inspection</button>
+        <span role="group" aria-label="Inspection personnalisée" style="display:inline-flex;gap:0;align-items:center"><select class="input" onChange="{{ iq.onModele }}" aria-label="Modèle d’inspection" style="max-width:190px;min-height:34px;padding:4px 6px;font-size:14px"><template data-sc="for" list="{{ iq.modeles }}" as="o"><option value="{{ o.v }}" selected="{{ o.sel }}">{{ o.l }}</option></template></select>
+          <button class="btn btn-secondary" onClick="{{ iq.goPerso }}" style="min-height:34px;padding:5px 10px;font-size:14px"><sa-i n="clipboard" s="15"></sa-i><span style="white-space:nowrap">Inspection personnalisée</span></button></span>
+        <button class="btn btn-secondary" onClick="{{ iq.goHivNew }}" style="min-height:34px;padding:5px 10px;font-size:14px"><sa-i n="snow" s="15"></sa-i>Nouvel hivernement</button>
+        <button class="btn btn-ghost btn-icon" onClick="{{ iq.goModeles }}" aria-label="Modèles" title="Modèles d’inspection" style="min-height:34px"><sa-i n="settings" s="16"></sa-i></button>
+        <button class="btn btn-ghost btn-icon" onClick="{{ iq.ficheSite }}" aria-label="Fiche du site" title="Fiche du site" style="min-height:34px"><sa-i n="building" s="16"></sa-i></button>
+        <button class="btn btn-ghost btn-icon" onClick="{{ iq.voirClient }}" aria-label="Voir comme le client" title="Voir comme le client" style="min-height:34px"><sa-i n="eye" s="16"></sa-i></button>
       </div>
     </div>
-    <div style="display:flex;align-items:center;gap:8px;padding:0 22px;border-bottom:1px solid var(--color-divider)">
-      <div role="tablist" aria-label="Onglets du site" style="display:flex;flex-wrap:wrap;gap:2px;flex:1;min-width:0">
-        <sc-for list="{{ iq.tabs }}" as="t"><button role="tab" aria-selected="{{ t.on }}" onClick="{{ t.go }}" style="all:unset;cursor:pointer;white-space:nowrap;padding:10px 12px;font:600 16px var(--font-heading);border-bottom:3px solid {{ t.bd }}">{{ t.label }}</button></sc-for>
+    <!-- Onglets du site sur une ligne, rangés par catégorie ; « Personnaliser » ouvre un petit menu flottant -->
+    <div style="position:relative;display:flex;align-items:flex-end;gap:6px;padding:0 22px;border-bottom:2px solid var(--color-accent-500)">
+      <div role="tablist" aria-label="Onglets du site" style="display:flex;flex-wrap:wrap;align-items:flex-end;gap:0;flex:1;min-width:0">
+        <sc-for list="{{ iq.tabGroups }}" as="g"><span style="display:inline-flex;align-items:flex-end;gap:0">
+          <sc-if value="{{ g.sep }}"><span aria-hidden="true" style="width:1px;align-self:stretch;margin:8px 6px 6px;background:var(--color-divider)"></span></sc-if>
+          <span aria-hidden="true" style="font-size:11px;letter-spacing:.04em;text-transform:uppercase;color:var(--color-neutral-700);padding:0 4px 10px 0">{{ g.g }}</span>
+          <sc-for list="{{ g.tabs }}" as="t"><button role="tab" aria-selected="{{ t.on }}" onClick="{{ t.go }}" style="all:unset;cursor:pointer;white-space:nowrap;padding:7px 8px;font:600 14px var(--font-heading);border-bottom:3px solid {{ t.bd }};margin-bottom:-2px">{{ t.label }}</button></sc-for>
+        </span></sc-for>
       </div>
-      <button class="btn btn-ghost" onClick="{{ iq.togglePerso }}" aria-expanded="{{ iq.perso }}"><sa-i n="settings" s="16"></sa-i>{{ iq.persoLbl }}</button>
+      <button class="btn btn-ghost" onClick="{{ iq.togglePerso }}" aria-expanded="{{ iq.persoOn }}" style="min-height:30px;padding:3px 8px;font-size:13px;margin-bottom:4px"><sa-i n="settings" s="14"></sa-i>{{ iq.persoLbl }}</button>
+      <sc-if value="{{ iq.persoOn }}"><div onClick="{{ iq.closePerso }}" style="position:fixed;inset:0;z-index:30"></div>
+        <div role="dialog" aria-label="Onglets affichés" style="position:absolute;z-index:31;right:22px;top:calc(100% + 2px);width:300px;background:var(--color-bg);border:1px solid var(--color-text);box-shadow:0 8px 24px rgba(0,0,0,.18);padding:8px 10px;display:flex;flex-direction:column;gap:2px;font-size:14px">
+          <b style="font-size:14px">Onglets affichés</b><span style="font-size:12px;margin-bottom:4px">Gardé sur cet ordinateur.</span>
+          <sc-for list="{{ iq.persoRows }}" as="r"><div style="display:flex;align-items:center;gap:2px;border-top:1px solid var(--color-divider)">
+            <label style="flex:1;display:flex;gap:6px;align-items:center;padding:2px 0"><input type="checkbox" aria-label="{{ r.aria }}" checked="{{ r.on }}" onChange="{{ r.toggle }}">{{ r.label }}</label>
+            <button class="btn btn-ghost" aria-label="Monter {{ r.label }}" disabled="{{ r.upDis }}" onClick="{{ r.up }}" style="min-height:26px;padding:0 6px">↑</button>
+            <button class="btn btn-ghost" aria-label="Descendre {{ r.label }}" disabled="{{ r.downDis }}" onClick="{{ r.down }}" style="min-height:26px;padding:0 6px">↓</button>
+          </div></sc-for>
+          <div style="display:flex;justify-content:space-between;margin-top:4px"><button class="btn btn-ghost" onClick="{{ iq.persoReset }}" style="min-height:28px;padding:2px 6px;font-size:13px">Réinitialiser</button><button class="btn btn-secondary" onClick="{{ iq.togglePerso }}" style="min-height:28px;padding:2px 8px;font-size:13px">Terminé</button></div>
+        </div></sc-if>
     </div>
-    <sc-if value="{{ iq.perso }}"><div style="padding:12px 22px;border-bottom:1px solid var(--color-divider);display:flex;flex-direction:column;gap:6px;max-width:520px">
-      <b>Onglets affichés</b><span style="font-size:13px">Cochez les onglets à afficher et choisissez leur ordre. Le réglage est gardé sur cet ordinateur.</span>
-      <sc-for list="{{ iq.persoRows }}" as="r"><div style="display:flex;align-items:center;gap:8px;border-top:1px solid var(--color-divider);padding-top:6px">
-        <label style="flex:1;display:flex;gap:8px;align-items:center"><input type="checkbox" aria-label="{{ r.aria }}" checked="{{ r.on }}" onChange="{{ r.toggle }}">{{ r.label }}</label>
-        <button class="btn btn-ghost" aria-label="Monter {{ r.label }}" disabled="{{ r.upDis }}" onClick="{{ r.up }}">↑</button>
-        <button class="btn btn-ghost" aria-label="Descendre {{ r.label }}" disabled="{{ r.downDis }}" onClick="{{ r.down }}">↓</button>
-      </div></sc-for>
-      <div><button class="btn btn-secondary" onClick="{{ iq.persoReset }}">Réinitialiser</button></div>
-    </div></sc-if>
 
     <!-- ═ Bilan par système (2a) ═ -->
     <sc-if value="{{ iq.isBilan }}"><div style="padding:18px 22px;display:flex;flex-direction:column;gap:16px">
@@ -100,6 +107,42 @@
       </sc-if>
     </div></sc-if>
 
+    <!-- ═ Visites et tendances : la tendance de l'eau en haut, l'historique des visites dessous (2b) ═ -->
+    <sc-if value="{{ iq.isVisite }}"><section data-tendance style="padding:12px 22px 14px;border-bottom:1px solid var(--color-divider);display:flex;flex-direction:column;gap:10px">
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+        <sa-i n="chart" s="18"></sa-i><h3 style="margin:0;font-size:20px">{{ iq.t.titre }}</h3><span style="font-size:13px">{{ iq.t.sub }}</span><span style="flex:1"></span>
+        <button class="btn btn-secondary" onClick="{{ iq.t.print }}" style="min-height:32px;padding:4px 10px;font-size:14px;white-space:nowrap"><sa-i n="file" s="15"></sa-i>Imprimer les relevés</button>
+        <button class="btn btn-secondary" onClick="{{ iq.t.xlsx }}" style="min-height:32px;padding:4px 10px;font-size:14px;white-space:nowrap"><sa-i n="download" s="15"></sa-i>Excel</button>
+        <button class="btn btn-ghost" onClick="{{ iq.t.reglages }}" style="min-height:32px;padding:4px 10px;font-size:14px;white-space:nowrap">Paramètres de relevé</button>
+      </div>
+      <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+        <sc-if value="{{ iq.t.hasB }}"><span style="display:inline-flex;align-items:center;gap:6px"><b style="font-size:13px">Bassin</b><span style="display:flex;border:1px solid var(--color-divider)"><sc-for list="{{ iq.t.bassins }}" as="b"><button onClick="{{ b.go }}" style="all:unset;cursor:pointer;white-space:nowrap;padding:5px 10px;font:600 14px var(--font-heading);border-right:1px solid var(--color-divider);background:{{ b.bg }};color:{{ b.fg }}">{{ b.label }}</button></sc-for></span></span></sc-if>
+        <span role="group" aria-label="Paramètre" style="display:flex;flex-wrap:wrap;border:1px solid var(--color-divider)"><sc-for list="{{ iq.t.params }}" as="p"><button onClick="{{ p.go }}" style="all:unset;cursor:pointer;white-space:nowrap;padding:5px 10px;font:600 14px var(--font-heading);border-right:1px solid var(--color-divider);background:{{ p.bg }};color:{{ p.fg }}">{{ p.label }}</button></sc-for></span>
+      </div>
+      <sc-if value="{{ iq.t.none }}"><div style="border:1px dashed var(--color-text);padding:10px 12px;font-size:14px">{{ iq.t.vide }}</div></sc-if>
+      <div style="display:grid;grid-template-columns:minmax(0,1fr) 190px;gap:16px;align-items:start">
+        <div style="display:grid;grid-template-columns:44px minmax(0,1fr);padding:8px 10px 0 0">
+          <div style="position:relative;height:200px;font-size:12px">
+            <span style="position:absolute;right:6px;top:-8px">{{ iq.t.maxTxt }}</span>
+            <span style="position:absolute;right:6px;top:{{ iq.t.hiTop }}%;transform:translateY(-50%);font-weight:600;color:var(--color-accent-800)">{{ iq.t.hiTxt }}</span>
+            <span style="position:absolute;right:6px;top:{{ iq.t.loTop }}%;transform:translateY(-50%);font-weight:600;color:var(--color-accent-800)">{{ iq.t.loTxt }}</span>
+            <span style="position:absolute;right:6px;bottom:-8px">{{ iq.t.minTxt }}</span>
+          </div>
+          <div data-graphe style="position:relative;height:200px;border-left:1px solid var(--color-text);border-bottom:1px solid var(--color-text)">
+            <div style="position:absolute;left:0;right:0;top:{{ iq.t.hiTop }}%;height:{{ iq.t.bandH }}%;background:repeating-linear-gradient(135deg,var(--color-accent-300) 0 1px,transparent 1px 7px),color-mix(in srgb,var(--color-accent-100) 70%,transparent);border-top:1px solid var(--color-accent-700);border-bottom:1px solid var(--color-accent-700)"></div>
+            <sc-if value="{{ iq.t.cur }}"><div aria-hidden="true" style="position:absolute;top:0;bottom:0;left:{{ iq.t.curX }}%;border-left:2px dashed var(--color-accent-700)"></div></sc-if>
+            <svg viewBox="0 0 1000 200" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%;overflow:visible"><path d="{{ iq.t.path }}" fill="none" stroke="currentColor" stroke-width="2" vector-effect="non-scaling-stroke"></path></svg>
+            <sc-for list="{{ iq.t.dots }}" as="d"><button onClick="{{ d.go }}" title="{{ d.tip }}" aria-label="{{ d.tip }}" style="all:unset;cursor:pointer;position:absolute;left:{{ d.x }}%;top:{{ d.y }}%;width:{{ d.s }}px;height:{{ d.s }}px;transform:translate(-50%,-50%);box-sizing:border-box;border:1.5px solid var(--color-text);background:{{ d.bg }};box-shadow:{{ d.ring }}"></button></sc-for>
+          </div>
+          <div></div>
+          <div style="position:relative;height:22px;font-size:12px"><sc-for list="{{ iq.t.xl }}" as="x"><span style="position:absolute;top:5px;left:{{ x.x }}%;transform:translateX(-50%);white-space:nowrap">{{ x.d }}</span></sc-for></div>
+        </div>
+        <div style="display:flex;flex-direction:column;border:1px solid var(--color-divider)"><sc-for list="{{ iq.t.stats }}" as="k"><div style="padding:5px 10px;border-bottom:1px solid var(--color-divider);display:flex;flex-direction:column"><span style="font-size:12px">{{ k.l }}</span><span style="font:600 20px/1.15 var(--font-heading)">{{ k.v }}</span></div></sc-for></div>
+      </div>
+      <div style="display:flex;align-items:center;gap:10px;font-size:13px"><button class="btn btn-ghost" onClick="{{ iq.t.toggleTbl }}" aria-expanded="{{ iq.t.tbl }}" style="min-height:30px;padding:3px 8px;font-size:14px">{{ iq.t.tblLbl }}</button><span>Cliquez un point du graphique ou une ligne pour ouvrir la visite.</span></div>
+      <sc-if value="{{ iq.t.tbl }}"><div style="overflow-x:auto"><table class="table" data-releves style="font-size:14px"><thead><tr><th style="text-transform:none;letter-spacing:0;font-size:12px">Date</th><sc-for list="{{ iq.t.cols }}" as="c"><th style="text-transform:none;letter-spacing:0;font-size:12px;white-space:nowrap">{{ c }}</th></sc-for></tr></thead>
+        <tbody><sc-for list="{{ iq.t.rows }}" as="r"><tr onClick="{{ r.go }}" style="cursor:pointer;background:{{ r.bg }}"><td style="font-weight:500;white-space:nowrap">{{ r.d }}</td><sc-for list="{{ r.cells }}" as="c"><td><span style="display:inline-block;padding:1px 6px;font:600 14px var(--font-heading);background:{{ c.bg }};color:{{ c.fg }}">{{ c.v }}</span></td></sc-for></tr></sc-for></tbody></table></div></sc-if>
+    </section></sc-if>
     <!-- ═ Rapport de visite (2b) ═ -->
     <sc-if value="{{ iq.isVisite }}"><div style="display:grid;grid-template-columns:220px minmax(0,1fr) 250px;flex:1">
       <div style="border-right:1px solid var(--color-divider);overflow-y:auto">
@@ -183,7 +226,7 @@
     <sc-if value="{{ iq.isPerso }}"><div data-perso style="padding:18px 22px;display:flex;flex-direction:column;gap:14px">
       <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><h3 style="margin:0;font-size:22px;flex:1">Inspections personnalisées</h3>
         <select class="input" onChange="{{ iq.onModele }}" aria-label="Modèle de la nouvelle inspection" style="max-width:240px;padding:6px 8px"><template data-sc="for" list="{{ iq.modeles }}" as="o"><option value="{{ o.v }}" selected="{{ o.sel }}">{{ o.l }}</option></template></select>
-        <button class="btn btn-primary" onClick="{{ iq.goPerso }}"><sa-i n="plus" s="16"></sa-i>Nouvelle inspection</button><button class="btn btn-ghost" onClick="{{ iq.goModeles }}">Modèles</button></div>
+        <button class="btn btn-primary" onClick="{{ iq.goPerso }}"><sa-i n="plus" s="16"></sa-i>Nouvelle inspection d’après ce modèle</button><button class="btn btn-ghost" onClick="{{ iq.goModeles }}">Modèles</button></div>
       <sc-if value="{{ iq.perso.loading }}"><div>Chargement…</div></sc-if>
       <sc-if value="{{ iq.perso.none }}"><div style="font-size:15px;border:1px dashed var(--color-text);padding:12px">Aucune inspection personnalisée pour ce site. Choisissez un modèle puis « Nouvelle inspection » ; elle sera enregistrée ici.</div></sc-if>
       <table class="table" style="font-size:14px"><tbody><sc-for list="{{ iq.perso.rows }}" as="r"><tr data-insp="{{ r.date }}">
@@ -194,13 +237,22 @@
 
     <!-- ═ Hivernement du site : listes et configuration par ouvrage ═ -->
     <sc-if value="{{ iq.isHiver }}"><div style="padding:18px 22px;display:flex;flex-direction:column;gap:18px">
-      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><b style="font-size:15px;flex:1">{{ iq.hiv.resume }}</b>
+      <!-- Opérations saisonnières du site : ouverture au printemps (préventif) puis fermeture / hivernement à l'automne -->
+      <div data-ouverture style="display:flex;flex-direction:column;gap:6px">
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><sa-i n="sun" s="18"></sa-i><h3 style="margin:0;font-size:22px">Ouverture du bassin · printemps</h3><span style="font-size:14px;flex:1">{{ iq.hiv.ouvResume }}</span>
+          <button class="btn btn-primary" onClick="{{ iq.hiv.nouvelleOuverture }}">Nouvelle ouverture (printemps)</button></div>
+        <sc-if value="{{ iq.hiv.ouvNone }}"><div style="font-size:14px;border:1px dashed var(--color-text);padding:10px 12px">Aucune ouverture enregistrée pour ce site. Préparez-la ici en préventif : la liste suit les ouvrages du site, comme l’hivernement.</div></sc-if>
+        <table class="table" style="font-size:14px"><tbody><sc-for list="{{ iq.hiv.ouvRows }}" as="r"><tr data-hiv-ouv="{{ r.date }}">
+          <td style="font-weight:600">{{ r.date }}</td><td>{{ r.type }}<br><span style="font-size:12px">{{ r.tech }}</span></td><td>{{ r.av }}</td><td style="font-weight:600">{{ r.etat }}</td>
+          <td style="text-align:right;white-space:nowrap"><button class="btn btn-ghost" onClick="{{ r.print }}">Imprimer</button><button class="btn btn-ghost" onClick="{{ r.send }}">Envoyer au client</button><button class="btn btn-secondary" onClick="{{ r.open }}">Ouvrir</button></td>
+        </tr></sc-for></tbody></table></div>
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;border-top:1px solid var(--color-divider);padding-top:14px"><sa-i n="snow" s="18"></sa-i><h3 style="margin:0;font-size:22px">Fermeture · hivernement</h3><b style="font-size:14px;flex:1">{{ iq.hiv.resume }}</b>
         <button class="btn btn-primary" onClick="{{ iq.hiv.nouveau }}">Nouvel hivernement pour ce site</button></div>
-      <div style="display:flex;flex-direction:column;gap:6px"><h3 style="margin:0;font-size:22px">Listes de contrôle</h3>
+      <div style="display:flex;flex-direction:column;gap:6px"><h3 style="margin:0;font-size:18px">Listes de contrôle</h3>
         <sc-if value="{{ iq.hiv.loading }}"><div>Chargement…</div></sc-if><sc-if value="{{ iq.hiv.err }}"><div role="alert" style="padding:10px 14px;border:2px solid var(--color-accent-900)">{{ iq.hiv.err }}</div></sc-if>
         <sc-if value="{{ iq.hiv.none }}"><div style="font-size:15px;border:1px dashed var(--color-text);padding:12px">Aucune liste d’hivernement pour ce site. Le technicien la remplit dans sa-terrain, ou créez-la ici.</div></sc-if>
         <table class="table" style="font-size:14px"><tbody><sc-for list="{{ iq.hiv.rows }}" as="r"><tr data-hiv="{{ r.date }}">
-          <td style="font-weight:600">{{ r.date }}</td><td>{{ r.tech }}</td><td>{{ r.av }}</td><td style="font-weight:600">{{ r.etat }}</td>
+          <td style="font-weight:600">{{ r.date }}</td><td>{{ r.type }}<br><span style="font-size:12px">{{ r.tech }}</span></td><td>{{ r.av }}</td><td style="font-weight:600">{{ r.etat }}</td>
           <td style="text-align:right;white-space:nowrap"><button class="btn btn-ghost" onClick="{{ r.print }}">Imprimer</button><button class="btn btn-ghost" onClick="{{ r.send }}">Envoyer au client</button><button class="btn btn-secondary" onClick="{{ r.open }}">Ouvrir</button></td>
         </tr></sc-for></tbody></table></div>
       <div style="display:flex;flex-direction:column;gap:6px"><div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><h3 style="margin:0;font-size:22px;flex:1">Configuration par ouvrage</h3>
