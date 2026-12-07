@@ -454,19 +454,19 @@ button{font-family:inherit}
             <sc-for list="{{ fields }}" as="f">
               <div style="padding:14px 20px 16px;border-bottom:1px solid var(--color-divider);display:flex;flex-direction:column;gap:10px">
                 <div style="display:flex;align-items:center;gap:8px">
-                  <sa-i n="{{ f.icon }}" s="20"></sa-i>
+                  <sc-if value="{{ f.hasDot }}"><span role="img" aria-label="{{ f.dotTxt }}" title="{{ f.dotTxt }}" data-dot="{{ f.key }}" style="width:14px;height:14px;border-radius:50%;flex:none;background:{{ f.dot }};border:1px solid var(--color-text)"></span></sc-if><sa-i n="{{ f.icon }}" s="20"></sa-i>
                   <span style="font-size:17px;font-weight:500;flex:1;min-width:0">{{ f.label }}</span><sc-if value="{{ f.isTemp }}"><span role="group" aria-label="Unité de température" style="display:flex;border:1px solid var(--color-divider)"><sc-for list="{{ f.units }}" as="u"><button onClick="{{ u.go }}" aria-pressed="{{ u.on }}" style="all:unset;cursor:pointer;padding:4px 9px;font-size:14px;font-weight:600;background:{{ u.bg }};color:{{ u.fg }}">{{ u.label }}</button></sc-for></span></sc-if>
                   <sc-if value="{{ f.pending }}"><span style="font-size:13px;padding:4px 8px;border:1px dashed var(--color-divider);white-space:nowrap">À saisir</span></sc-if>
                   <sc-if value="{{ f.ok }}"><span style="font-size:13px;padding:4px 8px;border:1px solid var(--color-accent);color:var(--color-accent-700);display:flex;align-items:center;gap:4px;white-space:nowrap"><sa-i n="check" s="14" w="2"></sa-i>Dans la zone</span></sc-if>
                   <sc-if value="{{ f.bad }}"><span style="font-size:13px;padding:4px 8px;background:var(--color-accent-900);color:var(--color-bg);display:flex;align-items:center;gap:4px;font-weight:500"><sa-i n="alert" s="14" w="2"></sa-i>{{ f.badTxt }}</span></sc-if>
                 </div>
-                <div style="display:flex;align-items:center;gap:10px">
+                <sc-if value="{{ f.notChoix }}"><div style="display:flex;align-items:center;gap:10px">
                   <div style="flex:1;min-width:0;display:flex;align-items:baseline;gap:6px;color:{{ f.valColor }}">
                     <sc-if value="{{ f.notEditing }}"><button onClick="{{ f.edit }}" aria-label="{{ f.editAria }}" title="Toucher pour saisir au clavier" style="all:unset;cursor:text;display:flex;align-items:baseline;gap:6px;border-bottom:2px dotted var(--color-divider);padding-bottom:2px"><span style="font:600 52px/0.9 var(--font-heading);letter-spacing:-0.02em">{{ f.val }}</span><span style="font-size:16px">{{ f.unit }}</span></button></sc-if><sc-if value="{{ f.editing }}"><input data-num="{{ f.key }}" type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off" aria-label="{{ f.editAria }}" value="{{ f.editVal }}" onChange="{{ f.onNumDone }}" onKeyDown="{{ f.onNumKey }}" style="font:600 44px/1 var(--font-heading);width:100%;max-width:200px;box-sizing:border-box;padding:4px 8px;border:2px solid var(--color-text);background:var(--color-bg);color:var(--color-text)"><span style="font-size:16px">{{ f.unit }}</span></sc-if>
                   </div>
                   <button onClick="{{ f.minus }}" onPointerDown="{{ f.minusHold }}" aria-label="Diminuer" style="all:unset;cursor:pointer;width:58px;height:58px;display:flex;align-items:center;justify-content:center;border:1px solid var(--color-divider)" data-ac="6"><sa-i n="minus" s="28" w="2"></sa-i></button>
                   <button onClick="{{ f.plus }}" onPointerDown="{{ f.plusHold }}" aria-label="Augmenter" style="all:unset;cursor:pointer;width:58px;height:58px;display:flex;align-items:center;justify-content:center;border:1px solid var(--color-divider)" data-ac="7"><sa-i n="plus" s="28" w="2"></sa-i></button>
-                </div>
+                </div></sc-if><sc-if value="{{ f.isChoix }}"><div role="group" aria-label="{{ f.label }}" style="display:flex;flex-wrap:wrap;gap:8px"><sc-for list="{{ f.choix }}" as="c"><button onClick="{{ c.go }}" aria-pressed="{{ c.on }}" style="all:unset;cursor:pointer;flex:1;min-width:90px;text-align:center;padding:14px 10px;border:1.5px solid var(--color-text);font:600 18px var(--font-heading);background:{{ c.bg }};color:{{ c.fg }}">{{ c.label }}</button></sc-for></div></sc-if>
                 <sc-if value="{{ f.isRange }}">
                   <div style="display:flex;flex-direction:column;gap:4px">
                     <div onPointerDown="{{ f.onRuler }}" onPointerMove="{{ f.onRuler }}" style="position:relative;height:52px;touch-action:none;cursor:pointer;border-left:1px solid var(--color-text);border-right:1px solid var(--color-text)">
@@ -877,12 +877,32 @@ button{font-family:inherit}
   }
 
   /* État d'un paramètre d'eau : hors [lo, hi] → action ; dans les 10 % de la largeur de zone près d'un bord → watch */
+  /* Paramètre à choix (kind « choix », ex. écumoire Bas / Adéquat / Débordement) : valeur = rang 1..n du choix ;
+     la zone [lo, hi] désigne le ou les choix conformes. Paramètre « hors: 'watch' » (ex. alcalinité) : hors zone = à surveiller
+     (pastille jaune), dans la zone = conforme (vert), sans marge « près de la limite ». */
   var MARGE = 0.1;
+  function estChoix(f) { return !!f && f.kind === 'choix' && Array.isArray(f.choix) && f.choix.length > 0; }
+  function choixTxt(f, v) { var i = Math.round(+v) - 1; return estChoix(f) && i >= 0 && i < f.choix.length ? String(f.choix[i]) : null; }
+  /* Texte d'une valeur pour l'affichage : libellé du choix, sinon nombre à la précision du pas (virgule) */
+  function valeurTxt(f, v) {
+    if (v == null || v === '') return '';
+    var c = choixTxt(f, v); if (c != null) return c;
+    return nombre(v, f && f.step);
+  }
+  /* Saisie libre (formulaire admin, portail) → valeur enregistrée : un libellé de choix (sans accents ni casse) ou un nombre */
+  function sansAcc(x) { return String(x).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim(); }
+  function lireValeur(f, t) {
+    t = String(t == null ? '' : t).trim(); if (!t) return null;
+    if (estChoix(f)) { var k = sansAcc(t); for (var i = 0; i < f.choix.length; i++) if (sansAcc(f.choix[i]) === k) return i + 1; }
+    var n = parseFloat(t.replace(',', '.').replace(/[^\d.\-]/g, ''));
+    return isFinite(n) ? n : null;
+  }
   function etatEau(f, v) {
     if (v == null || v === '' || isNaN(+v)) return 'na';
     v = +v;
     var lo = +f.lo, hi = +f.hi, eps = 1e-9;
-    if (v < lo - eps || v > hi + eps) return 'action';
+    if (v < lo - eps || v > hi + eps) return f.hors === 'watch' ? 'watch' : 'action';
+    if (f.hors === 'watch' || estChoix(f)) return 'ok';
     var m = (hi - lo) * MARGE;
     if (m > 0 && (v < lo + m - eps || v > hi - m + eps)) return 'watch';
     return 'ok';
@@ -891,6 +911,11 @@ button{font-family:inherit}
     var r = 'na';
     (etats || []).forEach(function (e) { if ((RANG[e] || 0) > RANG[r]) r = e; });
     return r;
+  }
+  /* Zone visée en texte : « 7,2 – 7,6 », ou le(s) choix conforme(s) « Adéquat » */
+  function zoneTxt(f) {
+    if (estChoix(f)) { var o = []; for (var i = Math.ceil(+f.lo); i <= Math.floor(+f.hi); i++) { var c = choixTxt(f, i); if (c != null) o.push(c); } return o.join(' ou '); }
+    return +f.lo === +f.hi ? nombre(f.lo, f.step) : nombre(f.lo, f.step) + ' – ' + nombre(f.hi, f.step);
   }
   function nombre(v, step) {
     var d = String(step || 1).indexOf('.') >= 0 ? String(step).split('.')[1].length : 0;
@@ -905,9 +930,9 @@ button{font-family:inherit}
       var v = r.vals && r.vals[f.key];
       if (v == null || (touched && !touched[f.key])) return;
       var e = etatEau(f, v);
-      var zone = nombre(f.lo, f.step) + ' – ' + nombre(f.hi, f.step);
-      out.push({ id: 'eau:' + f.key, systeme: 'eau', libelle: f.label, etat: e, valeur: nombre(v, f.step) + (f.unit ? ' ' + f.unit : ''),
-        detail: e === 'action' ? 'Hors zone · zone ' + zone : e === 'watch' ? 'Près de la limite · zone ' + zone : 'Zone ' + zone,
+      var zone = zoneTxt(f), ch = estChoix(f);
+      out.push({ id: 'eau:' + f.key, systeme: 'eau', libelle: f.label, etat: e, valeur: valeurTxt(f, v) + (f.unit && !ch ? ' ' + f.unit : ''),
+        detail: e === 'action' || (e === 'watch' && f.hors === 'watch') ? 'Hors zone · zone ' + zone : e === 'watch' ? 'Près de la limite · zone ' + zone : 'Zone ' + zone,
         note: acts[f.key] ? 'Mesure prise : ' + acts[f.key] : '' });
     });
     var P0 = r.points || null;
@@ -981,6 +1006,7 @@ button{font-family:inherit}
   }
 
   var api = { SYSTEMES: SYSTEMES, NOM: NOM, LIB: LIB, LIB_CLIENT: LIB_CLIENT, NIVEAUX: NIVEAUX, NIVEAU_NOM: NIVEAU_NOM, DROITS: DROITS, MARGE: MARGE,
+    estChoix: estChoix, choixTxt: choixTxt, valeurTxt: valeurTxt, lireValeur: lireValeur, zoneTxt: zoneTxt,
     systemeDe: systemeDe, pointsDuType: pointsDuType, propres: propres, etatEau: etatEau, pire: pire, itemsVisite: itemsVisite, etatsSystemes: etatsSystemes,
     compteurs: compteurs, score: score, pastilles: pastilles, verdict: verdict, resume: resume, depuis: depuis, droits: droits, visible: visible, masquer: masquer };
   if (typeof module === 'object' && module.exports) module.exports = api; else root.SAInsp = api;
@@ -2653,11 +2679,17 @@ Comp.prototype.vals=function(){
       // valeur saisie au clavier : jusqu'à 2 décimales, sans l'arrondir au pas du curseur
       var V_=function(x){if(inF)return F_(x);var c=Math.round(dv(x)*100),d=Math.max(self.dec(dStep),c%10?2:(c%100?1:0));return(c/100).toFixed(Math.min(2,d)).replace('.',',');};
       var bump=function(sgn){var x=cur_();if(inF)self.setValRaw(sid,f,Math.min(f.max,Math.max(f.min,((Math.round(dv(x))+sgn)-32)*5/9)));else self.setVal(sid,f,x+sgn*stp);};
-      var out=v<f.lo?'bas':v>f.hi?'haut':null,zone=f.lo===f.hi?F_(f.lo):F_(f.lo)+' – '+F_(f.hi);
+      // paramètre à choix (ex. écumoire : Bas / Adéquat / Débordement) : boutons au lieu du curseur ; valeur = rang du choix
+      var SI=window.SAInsp,isC=SI.estChoix(f);if(isC){unit='';V_=function(x){return SI.choixTxt(f,x)||'';};}
+      var out=v<f.lo?'bas':v>f.hi?'haut':null,zone=isC?SI.zoneTxt(f):f.lo===f.hi?F_(f.lo):f.hi>=f.max&&f.lo>f.min?'≥ '+F_(f.lo):F_(f.lo)+' – '+F_(f.hi);
+      // pastille de couleur : vert dans la zone, hors zone jaune « à surveiller » (paramètre hors:'watch', ex. alcalinité hors 80–150) ou rouge « hors norme »
+      var et=!touched?'na':!out?'ok':f.hors==='watch'?'watch':'action',DOT={ok:['#2e9e4f','Conforme'],watch:['#f2c200','À surveiller'],action:['#d64545','Hors norme']}[et];
       var editing=st.numEdit===sid+'|'+f.key;
-      return{key:f.key,label:f.label,unit:unit,icon:f.kind==='count'?'list':f.icon,isRange:f.kind==='range',isCount:f.kind==='count',val:V_(v),
-        pct:pc(v),loPct:pc(f.lo),hiPct:pc(f.hi),bandW:pc(f.hi)-pc(f.lo),minTxt:F_(f.min),maxTxt:F_(f.max),loTxt:F_(f.lo),hiTxt:F_(f.hi),zoneTxt:zone,
-        pending:!touched,ok:touched&&!out,bad:touched&&!!out,out:touched&&!!out,badTxt:(out==='bas'?'Bas':'Élevé')+' · viser '+zone,valColor:touched?'var(--color-text)':'var(--color-neutral-500)',
+      return{key:f.key,label:f.label,unit:unit,icon:f.kind==='count'?'list':isC?'waves':f.icon,isRange:f.kind==='range',isCount:f.kind==='count',isChoix:isC,notChoix:!isC,val:V_(v),
+        hasDot:!!DOT,dot:DOT?DOT[0]:'transparent',dotTxt:DOT?DOT[1]:'',
+        choix:isC?f.choix.map(function(c,i){var on=touched&&Math.round(v)===i+1;return{label:c,on:on,bg:on?'var(--color-text)':'transparent',fg:on?'var(--color-bg)':'var(--color-text)',go:function(){self.setVal(sid,f,i+1,1);}};}):[],
+        pct:pc(v),loPct:pc(f.lo),hiPct:pc(f.hi),bandW:pc(f.hi)-pc(f.lo),minTxt:F_(f.min),maxTxt:F_(f.max),loTxt:f.lo<=f.min?'':F_(f.lo),hiTxt:f.hi>=f.max?'':F_(f.hi),zoneTxt:zone,
+        pending:!touched,ok:touched&&!out,bad:touched&&!!out,out:touched&&!!out,badTxt:(isC?V_(v):out==='bas'?'Bas':'Élevé')+' · viser '+zone,valColor:touched?'var(--color-text)':'var(--color-neutral-500)',
         lastTxt:hasLast?V_(lv)+(unit?' '+unit:'')+' · '+lastRow.date:'aucun relevé précédent',
         minus:function(){bump(-1);},plus:function(){bump(1);},minusHold:function(){self.hold(function(){bump(-1);});},plusHold:function(){self.hold(function(){bump(1);});},
         // curseur : le doigt reste « attrapé » même s'il sort de la règle ; un seul rendu par image

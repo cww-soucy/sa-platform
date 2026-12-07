@@ -27,6 +27,9 @@
   function show() { app.textContent = ''; for (var i = 0; i < arguments.length; i++) add(app, arguments[i]); window.scrollTo(0, 0); }
   var MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
   function fdate(d) { if (!d) return '—'; var p = String(d).slice(0, 10).split('-'); return +p[2] + ' ' + MOIS[+p[1] - 1] + ' ' + p[0]; }
+  /* valeur d'un paramètre de bassin : libellé pour un paramètre à choix (écumoire), sinon nombre ; unité affichée */
+  function vt(f, v) { var c = window.SAInsp && SAInsp.choixTxt(f, v); return c != null && c !== false ? c : fr(v, f.step); }
+  function ut(f) { return window.SAInsp && SAInsp.estChoix(f) ? '' : (f.unit || ''); }
   function fr(v, step) { var dd = String(step || 1).indexOf('.') >= 0 ? String(step).split('.')[1].length : 0; return (+v).toFixed(Math.min(dd, 2)).replace('.', ','); }
   function pz(etat, client) { return h('span', { class: 'pz ' + etat }, h('i'), (client ? I.LIB_CLIENT : I.LIB)[etat] || ''); }
   function store(rem) { try { return rem ? localStorage : sessionStorage; } catch (e) { return null; } }
@@ -331,7 +334,7 @@
       return h('div', { class: 'stack', style: 'gap:4px' }, h('label', { for: id, text: f.label + (f.unit ? ' (' + f.unit + ')' : '') }), inp);
     });
     var tests = (D.tests || []).filter(function (t) { return t.site_id === site.id; }).slice(0, 15);
-    var lib = function (t) { var TT = D.types[t.type_code] || T; return (TT.fields || []).filter(function (f) { return t.vals[f.key] != null; }).map(function (f) { return f.label + ' ' + fr(t.vals[f.key], f.step) + (f.unit ? ' ' + f.unit : ''); }).join(' · '); };
+    var lib = function (t) { var TT = D.types[t.type_code] || T; return (TT.fields || []).filter(function (f) { return t.vals[f.key] != null; }).map(function (f) { return f.label + ' ' + vt(f, t.vals[f.key]) + (ut(f) ? ' ' + ut(f) : ''); }).join(' · '); };
     show(h('header', { class: 'head' }, h('b', { class: 'nomclient', text: (D.compte && D.compte.nom) || site.nom }),
         h('div', { class: 'grow' }, D.sites.length > 1 ? h('select', { class: 'input', style: 'max-width:340px', 'aria-label': 'Mes installations', onchange: function (e) { S.site = e.target.value; S.bassin = null; rendreSaisie(); } },
           D.sites.map(function (s) { return h('option', { value: s.id, selected: s.id === site.id }, s.nom); })) : null, h('h1', { text: site.nom }), h('div', { class: 'muted', text: 'Saisie des tests d’eau' })),
@@ -373,19 +376,19 @@
       h('div', { class: 'row' }, h('div', { style: 'font:600 30px var(--font-heading)', text: pct == null ? '—' : pct + ' %' }), h('div', { class: 'muted', text: 'des mesures dans la norme sur 30 jours' })),
       lastV ? h('table', null, h('thead', null, h('tr', null, h('th', { text: 'Paramètre' }), h('th', { text: 'Valeur du ' + fdate(lastV.date) }), h('th', { text: 'Zone visée' }))),
         h('tbody', null, F.map(function (x) { var v = lastV.r.vals && lastV.r.vals[x.key], has = v != null && (!lastV.r.touched || lastV.r.touched[x.key]), o = has && I.etatEau(x, v) === 'action';
-          return h('tr', null, h('td', { text: x.label }), h('td', { class: o ? 'out' : '', text: has ? fr(v, x.step) + (x.unit ? ' ' + x.unit : '') : '—' }), h('td', { text: fr(x.lo, x.step) + ' – ' + fr(x.hi, x.step) + (x.unit ? ' ' + x.unit : '') })); }))) : null,
+          return h('tr', null, h('td', { text: x.label }), h('td', { class: o ? 'out' : '', text: has ? vt(x, v) + (ut(x) ? ' ' + ut(x) : '') : '—' }), h('td', { text: I.zoneTxt(x) + (ut(x) ? ' ' + ut(x) : '') })); }))) : null,
       h('div', { class: 'row' }, h('label', { for: 'param', text: 'Graphique 30 jours :' }), h('select', { id: 'param', class: 'input', style: 'max-width:240px', onchange: function (e) { S.param = e.target.value; rendre(); } }, F.map(function (x) { return h('option', { value: x.key, selected: x.key === f.key }, x.label); }))),
       chart,
       S.data.droits.rqep ? h('div', { class: 'stack' }, h('div', { class: 'row' }, h('h3', { class: 'grow', text: 'Registre RQEP · ' + MOIS[m.getMonth()] + ' ' + m.getFullYear() }), h('button', { class: 'btn noprint', onclick: function () { window.print(); } }, 'Imprimer / PDF'),
         S.data.droits.exports ? h('button', { class: 'btn noprint', onclick: function () { exporter(site, vb, F); } }, 'Excel 12 mois') : null),
         h('table', null, h('thead', null, h('tr', null, h('th', { text: 'Date' }), F.map(function (x) { return h('th', { text: x.label + (x.unit ? ' (' + x.unit + ')' : '') }); }))),
-          h('tbody', null, reg.length ? reg.map(function (v) { return h('tr', null, h('td', { text: fdate(v.date) + ' ' + (v.r.heure || '') }), F.map(function (x) { var val = v.r.vals && v.r.vals[x.key], has = val != null && (!v.r.touched || v.r.touched[x.key]); return h('td', { class: has && I.etatEau(x, val) === 'action' ? 'out' : '', text: has ? fr(val, x.step) : '—' }); })); })
+          h('tbody', null, reg.length ? reg.map(function (v) { return h('tr', null, h('td', { text: fdate(v.date) + ' ' + (v.r.heure || '') }), F.map(function (x) { var val = v.r.vals && v.r.vals[x.key], has = val != null && (!v.r.touched || v.r.touched[x.key]); return h('td', { class: has && I.etatEau(x, val) === 'action' ? 'out' : '', text: has ? vt(x, val) : '—' }); })); })
             : h('tr', null, h('td', { colspan: String(F.length + 1), text: 'Aucun relevé ce mois-ci.' }))))) : null);
   }
   function exporter(site, vb, F) {
     var esc = function (s) { s = String(s == null ? '' : s); return /[;"\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
     var lignes = [['Date', 'Heure', 'Bassin'].concat(F.map(function (x) { return x.label + (x.unit ? ' (' + x.unit + ')' : ''); })).map(esc).join(';')];
-    vb.slice().reverse().forEach(function (v) { lignes.push([v.date, v.r.heure || '', v.bassin].concat(F.map(function (x) { var val = v.r.vals && v.r.vals[x.key]; return val == null ? '' : String(val).replace('.', ','); })).map(esc).join(';')); });
+    vb.slice().reverse().forEach(function (v) { lignes.push([v.date, v.r.heure || '', v.bassin].concat(F.map(function (x) { var val = v.r.vals && v.r.vals[x.key]; return val == null ? '' : SAInsp.estChoix(x) ? vt(x, val) : String(val).replace('.', ','); })).map(esc).join(';')); });
     var a = h('a', { href: URL.createObjectURL(new Blob(['﻿' + lignes.join('\r\n')], { type: 'text/csv;charset=utf-8' })), download: 'Releves_' + site.nom.replace(/[^A-Za-zÀ-ÿ0-9]+/g, '_') + '.csv' });
     document.body.appendChild(a); a.click(); a.remove();
   }

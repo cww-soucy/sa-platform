@@ -669,11 +669,17 @@ Comp.prototype.vals=function(){
       // valeur saisie au clavier : jusqu'à 2 décimales, sans l'arrondir au pas du curseur
       var V_=function(x){if(inF)return F_(x);var c=Math.round(dv(x)*100),d=Math.max(self.dec(dStep),c%10?2:(c%100?1:0));return(c/100).toFixed(Math.min(2,d)).replace('.',',');};
       var bump=function(sgn){var x=cur_();if(inF)self.setValRaw(sid,f,Math.min(f.max,Math.max(f.min,((Math.round(dv(x))+sgn)-32)*5/9)));else self.setVal(sid,f,x+sgn*stp);};
-      var out=v<f.lo?'bas':v>f.hi?'haut':null,zone=f.lo===f.hi?F_(f.lo):F_(f.lo)+' – '+F_(f.hi);
+      // paramètre à choix (ex. écumoire : Bas / Adéquat / Débordement) : boutons au lieu du curseur ; valeur = rang du choix
+      var SI=window.SAInsp,isC=SI.estChoix(f);if(isC){unit='';V_=function(x){return SI.choixTxt(f,x)||'';};}
+      var out=v<f.lo?'bas':v>f.hi?'haut':null,zone=isC?SI.zoneTxt(f):f.lo===f.hi?F_(f.lo):f.hi>=f.max&&f.lo>f.min?'≥ '+F_(f.lo):F_(f.lo)+' – '+F_(f.hi);
+      // pastille de couleur : vert dans la zone, hors zone jaune « à surveiller » (paramètre hors:'watch', ex. alcalinité hors 80–150) ou rouge « hors norme »
+      var et=!touched?'na':!out?'ok':f.hors==='watch'?'watch':'action',DOT={ok:['#2e9e4f','Conforme'],watch:['#f2c200','À surveiller'],action:['#d64545','Hors norme']}[et];
       var editing=st.numEdit===sid+'|'+f.key;
-      return{key:f.key,label:f.label,unit:unit,icon:f.kind==='count'?'list':f.icon,isRange:f.kind==='range',isCount:f.kind==='count',val:V_(v),
-        pct:pc(v),loPct:pc(f.lo),hiPct:pc(f.hi),bandW:pc(f.hi)-pc(f.lo),minTxt:F_(f.min),maxTxt:F_(f.max),loTxt:F_(f.lo),hiTxt:F_(f.hi),zoneTxt:zone,
-        pending:!touched,ok:touched&&!out,bad:touched&&!!out,out:touched&&!!out,badTxt:(out==='bas'?'Bas':'Élevé')+' · viser '+zone,valColor:touched?'var(--color-text)':'var(--color-neutral-500)',
+      return{key:f.key,label:f.label,unit:unit,icon:f.kind==='count'?'list':isC?'waves':f.icon,isRange:f.kind==='range',isCount:f.kind==='count',isChoix:isC,notChoix:!isC,val:V_(v),
+        hasDot:!!DOT,dot:DOT?DOT[0]:'transparent',dotTxt:DOT?DOT[1]:'',
+        choix:isC?f.choix.map(function(c,i){var on=touched&&Math.round(v)===i+1;return{label:c,on:on,bg:on?'var(--color-text)':'transparent',fg:on?'var(--color-bg)':'var(--color-text)',go:function(){self.setVal(sid,f,i+1,1);}};}):[],
+        pct:pc(v),loPct:pc(f.lo),hiPct:pc(f.hi),bandW:pc(f.hi)-pc(f.lo),minTxt:F_(f.min),maxTxt:F_(f.max),loTxt:f.lo<=f.min?'':F_(f.lo),hiTxt:f.hi>=f.max?'':F_(f.hi),zoneTxt:zone,
+        pending:!touched,ok:touched&&!out,bad:touched&&!!out,out:touched&&!!out,badTxt:(isC?V_(v):out==='bas'?'Bas':'Élevé')+' · viser '+zone,valColor:touched?'var(--color-text)':'var(--color-neutral-500)',
         lastTxt:hasLast?V_(lv)+(unit?' '+unit:'')+' · '+lastRow.date:'aucun relevé précédent',
         minus:function(){bump(-1);},plus:function(){bump(1);},minusHold:function(){self.hold(function(){bump(-1);});},plusHold:function(){self.hold(function(){bump(1);});},
         // curseur : le doigt reste « attrapé » même s'il sort de la règle ; un seul rendu par image

@@ -62,12 +62,32 @@
   }
 
   /* État d'un paramètre d'eau : hors [lo, hi] → action ; dans les 10 % de la largeur de zone près d'un bord → watch */
+  /* Paramètre à choix (kind « choix », ex. écumoire Bas / Adéquat / Débordement) : valeur = rang 1..n du choix ;
+     la zone [lo, hi] désigne le ou les choix conformes. Paramètre « hors: 'watch' » (ex. alcalinité) : hors zone = à surveiller
+     (pastille jaune), dans la zone = conforme (vert), sans marge « près de la limite ». */
   var MARGE = 0.1;
+  function estChoix(f) { return !!f && f.kind === 'choix' && Array.isArray(f.choix) && f.choix.length > 0; }
+  function choixTxt(f, v) { var i = Math.round(+v) - 1; return estChoix(f) && i >= 0 && i < f.choix.length ? String(f.choix[i]) : null; }
+  /* Texte d'une valeur pour l'affichage : libellé du choix, sinon nombre à la précision du pas (virgule) */
+  function valeurTxt(f, v) {
+    if (v == null || v === '') return '';
+    var c = choixTxt(f, v); if (c != null) return c;
+    return nombre(v, f && f.step);
+  }
+  /* Saisie libre (formulaire admin, portail) → valeur enregistrée : un libellé de choix (sans accents ni casse) ou un nombre */
+  function sansAcc(x) { return String(x).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim(); }
+  function lireValeur(f, t) {
+    t = String(t == null ? '' : t).trim(); if (!t) return null;
+    if (estChoix(f)) { var k = sansAcc(t); for (var i = 0; i < f.choix.length; i++) if (sansAcc(f.choix[i]) === k) return i + 1; }
+    var n = parseFloat(t.replace(',', '.').replace(/[^\d.\-]/g, ''));
+    return isFinite(n) ? n : null;
+  }
   function etatEau(f, v) {
     if (v == null || v === '' || isNaN(+v)) return 'na';
     v = +v;
     var lo = +f.lo, hi = +f.hi, eps = 1e-9;
-    if (v < lo - eps || v > hi + eps) return 'action';
+    if (v < lo - eps || v > hi + eps) return f.hors === 'watch' ? 'watch' : 'action';
+    if (f.hors === 'watch' || estChoix(f)) return 'ok';
     var m = (hi - lo) * MARGE;
     if (m > 0 && (v < lo + m - eps || v > hi - m + eps)) return 'watch';
     return 'ok';
@@ -76,6 +96,11 @@
     var r = 'na';
     (etats || []).forEach(function (e) { if ((RANG[e] || 0) > RANG[r]) r = e; });
     return r;
+  }
+  /* Zone visée en texte : « 7,2 – 7,6 », ou le(s) choix conforme(s) « Adéquat » */
+  function zoneTxt(f) {
+    if (estChoix(f)) { var o = []; for (var i = Math.ceil(+f.lo); i <= Math.floor(+f.hi); i++) { var c = choixTxt(f, i); if (c != null) o.push(c); } return o.join(' ou '); }
+    return +f.lo === +f.hi ? nombre(f.lo, f.step) : nombre(f.lo, f.step) + ' – ' + nombre(f.hi, f.step);
   }
   function nombre(v, step) {
     var d = String(step || 1).indexOf('.') >= 0 ? String(step).split('.')[1].length : 0;
@@ -90,9 +115,9 @@
       var v = r.vals && r.vals[f.key];
       if (v == null || (touched && !touched[f.key])) return;
       var e = etatEau(f, v);
-      var zone = nombre(f.lo, f.step) + ' – ' + nombre(f.hi, f.step);
-      out.push({ id: 'eau:' + f.key, systeme: 'eau', libelle: f.label, etat: e, valeur: nombre(v, f.step) + (f.unit ? ' ' + f.unit : ''),
-        detail: e === 'action' ? 'Hors zone · zone ' + zone : e === 'watch' ? 'Près de la limite · zone ' + zone : 'Zone ' + zone,
+      var zone = zoneTxt(f), ch = estChoix(f);
+      out.push({ id: 'eau:' + f.key, systeme: 'eau', libelle: f.label, etat: e, valeur: valeurTxt(f, v) + (f.unit && !ch ? ' ' + f.unit : ''),
+        detail: e === 'action' || (e === 'watch' && f.hors === 'watch') ? 'Hors zone · zone ' + zone : e === 'watch' ? 'Près de la limite · zone ' + zone : 'Zone ' + zone,
         note: acts[f.key] ? 'Mesure prise : ' + acts[f.key] : '' });
     });
     var P0 = r.points || null;
@@ -166,6 +191,7 @@
   }
 
   var api = { SYSTEMES: SYSTEMES, NOM: NOM, LIB: LIB, LIB_CLIENT: LIB_CLIENT, NIVEAUX: NIVEAUX, NIVEAU_NOM: NIVEAU_NOM, DROITS: DROITS, MARGE: MARGE,
+    estChoix: estChoix, choixTxt: choixTxt, valeurTxt: valeurTxt, lireValeur: lireValeur, zoneTxt: zoneTxt,
     systemeDe: systemeDe, pointsDuType: pointsDuType, propres: propres, etatEau: etatEau, pire: pire, itemsVisite: itemsVisite, etatsSystemes: etatsSystemes,
     compteurs: compteurs, score: score, pastilles: pastilles, verdict: verdict, resume: resume, depuis: depuis, droits: droits, visible: visible, masquer: masquer };
   if (typeof module === 'object' && module.exports) module.exports = api; else root.SAInsp = api;
