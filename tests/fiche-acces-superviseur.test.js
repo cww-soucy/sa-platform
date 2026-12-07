@@ -17,7 +17,11 @@ function tables() {
   t.comptes_publics.push({ id: 'chef', prenom: 'Chef', nom: 'Équipe', role: 'superviseur', dept: 'Terrain', tel: '' });
   return t;
 }
-const allerResume = (page) => page.evaluate(() => { const t = window.__terrain; t.open('wo:wo-mine'); t.setStep(t.vals().cur.sid, 'resume'); });
+// la tournée (bons du jour) arrive après les sites et le catalogue : attendre le bon avant d'ouvrir la fiche (sinon vals().cur est vide)
+const allerResume = async (page) => {
+  await page.waitForFunction(() => window.__terrain.jobs.some((j) => j.id === 'wo:wo-mine'));
+  await page.evaluate(() => { const t = window.__terrain; t.open('wo:wo-mine'); t.setStep(t.vals().cur.sid, 'resume'); });
+};
 
 test('technicien : la fiche reste bloquée sur les points obligatoires', async () => {
   const USER = { id: 'kael', prenom: 'Kaël', nom: 'Test', role: 'technicien', dept: 'Terrain', tel: '', email: '' };
