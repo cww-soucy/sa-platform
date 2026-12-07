@@ -155,3 +155,31 @@ Comp.prototype.pcSiteVals=function(site){var self=this;if(!this.nivL)this.loadNi
     voirTout:function(){self.go('niveaux',{nivQ:site.nom,nivVue:'site',nivBas:false,nivCat:''});},catalogue:function(){self.pcOpen();},
     addOpts:[{v:'',l:'Suivre un autre produit ici…',sel:!self.state.pcAdd}].concat(C.produits.filter(function(p){return!nomS[p.nom.toLowerCase()];}).map(function(p){return{v:p.nom,l:p.nom+' · '+(catN[p.categorie]||'Autres'),sel:self.state.pcAdd===p.nom};})),
     onAdd:function(e){var v=e.target.value;if(v)self.pcSuivi(site,v,true);}};};
+
+/* ---------- Réapprovisionnement dans Monitoring et au mur de contrôle (Charles, 07/12) ----------
+   Clients ayant au moins un produit « Bas » (dernier niveau connu), avec la livraison cédulée s'il y en a une :
+   bon de livraison pas encore livré pour ce client (même nom ou même adresse), sinon bon de travail de livraison à venir. */
+Comp.prototype.reapproList=function(){var self=this,D=this.D;if(!D)return null;
+  if(!this.nivL||(Array.isArray(this.nivL)&&this._nivAt&&Date.now()-this._nivAt>300000)){this._nivAt=Date.now();this.loadNiv(!!this.nivL);}
+  if(!this._nivAt)this._nivAt=Date.now();
+  if(!Array.isArray(this.nivL))return null;if(this.docs&&this.docs.bl===undefined)this.loadDocs('bl');
+  var today=iso(new Date()),BL=Array.isArray(this.docs&&this.docs.bl)?this.docs.bl:[],nm=this.names();
+  var M=nivModele(this.nivL,D.byId||{});
+  return M.sites.filter(function(x){return x.nBas>0;}).map(function(x){var s=D.byId[x.id]||{nom:x.nom},kn=norm(s.nom),ka=norm(s.addr);
+    var bl=BL.filter(function(b){return b.status!=='livre'&&((kn&&norm(b.client)===kn)||(ka&&norm(b.adresse)===ka));}).sort(function(a,b){return String(a.date||'9').localeCompare(String(b.date||'9'));})[0];
+    var wo=!bl&&(D.wo||[]).filter(function(w){return w.date>=today&&!woDone(w.status)&&norm(w.client)===kn&&/livr|reappro|r.approvision/i.test(norm(w.type+' '+w.descr));}).sort(function(a,b){return String(a.date).localeCompare(String(b.date));})[0];
+    var ced=bl?{date:bl.date||'',txt:'Livraison cédulée'+(bl.date?' le '+fdate(bl.date):' (sans date)')+' · '+blNoTxt(bl)+(String(bl.technicien||'').trim()?' · '+bl.technicien:''),retard:!!(bl.date&&bl.date<today),open:function(){self.openDoc('bl',bl.id);}}
+      :wo?{date:wo.date,txt:'Bon de travail de livraison le '+fdate(wo.date)+(wo.assigne?' · '+splitIds(wo.assigne).map(function(i){return nm[i]||i;}).join(', '):''),retard:false,open:function(){self.go('operations');}}:null;
+    var bas=x.items.filter(function(i){return i.bas;});
+    return{id:x.id,nom:x.nom,n:bas.length,produits:bas.map(function(i){return i.produit+(i.q!=null?' ('+nivQ(i.q,i.unite)+')':'');}).join(', '),ced:ced,date:x.date};})
+    .sort(function(a,b){return(a.ced?1:0)-(b.ced?1:0)||b.n-a.n||a.nom.localeCompare(b.nom,'fr');});};
+Comp.prototype.reapproVals=function(){var self=this,st=this.state;if(st.mod!=='monitoring'&&!st.monWall)return{reapOn:false,wallReap:[],reapBySite:{}};
+  var L=this.reapproList();if(!L)return{reapOn:false,wallReap:[],reapBySite:{}};
+  var nP=L.reduce(function(t,x){return t+x.n;},0),nC=L.filter(function(x){return x.ced;}).length,by={};
+  var rows=L.map(function(x){by[x.id]=x;return{nom:x.nom,produits:x.produits,n:x.n+' produit'+(x.n>1?'s':'')+' à livrer',ced:x.ced?x.ced.txt+(x.ced.retard?' · en retard':''):'Aucune livraison cédulée',hasCed:!!x.ced,noCed:!x.ced,
+    bd:x.ced?'1px solid var(--color-divider)':'2px solid var(--color-accent-900)',go:function(){self.setState({monWall:false});self.go('niveaux',{nivQ:x.nom,nivVue:'site',nivBas:true,nivCat:''});},
+    voirCed:function(){if(x.ced)x.ced.open();},aria:'Voir la livraison cédulée pour '+x.nom};});
+  return{reapOn:true,reapRows:rows,reapNone:!rows.length,reapResume:rows.length?nP+' produit'+(nP>1?'s':'')+' à livrer chez '+rows.length+' client'+(rows.length>1?'s':'')+' · '+nC+' livraison'+(nC>1?'s':'')+' cédulée'+(nC>1?'s':''):'Rien à réapprovisionner pour l’instant',
+    reapGo:function(){self.go('niveaux',{nivBas:true,nivVue:'site',nivQ:'',nivCat:''});},
+    reapKpi:{l:'Produits à livrer',v:String(nP),s:rows.length?rows.length+' client(s) · '+nC+' livraison(s) cédulée(s)':'chez les clients',hot:rows.length>nC},
+    wallReap:rows.map(function(r){return Object.assign({},r,{bg:r.hasCed?'rgba(255,255,255,.05)':'#c0392b'});}),wallReapNone:!rows.length,reapBySite:by};};
