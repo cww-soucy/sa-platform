@@ -72,6 +72,25 @@ test('sa-terrain : écumoire en 3 boutons, pastille verte / jaune / rouge', asyn
   await page.close();
 });
 
+test('sa-terrain : température spa avec minimum seulement (≥ 90 °F)', async () => {
+  const t = base(); t.types_bassin[1].fields.push(TSPA);
+  const { page, errors } = await openApp(browser, srv.url, { app: 'terrain', user: USER_T, tables: t });
+  await page.waitForFunction(() => window.__terrain && window.__terrain.syncAt);
+  await page.evaluate(() => { try { localStorage.setItem('sa_terrain_temp_f', '1'); } catch (e) {} window.__terrain.open('wo:wo-mine'); });
+  await page.getByRole('button', { name: 'Continuer : Eau du bassin' }).click();
+  await page.getByRole('button', { name: 'Saisir Température au clavier' }).click();
+  await page.getByRole('textbox', { name: 'Saisir Température au clavier' }).fill('89');
+  await page.getByRole('textbox', { name: 'Saisir Température au clavier' }).press('Enter');
+  const g = () => page.evaluate(() => { const x = window.__terrain.vals().fields.find((y) => y.key === 'temp'); return { bad: x.bad, badTxt: x.badTxt, hi: x.hiTxt, dot: x.dotTxt }; });
+  assert.deepEqual(await g(), { bad: true, badTxt: 'Bas · viser ≥ 90', hi: '', dot: 'Hors norme' });
+  await page.getByRole('button', { name: 'Saisir Température au clavier' }).click();
+  await page.getByRole('textbox', { name: 'Saisir Température au clavier' }).fill('90');
+  await page.getByRole('textbox', { name: 'Saisir Température au clavier' }).press('Enter');
+  assert.equal((await g()).bad, false);
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
 test('sa-admin : relevé d’écumoire affiché en texte ; l’éditeur garde le choix et l’alcalinité « jaune »', async () => {
   const t = base(); t.types_bassin[1].fields.push(ECU, ALC);
   t.releves.push({ id: 'r9', site_id: 1, site_nom: 'Piscine Alpha', tech: 'kael', tech_nom: 'Kaël Test', date: iso(new Date()), heure: '10:00', type_code: 'MI', vals: { ph: 7.4, ecu: 1, alc: 120 }, touched: { ph: 1, ecu: 1, alc: 1 }, checks: {}, prods: {} });
