@@ -237,13 +237,28 @@
 
     <!-- ═ Hivernement du site : listes et configuration par ouvrage ═ -->
     <sc-if value="{{ iq.isHiver }}"><div style="padding:18px 22px;display:flex;flex-direction:column;gap:18px">
-      <!-- Opérations saisonnières du site : ouverture au printemps (préventif) puis fermeture / hivernement à l'automne -->
-      <div data-ouverture style="display:flex;flex-direction:column;gap:6px">
-        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><sa-i n="sun" s="18"></sa-i><h3 style="margin:0;font-size:22px">Ouverture du bassin · printemps</h3><span style="font-size:14px;flex:1">{{ iq.hiv.ouvResume }}</span>
-          <button class="btn btn-primary" onClick="{{ iq.hiv.nouvelleOuverture }}">Nouvelle ouverture (printemps)</button></div>
-        <sc-if value="{{ iq.hiv.ouvNone }}"><div style="font-size:14px;border:1px dashed var(--color-text);padding:10px 12px">Aucune ouverture enregistrée pour ce site. Préparez-la ici en préventif : la liste suit les ouvrages du site, comme l’hivernement.</div></sc-if>
-        <table class="table" style="font-size:14px"><tbody><sc-for list="{{ iq.hiv.ouvRows }}" as="r"><tr data-hiv-ouv="{{ r.date }}">
-          <td style="font-weight:600">{{ r.date }}</td><td>{{ r.type }}<br><span style="font-size:12px">{{ r.tech }}</span></td><td>{{ r.av }}</td><td style="font-weight:600">{{ r.etat }}</td>
+      <!-- Menu des opérations : une carte par opération liée à un bon (premier jet des étapes dans checklist.js › MODELES_OP) -->
+      <div data-ops-menu style="display:flex;flex-direction:column;gap:8px">
+        <div style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap"><h3 style="margin:0;font-size:22px">Menu des opérations</h3><span style="font-size:13px">Chaque opération a sa liste d’étapes, liée à un bon de travail. « Modifier les étapes » ouvre l’éditeur de modèles.</span></div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px">
+          <sc-for list="{{ iq.hiv.menu }}" as="c"><div data-op="{{ c.code }}" style="border:1px solid var(--color-text);padding:10px 12px;display:flex;flex-direction:column;gap:6px">
+            <div style="display:flex;align-items:center;gap:8px"><sa-i n="{{ c.icone }}" s="20"></sa-i><b style="flex:1;font:600 18px var(--font-heading)">{{ c.nom }}</b><span style="font-size:12px;white-space:nowrap">{{ c.quand }}</span></div>
+            <span style="font-size:14px">{{ c.desc }}</span>
+            <span style="font-size:12px;color:var(--color-neutral-700)">{{ c.bon }} · {{ c.etapes }}</span>
+            <b style="font-size:13px">{{ c.dernier }}</b>
+            <sc-if value="{{ c.voir }}"><div style="border-top:1px solid var(--color-divider);padding-top:6px;display:flex;flex-direction:column;gap:4px;font-size:13px">
+              <sc-for list="{{ c.secs }}" as="s"><div><b>{{ s.titre }}</b><ul style="margin:2px 0 0;padding-left:18px"><sc-for list="{{ s.items }}" as="it"><li>{{ it.t }}<sc-if value="{{ it.crit }}"> <b>(critique)</b></sc-if></li></sc-for></ul></div></sc-for></div></sc-if>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:auto">
+              <button class="btn btn-primary" onClick="{{ c.commencer }}" aria-label="Commencer : {{ c.aria }}" style="min-height:32px;padding:4px 10px;font-size:14px">Commencer</button>
+              <button class="btn btn-secondary" onClick="{{ c.creerBon }}" aria-label="Créer le bon : {{ c.aria }}" style="min-height:32px;padding:4px 10px;font-size:14px">Créer le bon</button>
+              <button class="btn btn-ghost" onClick="{{ c.toggle }}" aria-label="{{ c.voirLbl }} : {{ c.aria }}" style="min-height:32px;padding:4px 8px;font-size:14px">{{ c.voirLbl }}</button>
+              <button class="btn btn-ghost" onClick="{{ c.modifier }}" aria-label="Modifier les étapes : {{ c.aria }}" style="min-height:32px;padding:4px 8px;font-size:14px">Modifier les étapes</button>
+            </div></div></sc-for>
+        </div></div>
+      <div data-ops-site style="display:flex;flex-direction:column;gap:6px"><h3 style="margin:0;font-size:22px">Opérations faites pour ce site</h3>
+        <sc-if value="{{ iq.hiv.opsNone }}"><div style="font-size:14px;border:1px dashed var(--color-text);padding:10px 12px">Aucune opération enregistrée pour ce site. Choisissez une opération dans le menu ci-dessus et cliquez « Commencer ».</div></sc-if>
+        <table class="table" style="font-size:14px"><tbody><sc-for list="{{ iq.hiv.ops }}" as="r"><tr data-op-ligne="{{ r.date }}">
+          <td style="font-weight:600;white-space:nowrap">{{ r.date }}</td><td>{{ r.type }}<br><span style="font-size:12px">{{ r.tech }}</span></td><td>{{ r.av }}<div style="font-size:12px;font-weight:700">{{ r.ac }}</div></td><td style="font-weight:600">{{ r.etat }}</td>
           <td style="text-align:right;white-space:nowrap"><button class="btn btn-ghost" onClick="{{ r.print }}">Imprimer</button><button class="btn btn-ghost" onClick="{{ r.send }}">Envoyer au client</button><button class="btn btn-secondary" onClick="{{ r.open }}">Ouvrir</button></td>
         </tr></sc-for></tbody></table></div>
       <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;border-top:1px solid var(--color-divider);padding-top:14px"><sa-i n="snow" s="18"></sa-i><h3 style="margin:0;font-size:22px">Fermeture · hivernement</h3><b style="font-size:14px;flex:1">{{ iq.hiv.resume }}</b>
@@ -255,7 +270,7 @@
           <td style="font-weight:600">{{ r.date }}</td><td>{{ r.type }}<br><span style="font-size:12px">{{ r.tech }}</span></td><td>{{ r.av }}</td><td style="font-weight:600">{{ r.etat }}</td>
           <td style="text-align:right;white-space:nowrap"><button class="btn btn-ghost" onClick="{{ r.print }}">Imprimer</button><button class="btn btn-ghost" onClick="{{ r.send }}">Envoyer au client</button><button class="btn btn-secondary" onClick="{{ r.open }}">Ouvrir</button></td>
         </tr></sc-for></tbody></table></div>
-      <div style="display:flex;flex-direction:column;gap:6px"><div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><h3 style="margin:0;font-size:22px;flex:1">Configuration par ouvrage</h3>
+      <div data-hiv-config style="display:flex;flex-direction:column;gap:6px"><div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><h3 style="margin:0;font-size:22px;flex:1">Configuration par ouvrage</h3>
           <span style="font-size:13px">{{ iq.hiv.plan }}</span><button class="btn btn-ghost" onClick="{{ iq.hiv.gabarits }}">Gabarits d’hivernage</button></div>
         <span style="font-size:13px">Gabarit et étapes propres à chaque ouvrage (retirées ou ajoutées pour ce site). Les ajustements faits sur place dans sa-terrain apparaissent ici.</span>
         <sc-if value="{{ iq.hiv.sansOuv }}"><div style="font-size:15px;border:1px dashed var(--color-text);padding:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span style="flex:1">Aucun ouvrage déclaré : la liste suit le type du site. Ajoutez les bassins, jeux d’eau ou fontaines dans la fiche du site pour régler chacun.</span><button class="btn btn-secondary" onClick="{{ iq.hiv.ficheSite }}">Fiche du site</button></div></sc-if>

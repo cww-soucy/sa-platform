@@ -1187,12 +1187,77 @@ button{font-family:inherit}
       { id: 'remise', titre: 'Documentation et remise au client', col: 'Point inspecté', items: [pt('Manuels, garanties et fiches techniques remis'), pt('Formation de l’opérateur faite'),
         pt('Clés, codes et accès remis'), pt('Liste des déficiences transmise au client')] }] }
   ];
+  /* Opérations liées à un bon de travail (menu « Opérations » de la page d’un site) : mêmes listes que les modèles d’inspection
+     (genre insp, rangées dans gabarits_hivernage), marquées types ['_insp', '_op']. Chaque étape se répond Fait / À reprendre / S.O.
+     wo = type du bon de travail lié ; quand = moment de l’année ; PREMIER JET à faire valider par Soucy Aquatik. */
+  var OP = '_op', REP_OP = ['Fait', 'À reprendre', 'S.O.'];
+  var et = function (t, crit) { var o = { t: t, choix: REP_OP.slice() }; if (crit) o.crit = true; return o; };
+  var SEC = function (id, titre, items) { return { id: id, titre: titre, col: 'Étape', items: items }; };
+  var MODELES_OP = [
+    { code: 'op-ouverture', nom: 'Ouverture du bassin (printemps)', types: [INSP, OP], ordre: 101, wo: 'miseeneau', icone: 'sun', quand: 'Printemps, en préventif',
+      desc: 'Remise en service après l’hiver : bouchons retirés, mécanique redémarrée, eau équilibrée avant l’ouverture au public.',
+      alerte: 'Comparer les bouchons et pièces retirés avec la liste d’hivernement du site : chaque bouchon posé à l’automne doit être retiré.', conseils: [], sections: [
+      SEC('prep', 'Préparation et sécurité', [et('Bon de travail, ODT et liste d’hivernement de l’automne en main'), et('Équipements cadenassés avant les travaux', true),
+        et('Eau et débris retirés de la couverture d’hiver'), et('Couverture retirée, nettoyée, séchée et rangée')]),
+      SEC('bassin', 'Bassin et surfaces', [et('Bouchons d’hivernage retirés des retours, écumoires et prises (nombre comparé à la liste d’automne)', true),
+        et('Grilles de drains de fond en place et vissées', true), et('Revêtement, céramique et joints inspectés (dommages du gel)'),
+        et('Échelles, mains courantes et équipements de plage réinstallés et serrés'), et('Ligne de flottaison nettoyée')]),
+      SEC('meca', 'Mécanique et circulation', [et('Bouchons de vidange des pompes, préfiltres, manomètres et sondes réinstallés'), et('Filtres vérifiés : média ou cartouches en place'),
+        et('Valves rouvertes selon le schéma de la salle mécanique'), et('Bassin rempli au niveau d’opération'), et('Pompes amorcées, aucune fuite ni bruit anormal', true),
+        et('Lavage à contre-courant ou rinçage du filtre fait'), et('Chauffage, thermopompe ou échangeur remis en service'), et('Dosage automatique remis en service, sondes pH et ORP calibrées')]),
+      SEC('elec', 'Électricité', [et('Alimentation rétablie, panneaux identifiés'), et('Disjoncteur de fuite à la terre (DDFT) testé', true), et('Éclairage subaquatique testé'),
+        et('Bouton d’arrêt d’urgence testé', true)]),
+      SEC('eau', 'Eau', [et('Analyse de départ : pH, chlore, alcalinité, dureté calcique (stabilisant si extérieur)'), et('Traitement de choc et équilibrage faits'),
+        et('Circulation continue au moins 24 h avant l’ouverture'), et('Analyse de contrôle dans les normes avant l’ouverture au public', true)]),
+      SEC('remise', 'Sécurité et remise au client', [et('Affichage réglementaire en place (profondeur, règlements, capacité)'), et('Équipement de sauvetage et trousse de premiers soins présents'),
+        et('Registre RQEP prêt pour la saison'), et('Déficiences notées et transmises au client'), et('Photo d’ensemble du bassin prise')])] },
+    { code: 'op-livraison', nom: 'Livraison et mise en eau d’un bassin', types: [INSP, OP], ordre: 102, wo: 'installation', icone: 'truck', quand: 'À la livraison',
+      desc: 'Spa ou bassin neuf : vérification du site, réception sans dommage, installation, première mise en eau et remise au client.', alerte: '', conseils: [], sections: [
+      SEC('avant', 'Avant la livraison', [et('Rendez-vous confirmé avec le client'), et('Accès mesuré : largeur des passages, pente, obstacles'),
+        et('Base ou dalle de niveau, capacité portante vérifiée'), et('Alimentation électrique dédiée prête (faite par un électricien)', true)]),
+      SEC('reception', 'Réception', [et('Inspection visuelle à l’arrivée, photos prises'), et('Numéros de série notés'), et('Dommages de transport notés au bon et au transporteur')]),
+      SEC('install', 'Installation', [et('Bassin positionné et mis à niveau'), et('Raccords hydrauliques serrés, joints en place'), et('Raccordement électrique vérifié, DDFT testé', true)]),
+      SEC('eau', 'Mise en eau', [et('Bassin rincé puis rempli au niveau'), et('Air purgé des pompes et des jets'), et('Démarrage : aucune fuite', true), et('Chauffage en marche, consigne réglée'),
+        et('Analyse et équilibrage de l’eau, désinfectant ajouté')]),
+      SEC('remise', 'Remise au client', [et('Formation : utilisation, entretien, sécurité'), et('Couvercle et sangles de sécurité installés'), et('Manuels et garanties remis, garantie enregistrée'),
+        et('Client a signé le bon de livraison')])] },
+    { code: 'op-jeux-ouverture', nom: 'Mise en service des jeux d’eau', types: [INSP, OP], ordre: 103, wo: 'miseeneau', icone: 'waves', quand: 'Printemps',
+      desc: 'Remise en marche des jeux d’eau : lignes rincées, buses et contrôleur vérifiés, désinfection et surface sécuritaire.', alerte: '', conseils: [], sections: [
+      SEC('prep', 'Préparation', [et('Équipements cadenassés avant les travaux', true), et('Protections d’hiver et bouchons retirés'), et('Buses et gicleurs réinstallés, sans débris')]),
+      SEC('meca', 'Mécanique et contrôle', [et('Lignes rincées une à une'), et('Réservoir et filtration nettoyés et en marche'), et('Désinfection (chlore ou UV) en service', true),
+        et('Contrôleur : heures et séquences programmées'), et('Bouton ou détecteur d’activation testé')]),
+      SEC('site', 'Aire de jeux', [et('Surface antidérapante sans défaut, drains dégagés'), et('Analyse d’eau dans les normes', true), et('Affichage des règlements en place')])] },
+    { code: 'op-vidange', nom: 'Vidange et nettoyage de bassin', types: [INSP, OP], ordre: 104, wo: 'entretien', icone: 'cycle', quand: 'Au besoin',
+      desc: 'Vidange complète : autorisations, protection contre le soulèvement, nettoyage, inspection et remplissage.', alerte: 'Bassin creusé : vérifier la nappe phréatique et la soupape hydrostatique avant de vider.', conseils: [], sections: [
+      SEC('avant', 'Avant de vider', [et('Autorisation de rejet de la municipalité obtenue', true), et('Eau déchlorée avant le rejet'), et('Nappe phréatique et soupape hydrostatique vérifiées', true),
+        et('Équipements arrêtés et cadenassés', true)]),
+      SEC('travaux', 'Nettoyage et inspection', [et('Bassin vidé, débris retirés'), et('Surfaces lavées (lavage acide si prévu)'), et('Revêtement, céramique et joints inspectés, déficiences photographiées'),
+        et('Réparations mineures faites ou notées au bon')]),
+      SEC('remplir', 'Remplissage', [et('Bassin rempli, équipements remis en marche'), et('Équilibrage de l’eau fait'), et('Analyse de contrôle dans les normes', true)])] },
+    { code: 'op-equipement', nom: 'Remplacement d’un équipement', types: [INSP, OP], ordre: 105, wo: 'reparation', icone: 'wrench', quand: 'Au besoin',
+      desc: 'Pompe, filtre, chauffe-eau ou doseur : retrait sécuritaire, installation, essais et mise à jour de la fiche du site.', alerte: '', conseils: [], sections: [
+      SEC('avant', 'Préparation', [et('Pièce reçue conforme au bon (modèle, puissance, raccords)'), et('Équipement cadenassé, valves fermées', true)]),
+      SEC('travaux', 'Remplacement', [et('Ancien équipement retiré, photo prise'), et('Nouvel équipement installé et fixé'), et('Raccords serrés, aucune fuite', true),
+        et('Raccordement électrique vérifié')]),
+      SEC('essais', 'Essais et suivi', [et('Démarrage et essai de fonctionnement'), et('Réglages notés (pression, débit, consigne)'), et('Ancien équipement récupéré ou éliminé'),
+        et('Fiche du site mise à jour (modèle, numéro de série, date)')])] }
+  ];
   function estInsp(g) { return !!(g && (g.types || []).indexOf(INSP) >= 0); }
+  function estOp(g) { return !!(g && (g.types || []).indexOf(OP) >= 0); }
+  function estOpD(d) { return !!(d && d.genre === 'insp' && ((d.plan && d.plan.op) || /^op-/.test(String(d.modele || '')))); }
   /* Modèles d’inspection en service : ceux de la base (types ['_insp']) remplacent ou complètent les modèles intégrés */
-  function modelesInsp(rows) {
+  function modelesInsp(rows, avecOps) {
     var b = (rows || []).filter(function (r) { return r && estInsp(r) && Array.isArray(r.sections) && r.sections.length; }), out = [];
-    MODELES_INSP.forEach(function (m) { if (!b.some(function (r) { return r.code === m.code; })) out.push(m); });
-    return out.concat(b.filter(function (r) { return r.actif !== false; })).sort(function (a, c) { return (a.ordre || 0) - (c.ordre || 0); });
+    MODELES_INSP.concat(MODELES_OP).forEach(function (m) { if (!b.some(function (r) { return r.code === m.code; })) out.push(m); });
+    return out.concat(b.filter(function (r) { return r.actif !== false; })).filter(function (m) { return avecOps || !estOp(m); }).sort(function (a, c) { return (a.ordre || 0) - (c.ordre || 0); });
+  }
+  /* Menu des opérations : modèles marqués « _op » (intégrés, ou ceux de la base qui les remplacent) */
+  function modelesOp(rows) {
+    /* la table n’a pas de colonnes pour le bon lié, l’icône et la description : on les reprend du modèle intégré du même code */
+    return modelesInsp(rows, true).filter(estOp).map(function (m) {
+      var i = MODELES_OP.filter(function (x) { return x.code === m.code; })[0] || {};
+      return Object.assign({ wo: i.wo || 'autre', icone: i.icone || 'clipboard', quand: i.quand || '', desc: i.desc || '' }, m);
+    });
   }
   /* Plan d’une inspection : les sections du modèle telles quelles (clés « section-étape »), plus les sections propres au site */
   function planInsp(m, adj) {
@@ -1201,7 +1266,7 @@ button{font-family:inherit}
       if (s.col2) o.col2 = s.col2; if (s.num) o.num = true; if (s.commun) o.commun = true; return o;
     }).filter(function (s) { return s.items.length; });
     corps.forEach(function (s, i) { s.no = i + 2; });
-    return { v: 1, genre: 'insp', modele: m ? m.code : '', ouvrages: [], sections: corps, conseils: (m && m.conseils) || [], alerte: (m && m.alerte) || '' };
+    return { v: 1, genre: 'insp', op: estOp(m), modele: m ? m.code : '', ouvrages: [], sections: corps, conseils: (m && m.conseils) || [], alerte: (m && m.alerte) || '' };
   }
   function copie(x) { return JSON.parse(JSON.stringify(x)); }
   /* Gabarits en service : table gabarits_hivernage si elle est remplie, sinon ceux ci-dessus */
@@ -1376,9 +1441,9 @@ button{font-family:inherit}
     { code: 'autre', nom: 'Autre (préciser)', formation: true }
   ];
   function estInspD(d) { return !!(d && d.genre === 'insp'); }
-  function titreDe(d) { return estInspD(d) ? 'Inspection' : TITRE; }
+  function titreDe(d) { return estOpD(d) ? 'Opération' : estInspD(d) ? 'Inspection' : TITRE; }
   function typeDe(d) {
-    if (estInspD(d)) return { code: 'insp', nom: String(d.modele_nom || '').trim() || 'Inspection personnalisée', formation: true };
+    if (estInspD(d)) return { code: estOpD(d) ? 'op' : 'insp', nom: String(d.modele_nom || '').trim() || (estOpD(d) ? 'Opération' : 'Inspection personnalisée'), formation: true };
     var c = d && d.type, t = TYPES.filter(function (x) { return x.code === c; })[0] || TYPES[0];
     var nom = t.code === 'autre' ? String(d.type_nom || '').trim() || 'Intervention' : t.nom;
     return { code: t.code, nom: nom, formation: d && typeof d.formation === 'boolean' ? d.formation : t.formation };
@@ -1435,7 +1500,7 @@ button{font-family:inherit}
   /* Points à corriger d’une inspection : réponse « À corriger » (ou « non conforme »), avec la note du point */
   function aCorriger(d) {
     d = norm(d); var out = [];
-    sectionsDe(d).forEach(function (s) { s.items.forEach(function (it) { var r = reponse(d, it); if (/corriger|non.conforme/i.test(r)) out.push({ k: it.k, section: s.titre, t: label(it), note: d.notes[it.k] || '', crit: !!it.crit }); }); });
+    sectionsDe(d).forEach(function (s) { s.items.forEach(function (it) { var r = reponse(d, it); if (/corriger|reprendre|non.conforme/i.test(r)) out.push({ k: it.k, section: s.titre, t: label(it), note: d.notes[it.k] || '', crit: !!it.crit }); }); });
     return out;
   }
   /* Avancement : toutes les cases, comme le formulaire papier (formation des employés nommés comprise) */
@@ -1470,7 +1535,7 @@ button{font-family:inherit}
   /* Ligne de rapports_hivernage (sans id / created_*) à partir de la saisie */
   function toReport(d, base, photos) {
     d = norm(d); var p = progress(d), i = d.info, b = base || {};
-    var s0 = { id: 'hivernement', title: (estInspD(d) ? 'Inspection — ' : 'Liste de contrôle d’hivernement — ') + typeDe(d).nom, tag: critiquesManquants(d).length ? 'urgent' : '',
+    var s0 = { id: 'hivernement', title: (estOpD(d) ? 'Opération — ' : estInspD(d) ? 'Inspection — ' : 'Liste de contrôle d’hivernement — ') + typeDe(d).nom, tag: critiquesManquants(d).length ? 'urgent' : '',
       items: ['Avancement : ' + p.done + ' / ' + p.total + ' cases (' + p.pct + ' %)'].concat(INFO.filter(function (f) { return i[f[0]]; }).map(function (f) { return f[1] + ' : ' + i[f[0]]; })),
       photos: photos || [], hivernement: d };
     var T = typeDe(d), SD = sectionsDe(d), N = SD.length;
@@ -1483,7 +1548,7 @@ button{font-family:inherit}
     var emp = T.formation ? d.employes.filter(function (e) { return String(e.nom).trim(); }) : [];
     if (emp.length) secs.push({ id: 'hv-employes', title: 'Employés formés', tag: '', photos: [], items: emp.map(function (e) { return e.nom + ' — formation ' + (e.formation ? 'complétée' : 'non complétée') + ', démonstration ' + (e.demo ? 'réussie' : 'non réussie'); }) });
     return Object.assign({}, b, { site_id: b.site_id || '', site_nom: i.site || b.site_nom || '', client: b.client || '', objet: estInspD(d) ? T.nom : TITRE + ' — ' + T.nom.toLowerCase(),
-      titre: titreDe(d) + ' — ' + (i.site || b.site_nom || ''), sous_titre: (estInspD(d) ? 'Rapport d’inspection · ' : 'Liste de contrôle d’intervention · ') + T.nom, date_rapport: b.date_rapport || i.date || '', date_inspection: i.date || b.date_inspection || '',
+      titre: titreDe(d) + ' — ' + (i.site || b.site_nom || ''), sous_titre: (estInspD(d) && !estOpD(d) ? 'Rapport d’inspection · ' : 'Liste de contrôle d’intervention · ') + T.nom, date_rapport: b.date_rapport || i.date || '', date_inspection: i.date || b.date_inspection || '',
       prepare_par: b.prepare_par || 'Soucy Aquatik', technicien: i.chef || b.technicien || '', sections: secs, plan: b.plan || [], suivi: b.suivi || [], timeline: b.timeline || { q1: '', q2: '', q3: '', q4: '' },
       callout: d.remarques || '', signataire_sa: i.chef || '', signataire_client: d.responsable || '' });
   }
@@ -1511,9 +1576,9 @@ button{font-family:inherit}
     var box = function (on) { return '<span class="box' + (on ? ' on' : '') + '">' + (on ? '✓' : '') + '</span>'; };
     var row = function (it, withNum) { var on = !!d.c[it.k]; return '<tr class="' + (on ? 'done' : '') + (it.crit ? ' critical' : '') + '"><td class="cb">' + box(on) + '</td>' + (withNum ? '<td class="num">' + E(it.n) + '</td>' : '') + '<td class="t">' + E(it.t) + (it.b ? ' <strong>' + E(it.b) + '</strong>' : '') + (d.notes[it.k] ? '<div class="note">' + E(d.notes[it.k]) + '</div>' : '') + (choixDe(it) ? ' — <strong>' + (reponse(d, it) ? E(reponse(d, it)) : '____') + '</strong> <span class="choix">(' + E(choixDe(it).join(' / ')) + ')</span>' : '') + '</td></tr>'; };
     var h = '<!DOCTYPE html><html lang="fr"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>' + E(titreDe(d) + ' — ' + (i.site || '')) + '</title><style>' + CSS + '</style></head><body><div class="page">'
-      + '<header class="top"><div><h1>' + E(titreDe(d) + ' — ' + (i.site || '')) + '</h1><div class="sub">' + (estInspD(d) ? 'Rapport d’inspection · ' : 'Liste de contrôle d’intervention · ') + E(T.nom) + '</div></div><img src="' + LOGO + '" alt="Soucy Aquatik"></header><div class="body">'
-      + (estInspD(d) ? (function () { var ac = aCorriger(d), conf = 0; sectionsDe(d).forEach(function (s) { s.items.forEach(function (it) { if (reponse(d, it) === 'Conforme' || (!choixDe(it) && d.c[it.k])) conf++; }); });
-          return '<div class="kpis"><div class="kpi"><div class="val">' + p.total + '</div><div class="lbl">Points inspectés</div></div><div class="kpi"><div class="val">' + conf + '</div><div class="lbl">Conformes</div></div><div class="kpi"><div class="val">' + ac.length + '</div><div class="lbl">À corriger</div></div></div>'
+      + '<header class="top"><div><h1>' + E(titreDe(d) + ' — ' + (i.site || '')) + '</h1><div class="sub">' + (estInspD(d) && !estOpD(d) ? 'Rapport d’inspection · ' : 'Liste de contrôle d’intervention · ') + E(T.nom) + '</div></div><img src="' + LOGO + '" alt="Soucy Aquatik"></header><div class="body">'
+      + (estInspD(d) ? (function () { var ac = aCorriger(d), conf = 0; sectionsDe(d).forEach(function (s) { s.items.forEach(function (it) { if (reponse(d, it) === 'Conforme' || reponse(d, it) === 'Fait' || (!choixDe(it) && d.c[it.k])) conf++; }); }); var OPd = estOpD(d);
+          return '<div class="kpis"><div class="kpi"><div class="val">' + p.total + '</div><div class="lbl">' + (OPd ? 'Étapes' : 'Points inspectés') + '</div></div><div class="kpi"><div class="val">' + conf + '</div><div class="lbl">' + (OPd ? 'Faites' : 'Conformes') + '</div></div><div class="kpi"><div class="val">' + ac.length + '</div><div class="lbl">' + (OPd ? 'À reprendre' : 'À corriger') + '</div></div></div>'
             + (ac.length ? '<div class="alert">Déficiences à corriger :<ul class="clean">' + ac.map(function (x) { return '<li>' + E(x.section + ' — ' + x.t) + (x.note ? ' : ' + E(x.note) : '') + '</li>'; }).join('') + '</ul></div>' : ''); })()
         : '<div class="kpis"><div class="kpi"><div class="val">' + p.total + '</div><div class="lbl">Cases au total</div></div><div class="kpi"><div class="val">' + p.done + '</div><div class="lbl">Cases cochées</div></div><div class="kpi"><div class="val">' + p.pct + ' %</div><div class="lbl">Avancement</div></div></div>')
       + '<h2>1. Informations générales</h2><div class="info-grid">' + INFO.map(function (f) { return '<div class="field' + (f[3] ? ' wide' : '') + '"><label>' + E(f[1]) + ' :</label><span>' + E(i[f[0]]) + '</span></div>'; }).join('') + '</div>';
@@ -1681,9 +1746,10 @@ button{font-family:inherit}
       + (d.remarques ? '\nRemarques : ' + d.remarques + '\n' : '')
       + '\nLa liste de contrôle complète est jointe à ce courriel.\n\nSoucy Aquatik';
   }
-  function fichier(d) { d = norm(d); return ((estInspD(d) ? 'Inspection ' : 'Hivernement ') + (d.info.site || '') + ' ' + (d.info.date || '')).trim().replace(/[\\/:*?"<>|\s]+/g, '-').replace(/-{2,}/g, '-').replace(/^-|-$/g, '') + '.html'; }
+  function fichier(d) { d = norm(d); return ((estOpD(d) ? 'Operation ' : estInspD(d) ? 'Inspection ' : 'Hivernement ') + (d.info.site || '') + ' ' + (d.info.date || '')).trim().replace(/[\\/:*?"<>|\s]+/g, '-').replace(/-{2,}/g, '-').replace(/^-|-$/g, '') + '.html'; }
 
-  var api = { SECTIONS: SECTIONS, GABARITS: GABARITS, DEFAUT: DEFAUT, gabarits: gabarits, gabaritDe: gabaritDe, planSite: planSite, planPourSite: planPourSite, avecAjustements: avecAjustements, libelleRef: libelleRef, iid: iid, choixDe: choixDe, reponse: reponse, planDe: planDe, versTexte: versTexte, deTexte: deTexte, INFO: INFO, TYPES: TYPES, typeDe: typeDe, sectionsDe: sectionsDe, sectionsLibres: sectionsLibres, LIBRE: LIBRE, numeros: numeros, travauxDe: travauxDe, materielDe: materielDe, matSugg: matSugg, court: court, MODELES_INSP: MODELES_INSP, INSP: INSP, REP_INSP: REP_INSP, estInsp: estInsp, estInspD: estInspD, modelesInsp: modelesInsp, planInsp: planInsp, aCorriger: aCorriger, titreDe: titreDe, TIPS: TIPS, ALERTE: ALERTE, LOGO: LOGO, blank: blank, norm: norm, isChecklist: isChecklist, fromReport: fromReport, photosOf: photosOf,
+  var api = { SECTIONS: SECTIONS, GABARITS: GABARITS, DEFAUT: DEFAUT, gabarits: gabarits, gabaritDe: gabaritDe, planSite: planSite, planPourSite: planPourSite, avecAjustements: avecAjustements, libelleRef: libelleRef, iid: iid, choixDe: choixDe, reponse: reponse, planDe: planDe, versTexte: versTexte, deTexte: deTexte, INFO: INFO, TYPES: TYPES, typeDe: typeDe, sectionsDe: sectionsDe, sectionsLibres: sectionsLibres, LIBRE: LIBRE, numeros: numeros, travauxDe: travauxDe, materielDe: materielDe, matSugg: matSugg, court: court, MODELES_INSP: MODELES_INSP, INSP: INSP, REP_INSP: REP_INSP, estInsp: estInsp, estInspD: estInspD, modelesInsp: modelesInsp,
+    MODELES_OP: MODELES_OP, OP: OP, REP_OP: REP_OP, estOp: estOp, estOpD: estOpD, modelesOp: modelesOp, planInsp: planInsp, aCorriger: aCorriger, titreDe: titreDe, TIPS: TIPS, ALERTE: ALERTE, LOGO: LOGO, blank: blank, norm: norm, isChecklist: isChecklist, fromReport: fromReport, photosOf: photosOf,
     progress: progress, manquants: manquants, critiquesManquants: critiquesManquants, toReport: toReport, html: html, htmlClassique: htmlClassique, htmlHiv: htmlHiv, fontesCss: fontesCss, duree: duree, unites: unites, propre: propre, dateLongue: dateLongue, texte: texte, fichier: fichier };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.SAHiv = api;
 })(typeof window !== 'undefined' ? window : this);
@@ -1723,7 +1789,7 @@ button{font-family:inherit}
       G('fiche', 'Fiche d’un site · onglets', 'Les onglets d’un site dans Inspections et rapports.', [
         ['fiche.bilan', 'Bilan par système', P('sites.insp')], ['fiche.visite', 'Visites (historique de Visites et tendances)', P('sites.insp')], ['fiche.produits', 'Produits chez le client', P('sites.insp')], ['fiche.perso', 'Inspections', P('sites.insp')],
         ['fiche.tendances', 'Tendance de l’eau (graphique de Visites et tendances)', P('sites.insp')], ['fiche.saisie', 'Nouvelle inspection (saisie bureau)', P('sites.insp')], ['fiche.bassins', 'Bassins et plan', P('sites.insp')],
-        ['fiche.hiver', 'Hivernement et ouverture', P('sites.insp')], ['fiche.acces', 'Accès client', P('sites.insp')], ['fiche.points', 'Points de contrôle', P('sites.insp')]]),
+        ['fiche.hiver', 'Opérations et hivernement', P('sites.insp')], ['fiche.acces', 'Accès client', P('sites.insp')], ['fiche.points', 'Points de contrôle', P('sites.insp')]]),
       G('monitoring', 'Monitoring · sections', 'Les blocs de l’écran Monitoring.', [
         ['mon.mur', 'Bouton « Mur de contrôle »', P('menu.monitoring')], ['mon.livraisons', 'Livraisons en cours', P('menu.monitoring')], ['mon.equipe', 'Équipe en ce moment', P('menu.monitoring')],
         ['mon.flux', 'Flux terrain', P('menu.monitoring')], ['mon.salles', 'Salles mécaniques', P('menu.monitoring')], ['mon.horszone', 'Relevés hors zone', P('menu.monitoring')]]),
