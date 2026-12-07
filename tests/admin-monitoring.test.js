@@ -187,8 +187,10 @@ test('demande du terrain « Marquer traitée » : PATCH statut, journal, plus co
   assert.deepEqual(await kpi(), [2, '1 urgence(s)']);
   await page.getByText('Urgence — Fuite salle mécanique').first().waitFor();
   await page.getByRole('button', { name: 'Marquer traitée' }).first().waitFor();
-  const avant = await page.getByRole('button', { name: 'Marquer traitée' }).count();
+  // (le bandeau « Demandes du terrain » en haut de l'écran a aussi ses boutons : on ne compte que ceux du flux)
+  const avant = await page.locator('main button:has-text("Marquer traitée"):not([data-demban] *)').count();
   assert.equal(avant, 2, 'un bouton par demande ouverte du flux');
+  assert.equal(await page.locator('[data-demban] button:has-text("Marquer traitée")').count(), 2, 'et une par demande dans le bandeau');
   // la demande urgente (la plus récente) est en tête du flux
   await page.locator('main').getByText('Urgence — Fuite salle mécanique').locator('xpath=..').getByRole('button', { name: 'Marquer traitée' }).click();
   await page.waitForFunction(() => /Demande marquée traitée/.test(window.__admin.state.toast || ''));
@@ -201,7 +203,8 @@ test('demande du terrain « Marquer traitée » : PATCH statut, journal, plus co
   assert.equal(w[0].body.statut, 'Traitée');
   assert.equal(db.rows('demandes').find((d) => d.id === 'd1').statut, 'Envoyée', 'l’autre demande est intacte');
   assert.ok(await attendre(page, () => db.rows('audit_log').some((a) => a.ressource === 'demandes' && a.ressource_id === 'd2')), 'journal d’audit');
-  assert.equal(await page.getByRole('button', { name: 'Marquer traitée' }).count(), 1, 'plus de bouton sur la demande traitée');
+  assert.equal(await page.locator('main button:has-text("Marquer traitée"):not([data-demban] *)').count(), 1, 'plus de bouton sur la demande traitée');
+  assert.equal(await page.locator('[data-demban] button:has-text("Marquer traitée")').count(), 1, 'ni dans le bandeau');
   await page.evaluate(() => window.__admin.go('globale'));
   await page.waitForTimeout(200);
   assert.doesNotMatch(await page.locator('main').innerText(), /urgente\(s\) non traitée/);

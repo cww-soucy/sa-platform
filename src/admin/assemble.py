@@ -54,7 +54,18 @@ SOON='''<sc-if value="{{ isSoon }}"><div style="padding:28px;max-width:640px;dis
 '''
 WARN='<sc-if value="{{ hasWarn }}"><div role="alert" style="margin:0 0 16px;padding:10px 14px;border:2px solid var(--color-accent-900);font-size:14px;line-height:1.4;display:flex;gap:12px;align-items:center;flex-wrap:wrap"><span style="flex:1;min-width:240px">{{ warnTxt }}</span><button onClick="{{ retry }}" class="btn" style="min-height:32px">Réessayer</button></div></sc-if>\n'
 mm=re.search(r'<main[^>]*>',M)
-if mm: M=M[:mm.end()]+WARN+LOAD+SOON+M[mm.end():]
+# Bandeau des demandes du terrain ouvertes (OK du superviseur / déblocage, urgences…), visible sur tous les écrans (07/12/2026)
+DEMBAN=('<sc-if value="{{ hasDemBan }}"><section data-demban="1" role="status" aria-live="polite" style="margin:0 0 16px;padding:12px 16px;background:var(--color-accent-900);color:#ffffff;display:flex;flex-direction:column;gap:8px">'
+  '<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><b style="font:600 18px var(--font-heading);flex:1;min-width:220px">{{ demBanTitre }}</b>'
+  '<button onClick="{{ demBanVoir }}" style="all:unset;cursor:pointer;font-size:14px;text-decoration:underline">Voir dans Monitoring</button></div>'
+  '<sc-for list="{{ demBan }}" as="d"><div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:6px 0;border-top:1px solid rgba(255,255,255,.25)">'
+  '<div style="flex:1;min-width:240px;display:flex;flex-direction:column;gap:2px"><span><b>{{ d.type }}</b> · {{ d.who }} · {{ d.site }} · <span style="font-variant-numeric:tabular-nums">{{ d.h }}</span></span>'
+  '<sc-if value="{{ d.hasTxt }}"><span style="font-size:13px;opacity:.9">{{ d.txt }}</span></sc-if></div>'
+  '<sc-if value="{{ d.hasPhoto }}"><button onClick="{{ d.openPhoto }}" style="all:unset;cursor:pointer;font-size:14px;text-decoration:underline">Photo</button></sc-if>'
+  '<button onClick="{{ d.ok }}" style="all:unset;cursor:pointer;box-sizing:border-box;min-height:34px;padding:6px 14px;background:#ffffff;color:var(--color-accent-900);font-weight:600">{{ d.okLbl }}</button>'
+  '<sc-if value="{{ d.canRef }}"><button onClick="{{ d.ref }}" style="all:unset;cursor:pointer;box-sizing:border-box;min-height:34px;padding:6px 14px;border:1px solid #ffffff">Refuser</button></sc-if></div></sc-for>'
+  '<sc-if value="{{ hasDemBanPlus }}"><span style="font-size:13px">{{ demBanPlus }}</span></sc-if></section></sc-if>\n')
+if mm: M=M[:mm.end()]+WARN+DEMBAN+LOAD+SOON+M[mm.end():]
 else: print('!! <main> introuvable')
 
 # ---------- Temps + Planning : navigation de semaine, libellés dynamiques ----------
