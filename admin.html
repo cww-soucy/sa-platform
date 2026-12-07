@@ -787,13 +787,28 @@ html.nav-repli .sa-shell{grid-template-columns:72px minmax(0,1fr)!important}html
 
     <!-- ═ Hivernement du site : listes et configuration par ouvrage ═ -->
     <template data-sc="if" value="{{ iq.isHiver }}"><div style="padding:18px 22px;display:flex;flex-direction:column;gap:18px">
-      <!-- Opérations saisonnières du site : ouverture au printemps (préventif) puis fermeture / hivernement à l'automne -->
-      <div data-ouverture style="display:flex;flex-direction:column;gap:6px">
-        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><sa-i n="sun" s="18"></sa-i><h3 style="margin:0;font-size:22px">Ouverture du bassin · printemps</h3><span style="font-size:14px;flex:1">{{ iq.hiv.ouvResume }}</span>
-          <button class="btn btn-primary" onClick="{{ iq.hiv.nouvelleOuverture }}">Nouvelle ouverture (printemps)</button></div>
-        <template data-sc="if" value="{{ iq.hiv.ouvNone }}"><div style="font-size:14px;border:1px dashed var(--color-text);padding:10px 12px">Aucune ouverture enregistrée pour ce site. Préparez-la ici en préventif : la liste suit les ouvrages du site, comme l’hivernement.</div></template>
-        <table class="table" style="font-size:14px"><tbody><template data-sc="for" list="{{ iq.hiv.ouvRows }}" as="r"><tr data-hiv-ouv="{{ r.date }}">
-          <td style="font-weight:600">{{ r.date }}</td><td>{{ r.type }}<br><span style="font-size:12px">{{ r.tech }}</span></td><td>{{ r.av }}</td><td style="font-weight:600">{{ r.etat }}</td>
+      <!-- Menu des opérations : une carte par opération liée à un bon (premier jet des étapes dans checklist.js › MODELES_OP) -->
+      <div data-ops-menu style="display:flex;flex-direction:column;gap:8px">
+        <div style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap"><h3 style="margin:0;font-size:22px">Menu des opérations</h3><span style="font-size:13px">Chaque opération a sa liste d’étapes, liée à un bon de travail. « Modifier les étapes » ouvre l’éditeur de modèles.</span></div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px">
+          <template data-sc="for" list="{{ iq.hiv.menu }}" as="c"><div data-op="{{ c.code }}" style="border:1px solid var(--color-text);padding:10px 12px;display:flex;flex-direction:column;gap:6px">
+            <div style="display:flex;align-items:center;gap:8px"><sa-i n="{{ c.icone }}" s="20"></sa-i><b style="flex:1;font:600 18px var(--font-heading)">{{ c.nom }}</b><span style="font-size:12px;white-space:nowrap">{{ c.quand }}</span></div>
+            <span style="font-size:14px">{{ c.desc }}</span>
+            <span style="font-size:12px;color:var(--color-neutral-700)">{{ c.bon }} · {{ c.etapes }}</span>
+            <b style="font-size:13px">{{ c.dernier }}</b>
+            <template data-sc="if" value="{{ c.voir }}"><div style="border-top:1px solid var(--color-divider);padding-top:6px;display:flex;flex-direction:column;gap:4px;font-size:13px">
+              <template data-sc="for" list="{{ c.secs }}" as="s"><div><b>{{ s.titre }}</b><ul style="margin:2px 0 0;padding-left:18px"><template data-sc="for" list="{{ s.items }}" as="it"><li>{{ it.t }}<template data-sc="if" value="{{ it.crit }}"> <b>(critique)</b></template></li></template></ul></div></template></div></template>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:auto">
+              <button class="btn btn-primary" onClick="{{ c.commencer }}" aria-label="Commencer : {{ c.aria }}" style="min-height:32px;padding:4px 10px;font-size:14px">Commencer</button>
+              <button class="btn btn-secondary" onClick="{{ c.creerBon }}" aria-label="Créer le bon : {{ c.aria }}" style="min-height:32px;padding:4px 10px;font-size:14px">Créer le bon</button>
+              <button class="btn btn-ghost" onClick="{{ c.toggle }}" aria-label="{{ c.voirLbl }} : {{ c.aria }}" style="min-height:32px;padding:4px 8px;font-size:14px">{{ c.voirLbl }}</button>
+              <button class="btn btn-ghost" onClick="{{ c.modifier }}" aria-label="Modifier les étapes : {{ c.aria }}" style="min-height:32px;padding:4px 8px;font-size:14px">Modifier les étapes</button>
+            </div></div></template>
+        </div></div>
+      <div data-ops-site style="display:flex;flex-direction:column;gap:6px"><h3 style="margin:0;font-size:22px">Opérations faites pour ce site</h3>
+        <template data-sc="if" value="{{ iq.hiv.opsNone }}"><div style="font-size:14px;border:1px dashed var(--color-text);padding:10px 12px">Aucune opération enregistrée pour ce site. Choisissez une opération dans le menu ci-dessus et cliquez « Commencer ».</div></template>
+        <table class="table" style="font-size:14px"><tbody><template data-sc="for" list="{{ iq.hiv.ops }}" as="r"><tr data-op-ligne="{{ r.date }}">
+          <td style="font-weight:600;white-space:nowrap">{{ r.date }}</td><td>{{ r.type }}<br><span style="font-size:12px">{{ r.tech }}</span></td><td>{{ r.av }}<div style="font-size:12px;font-weight:700">{{ r.ac }}</div></td><td style="font-weight:600">{{ r.etat }}</td>
           <td style="text-align:right;white-space:nowrap"><button class="btn btn-ghost" onClick="{{ r.print }}">Imprimer</button><button class="btn btn-ghost" onClick="{{ r.send }}">Envoyer au client</button><button class="btn btn-secondary" onClick="{{ r.open }}">Ouvrir</button></td>
         </tr></template></tbody></table></div>
       <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;border-top:1px solid var(--color-divider);padding-top:14px"><sa-i n="snow" s="18"></sa-i><h3 style="margin:0;font-size:22px">Fermeture · hivernement</h3><b style="font-size:14px;flex:1">{{ iq.hiv.resume }}</b>
@@ -805,7 +820,7 @@ html.nav-repli .sa-shell{grid-template-columns:72px minmax(0,1fr)!important}html
           <td style="font-weight:600">{{ r.date }}</td><td>{{ r.type }}<br><span style="font-size:12px">{{ r.tech }}</span></td><td>{{ r.av }}</td><td style="font-weight:600">{{ r.etat }}</td>
           <td style="text-align:right;white-space:nowrap"><button class="btn btn-ghost" onClick="{{ r.print }}">Imprimer</button><button class="btn btn-ghost" onClick="{{ r.send }}">Envoyer au client</button><button class="btn btn-secondary" onClick="{{ r.open }}">Ouvrir</button></td>
         </tr></template></tbody></table></div>
-      <div style="display:flex;flex-direction:column;gap:6px"><div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><h3 style="margin:0;font-size:22px;flex:1">Configuration par ouvrage</h3>
+      <div data-hiv-config style="display:flex;flex-direction:column;gap:6px"><div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><h3 style="margin:0;font-size:22px;flex:1">Configuration par ouvrage</h3>
           <span style="font-size:13px">{{ iq.hiv.plan }}</span><button class="btn btn-ghost" onClick="{{ iq.hiv.gabarits }}">Gabarits d’hivernage</button></div>
         <span style="font-size:13px">Gabarit et étapes propres à chaque ouvrage (retirées ou ajoutées pour ce site). Les ajustements faits sur place dans sa-terrain apparaissent ici.</span>
         <template data-sc="if" value="{{ iq.hiv.sansOuv }}"><div style="font-size:15px;border:1px dashed var(--color-text);padding:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span style="flex:1">Aucun ouvrage déclaré : la liste suit le type du site. Ajoutez les bassins, jeux d’eau ou fontaines dans la fiche du site pour régler chacun.</span><button class="btn btn-secondary" onClick="{{ iq.hiv.ficheSite }}">Fiche du site</button></div></template>
@@ -2678,12 +2693,77 @@ svg.leaflet-image-layer.leaflet-interactive path {
       { id: 'remise', titre: 'Documentation et remise au client', col: 'Point inspecté', items: [pt('Manuels, garanties et fiches techniques remis'), pt('Formation de l’opérateur faite'),
         pt('Clés, codes et accès remis'), pt('Liste des déficiences transmise au client')] }] }
   ];
+  /* Opérations liées à un bon de travail (menu « Opérations » de la page d’un site) : mêmes listes que les modèles d’inspection
+     (genre insp, rangées dans gabarits_hivernage), marquées types ['_insp', '_op']. Chaque étape se répond Fait / À reprendre / S.O.
+     wo = type du bon de travail lié ; quand = moment de l’année ; PREMIER JET à faire valider par Soucy Aquatik. */
+  var OP = '_op', REP_OP = ['Fait', 'À reprendre', 'S.O.'];
+  var et = function (t, crit) { var o = { t: t, choix: REP_OP.slice() }; if (crit) o.crit = true; return o; };
+  var SEC = function (id, titre, items) { return { id: id, titre: titre, col: 'Étape', items: items }; };
+  var MODELES_OP = [
+    { code: 'op-ouverture', nom: 'Ouverture du bassin (printemps)', types: [INSP, OP], ordre: 101, wo: 'miseeneau', icone: 'sun', quand: 'Printemps, en préventif',
+      desc: 'Remise en service après l’hiver : bouchons retirés, mécanique redémarrée, eau équilibrée avant l’ouverture au public.',
+      alerte: 'Comparer les bouchons et pièces retirés avec la liste d’hivernement du site : chaque bouchon posé à l’automne doit être retiré.', conseils: [], sections: [
+      SEC('prep', 'Préparation et sécurité', [et('Bon de travail, ODT et liste d’hivernement de l’automne en main'), et('Équipements cadenassés avant les travaux', true),
+        et('Eau et débris retirés de la couverture d’hiver'), et('Couverture retirée, nettoyée, séchée et rangée')]),
+      SEC('bassin', 'Bassin et surfaces', [et('Bouchons d’hivernage retirés des retours, écumoires et prises (nombre comparé à la liste d’automne)', true),
+        et('Grilles de drains de fond en place et vissées', true), et('Revêtement, céramique et joints inspectés (dommages du gel)'),
+        et('Échelles, mains courantes et équipements de plage réinstallés et serrés'), et('Ligne de flottaison nettoyée')]),
+      SEC('meca', 'Mécanique et circulation', [et('Bouchons de vidange des pompes, préfiltres, manomètres et sondes réinstallés'), et('Filtres vérifiés : média ou cartouches en place'),
+        et('Valves rouvertes selon le schéma de la salle mécanique'), et('Bassin rempli au niveau d’opération'), et('Pompes amorcées, aucune fuite ni bruit anormal', true),
+        et('Lavage à contre-courant ou rinçage du filtre fait'), et('Chauffage, thermopompe ou échangeur remis en service'), et('Dosage automatique remis en service, sondes pH et ORP calibrées')]),
+      SEC('elec', 'Électricité', [et('Alimentation rétablie, panneaux identifiés'), et('Disjoncteur de fuite à la terre (DDFT) testé', true), et('Éclairage subaquatique testé'),
+        et('Bouton d’arrêt d’urgence testé', true)]),
+      SEC('eau', 'Eau', [et('Analyse de départ : pH, chlore, alcalinité, dureté calcique (stabilisant si extérieur)'), et('Traitement de choc et équilibrage faits'),
+        et('Circulation continue au moins 24 h avant l’ouverture'), et('Analyse de contrôle dans les normes avant l’ouverture au public', true)]),
+      SEC('remise', 'Sécurité et remise au client', [et('Affichage réglementaire en place (profondeur, règlements, capacité)'), et('Équipement de sauvetage et trousse de premiers soins présents'),
+        et('Registre RQEP prêt pour la saison'), et('Déficiences notées et transmises au client'), et('Photo d’ensemble du bassin prise')])] },
+    { code: 'op-livraison', nom: 'Livraison et mise en eau d’un bassin', types: [INSP, OP], ordre: 102, wo: 'installation', icone: 'truck', quand: 'À la livraison',
+      desc: 'Spa ou bassin neuf : vérification du site, réception sans dommage, installation, première mise en eau et remise au client.', alerte: '', conseils: [], sections: [
+      SEC('avant', 'Avant la livraison', [et('Rendez-vous confirmé avec le client'), et('Accès mesuré : largeur des passages, pente, obstacles'),
+        et('Base ou dalle de niveau, capacité portante vérifiée'), et('Alimentation électrique dédiée prête (faite par un électricien)', true)]),
+      SEC('reception', 'Réception', [et('Inspection visuelle à l’arrivée, photos prises'), et('Numéros de série notés'), et('Dommages de transport notés au bon et au transporteur')]),
+      SEC('install', 'Installation', [et('Bassin positionné et mis à niveau'), et('Raccords hydrauliques serrés, joints en place'), et('Raccordement électrique vérifié, DDFT testé', true)]),
+      SEC('eau', 'Mise en eau', [et('Bassin rincé puis rempli au niveau'), et('Air purgé des pompes et des jets'), et('Démarrage : aucune fuite', true), et('Chauffage en marche, consigne réglée'),
+        et('Analyse et équilibrage de l’eau, désinfectant ajouté')]),
+      SEC('remise', 'Remise au client', [et('Formation : utilisation, entretien, sécurité'), et('Couvercle et sangles de sécurité installés'), et('Manuels et garanties remis, garantie enregistrée'),
+        et('Client a signé le bon de livraison')])] },
+    { code: 'op-jeux-ouverture', nom: 'Mise en service des jeux d’eau', types: [INSP, OP], ordre: 103, wo: 'miseeneau', icone: 'waves', quand: 'Printemps',
+      desc: 'Remise en marche des jeux d’eau : lignes rincées, buses et contrôleur vérifiés, désinfection et surface sécuritaire.', alerte: '', conseils: [], sections: [
+      SEC('prep', 'Préparation', [et('Équipements cadenassés avant les travaux', true), et('Protections d’hiver et bouchons retirés'), et('Buses et gicleurs réinstallés, sans débris')]),
+      SEC('meca', 'Mécanique et contrôle', [et('Lignes rincées une à une'), et('Réservoir et filtration nettoyés et en marche'), et('Désinfection (chlore ou UV) en service', true),
+        et('Contrôleur : heures et séquences programmées'), et('Bouton ou détecteur d’activation testé')]),
+      SEC('site', 'Aire de jeux', [et('Surface antidérapante sans défaut, drains dégagés'), et('Analyse d’eau dans les normes', true), et('Affichage des règlements en place')])] },
+    { code: 'op-vidange', nom: 'Vidange et nettoyage de bassin', types: [INSP, OP], ordre: 104, wo: 'entretien', icone: 'cycle', quand: 'Au besoin',
+      desc: 'Vidange complète : autorisations, protection contre le soulèvement, nettoyage, inspection et remplissage.', alerte: 'Bassin creusé : vérifier la nappe phréatique et la soupape hydrostatique avant de vider.', conseils: [], sections: [
+      SEC('avant', 'Avant de vider', [et('Autorisation de rejet de la municipalité obtenue', true), et('Eau déchlorée avant le rejet'), et('Nappe phréatique et soupape hydrostatique vérifiées', true),
+        et('Équipements arrêtés et cadenassés', true)]),
+      SEC('travaux', 'Nettoyage et inspection', [et('Bassin vidé, débris retirés'), et('Surfaces lavées (lavage acide si prévu)'), et('Revêtement, céramique et joints inspectés, déficiences photographiées'),
+        et('Réparations mineures faites ou notées au bon')]),
+      SEC('remplir', 'Remplissage', [et('Bassin rempli, équipements remis en marche'), et('Équilibrage de l’eau fait'), et('Analyse de contrôle dans les normes', true)])] },
+    { code: 'op-equipement', nom: 'Remplacement d’un équipement', types: [INSP, OP], ordre: 105, wo: 'reparation', icone: 'wrench', quand: 'Au besoin',
+      desc: 'Pompe, filtre, chauffe-eau ou doseur : retrait sécuritaire, installation, essais et mise à jour de la fiche du site.', alerte: '', conseils: [], sections: [
+      SEC('avant', 'Préparation', [et('Pièce reçue conforme au bon (modèle, puissance, raccords)'), et('Équipement cadenassé, valves fermées', true)]),
+      SEC('travaux', 'Remplacement', [et('Ancien équipement retiré, photo prise'), et('Nouvel équipement installé et fixé'), et('Raccords serrés, aucune fuite', true),
+        et('Raccordement électrique vérifié')]),
+      SEC('essais', 'Essais et suivi', [et('Démarrage et essai de fonctionnement'), et('Réglages notés (pression, débit, consigne)'), et('Ancien équipement récupéré ou éliminé'),
+        et('Fiche du site mise à jour (modèle, numéro de série, date)')])] }
+  ];
   function estInsp(g) { return !!(g && (g.types || []).indexOf(INSP) >= 0); }
+  function estOp(g) { return !!(g && (g.types || []).indexOf(OP) >= 0); }
+  function estOpD(d) { return !!(d && d.genre === 'insp' && ((d.plan && d.plan.op) || /^op-/.test(String(d.modele || '')))); }
   /* Modèles d’inspection en service : ceux de la base (types ['_insp']) remplacent ou complètent les modèles intégrés */
-  function modelesInsp(rows) {
+  function modelesInsp(rows, avecOps) {
     var b = (rows || []).filter(function (r) { return r && estInsp(r) && Array.isArray(r.sections) && r.sections.length; }), out = [];
-    MODELES_INSP.forEach(function (m) { if (!b.some(function (r) { return r.code === m.code; })) out.push(m); });
-    return out.concat(b.filter(function (r) { return r.actif !== false; })).sort(function (a, c) { return (a.ordre || 0) - (c.ordre || 0); });
+    MODELES_INSP.concat(MODELES_OP).forEach(function (m) { if (!b.some(function (r) { return r.code === m.code; })) out.push(m); });
+    return out.concat(b.filter(function (r) { return r.actif !== false; })).filter(function (m) { return avecOps || !estOp(m); }).sort(function (a, c) { return (a.ordre || 0) - (c.ordre || 0); });
+  }
+  /* Menu des opérations : modèles marqués « _op » (intégrés, ou ceux de la base qui les remplacent) */
+  function modelesOp(rows) {
+    /* la table n’a pas de colonnes pour le bon lié, l’icône et la description : on les reprend du modèle intégré du même code */
+    return modelesInsp(rows, true).filter(estOp).map(function (m) {
+      var i = MODELES_OP.filter(function (x) { return x.code === m.code; })[0] || {};
+      return Object.assign({ wo: i.wo || 'autre', icone: i.icone || 'clipboard', quand: i.quand || '', desc: i.desc || '' }, m);
+    });
   }
   /* Plan d’une inspection : les sections du modèle telles quelles (clés « section-étape »), plus les sections propres au site */
   function planInsp(m, adj) {
@@ -2692,7 +2772,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
       if (s.col2) o.col2 = s.col2; if (s.num) o.num = true; if (s.commun) o.commun = true; return o;
     }).filter(function (s) { return s.items.length; });
     corps.forEach(function (s, i) { s.no = i + 2; });
-    return { v: 1, genre: 'insp', modele: m ? m.code : '', ouvrages: [], sections: corps, conseils: (m && m.conseils) || [], alerte: (m && m.alerte) || '' };
+    return { v: 1, genre: 'insp', op: estOp(m), modele: m ? m.code : '', ouvrages: [], sections: corps, conseils: (m && m.conseils) || [], alerte: (m && m.alerte) || '' };
   }
   function copie(x) { return JSON.parse(JSON.stringify(x)); }
   /* Gabarits en service : table gabarits_hivernage si elle est remplie, sinon ceux ci-dessus */
@@ -2867,9 +2947,9 @@ svg.leaflet-image-layer.leaflet-interactive path {
     { code: 'autre', nom: 'Autre (préciser)', formation: true }
   ];
   function estInspD(d) { return !!(d && d.genre === 'insp'); }
-  function titreDe(d) { return estInspD(d) ? 'Inspection' : TITRE; }
+  function titreDe(d) { return estOpD(d) ? 'Opération' : estInspD(d) ? 'Inspection' : TITRE; }
   function typeDe(d) {
-    if (estInspD(d)) return { code: 'insp', nom: String(d.modele_nom || '').trim() || 'Inspection personnalisée', formation: true };
+    if (estInspD(d)) return { code: estOpD(d) ? 'op' : 'insp', nom: String(d.modele_nom || '').trim() || (estOpD(d) ? 'Opération' : 'Inspection personnalisée'), formation: true };
     var c = d && d.type, t = TYPES.filter(function (x) { return x.code === c; })[0] || TYPES[0];
     var nom = t.code === 'autre' ? String(d.type_nom || '').trim() || 'Intervention' : t.nom;
     return { code: t.code, nom: nom, formation: d && typeof d.formation === 'boolean' ? d.formation : t.formation };
@@ -2926,7 +3006,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
   /* Points à corriger d’une inspection : réponse « À corriger » (ou « non conforme »), avec la note du point */
   function aCorriger(d) {
     d = norm(d); var out = [];
-    sectionsDe(d).forEach(function (s) { s.items.forEach(function (it) { var r = reponse(d, it); if (/corriger|non.conforme/i.test(r)) out.push({ k: it.k, section: s.titre, t: label(it), note: d.notes[it.k] || '', crit: !!it.crit }); }); });
+    sectionsDe(d).forEach(function (s) { s.items.forEach(function (it) { var r = reponse(d, it); if (/corriger|reprendre|non.conforme/i.test(r)) out.push({ k: it.k, section: s.titre, t: label(it), note: d.notes[it.k] || '', crit: !!it.crit }); }); });
     return out;
   }
   /* Avancement : toutes les cases, comme le formulaire papier (formation des employés nommés comprise) */
@@ -2961,7 +3041,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
   /* Ligne de rapports_hivernage (sans id / created_*) à partir de la saisie */
   function toReport(d, base, photos) {
     d = norm(d); var p = progress(d), i = d.info, b = base || {};
-    var s0 = { id: 'hivernement', title: (estInspD(d) ? 'Inspection — ' : 'Liste de contrôle d’hivernement — ') + typeDe(d).nom, tag: critiquesManquants(d).length ? 'urgent' : '',
+    var s0 = { id: 'hivernement', title: (estOpD(d) ? 'Opération — ' : estInspD(d) ? 'Inspection — ' : 'Liste de contrôle d’hivernement — ') + typeDe(d).nom, tag: critiquesManquants(d).length ? 'urgent' : '',
       items: ['Avancement : ' + p.done + ' / ' + p.total + ' cases (' + p.pct + ' %)'].concat(INFO.filter(function (f) { return i[f[0]]; }).map(function (f) { return f[1] + ' : ' + i[f[0]]; })),
       photos: photos || [], hivernement: d };
     var T = typeDe(d), SD = sectionsDe(d), N = SD.length;
@@ -2974,7 +3054,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
     var emp = T.formation ? d.employes.filter(function (e) { return String(e.nom).trim(); }) : [];
     if (emp.length) secs.push({ id: 'hv-employes', title: 'Employés formés', tag: '', photos: [], items: emp.map(function (e) { return e.nom + ' — formation ' + (e.formation ? 'complétée' : 'non complétée') + ', démonstration ' + (e.demo ? 'réussie' : 'non réussie'); }) });
     return Object.assign({}, b, { site_id: b.site_id || '', site_nom: i.site || b.site_nom || '', client: b.client || '', objet: estInspD(d) ? T.nom : TITRE + ' — ' + T.nom.toLowerCase(),
-      titre: titreDe(d) + ' — ' + (i.site || b.site_nom || ''), sous_titre: (estInspD(d) ? 'Rapport d’inspection · ' : 'Liste de contrôle d’intervention · ') + T.nom, date_rapport: b.date_rapport || i.date || '', date_inspection: i.date || b.date_inspection || '',
+      titre: titreDe(d) + ' — ' + (i.site || b.site_nom || ''), sous_titre: (estInspD(d) && !estOpD(d) ? 'Rapport d’inspection · ' : 'Liste de contrôle d’intervention · ') + T.nom, date_rapport: b.date_rapport || i.date || '', date_inspection: i.date || b.date_inspection || '',
       prepare_par: b.prepare_par || 'Soucy Aquatik', technicien: i.chef || b.technicien || '', sections: secs, plan: b.plan || [], suivi: b.suivi || [], timeline: b.timeline || { q1: '', q2: '', q3: '', q4: '' },
       callout: d.remarques || '', signataire_sa: i.chef || '', signataire_client: d.responsable || '' });
   }
@@ -3002,9 +3082,9 @@ svg.leaflet-image-layer.leaflet-interactive path {
     var box = function (on) { return '<span class="box' + (on ? ' on' : '') + '">' + (on ? '✓' : '') + '</span>'; };
     var row = function (it, withNum) { var on = !!d.c[it.k]; return '<tr class="' + (on ? 'done' : '') + (it.crit ? ' critical' : '') + '"><td class="cb">' + box(on) + '</td>' + (withNum ? '<td class="num">' + E(it.n) + '</td>' : '') + '<td class="t">' + E(it.t) + (it.b ? ' <strong>' + E(it.b) + '</strong>' : '') + (d.notes[it.k] ? '<div class="note">' + E(d.notes[it.k]) + '</div>' : '') + (choixDe(it) ? ' — <strong>' + (reponse(d, it) ? E(reponse(d, it)) : '____') + '</strong> <span class="choix">(' + E(choixDe(it).join(' / ')) + ')</span>' : '') + '</td></tr>'; };
     var h = '<!DOCTYPE html><html lang="fr"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>' + E(titreDe(d) + ' — ' + (i.site || '')) + '</title><style>' + CSS + '</style></head><body><div class="page">'
-      + '<header class="top"><div><h1>' + E(titreDe(d) + ' — ' + (i.site || '')) + '</h1><div class="sub">' + (estInspD(d) ? 'Rapport d’inspection · ' : 'Liste de contrôle d’intervention · ') + E(T.nom) + '</div></div><img src="' + LOGO + '" alt="Soucy Aquatik"></header><div class="body">'
-      + (estInspD(d) ? (function () { var ac = aCorriger(d), conf = 0; sectionsDe(d).forEach(function (s) { s.items.forEach(function (it) { if (reponse(d, it) === 'Conforme' || (!choixDe(it) && d.c[it.k])) conf++; }); });
-          return '<div class="kpis"><div class="kpi"><div class="val">' + p.total + '</div><div class="lbl">Points inspectés</div></div><div class="kpi"><div class="val">' + conf + '</div><div class="lbl">Conformes</div></div><div class="kpi"><div class="val">' + ac.length + '</div><div class="lbl">À corriger</div></div></div>'
+      + '<header class="top"><div><h1>' + E(titreDe(d) + ' — ' + (i.site || '')) + '</h1><div class="sub">' + (estInspD(d) && !estOpD(d) ? 'Rapport d’inspection · ' : 'Liste de contrôle d’intervention · ') + E(T.nom) + '</div></div><img src="' + LOGO + '" alt="Soucy Aquatik"></header><div class="body">'
+      + (estInspD(d) ? (function () { var ac = aCorriger(d), conf = 0; sectionsDe(d).forEach(function (s) { s.items.forEach(function (it) { if (reponse(d, it) === 'Conforme' || reponse(d, it) === 'Fait' || (!choixDe(it) && d.c[it.k])) conf++; }); }); var OPd = estOpD(d);
+          return '<div class="kpis"><div class="kpi"><div class="val">' + p.total + '</div><div class="lbl">' + (OPd ? 'Étapes' : 'Points inspectés') + '</div></div><div class="kpi"><div class="val">' + conf + '</div><div class="lbl">' + (OPd ? 'Faites' : 'Conformes') + '</div></div><div class="kpi"><div class="val">' + ac.length + '</div><div class="lbl">' + (OPd ? 'À reprendre' : 'À corriger') + '</div></div></div>'
             + (ac.length ? '<div class="alert">Déficiences à corriger :<ul class="clean">' + ac.map(function (x) { return '<li>' + E(x.section + ' — ' + x.t) + (x.note ? ' : ' + E(x.note) : '') + '</li>'; }).join('') + '</ul></div>' : ''); })()
         : '<div class="kpis"><div class="kpi"><div class="val">' + p.total + '</div><div class="lbl">Cases au total</div></div><div class="kpi"><div class="val">' + p.done + '</div><div class="lbl">Cases cochées</div></div><div class="kpi"><div class="val">' + p.pct + ' %</div><div class="lbl">Avancement</div></div></div>')
       + '<h2>1. Informations générales</h2><div class="info-grid">' + INFO.map(function (f) { return '<div class="field' + (f[3] ? ' wide' : '') + '"><label>' + E(f[1]) + ' :</label><span>' + E(i[f[0]]) + '</span></div>'; }).join('') + '</div>';
@@ -3172,9 +3252,10 @@ svg.leaflet-image-layer.leaflet-interactive path {
       + (d.remarques ? '\nRemarques : ' + d.remarques + '\n' : '')
       + '\nLa liste de contrôle complète est jointe à ce courriel.\n\nSoucy Aquatik';
   }
-  function fichier(d) { d = norm(d); return ((estInspD(d) ? 'Inspection ' : 'Hivernement ') + (d.info.site || '') + ' ' + (d.info.date || '')).trim().replace(/[\\/:*?"<>|\s]+/g, '-').replace(/-{2,}/g, '-').replace(/^-|-$/g, '') + '.html'; }
+  function fichier(d) { d = norm(d); return ((estOpD(d) ? 'Operation ' : estInspD(d) ? 'Inspection ' : 'Hivernement ') + (d.info.site || '') + ' ' + (d.info.date || '')).trim().replace(/[\\/:*?"<>|\s]+/g, '-').replace(/-{2,}/g, '-').replace(/^-|-$/g, '') + '.html'; }
 
-  var api = { SECTIONS: SECTIONS, GABARITS: GABARITS, DEFAUT: DEFAUT, gabarits: gabarits, gabaritDe: gabaritDe, planSite: planSite, planPourSite: planPourSite, avecAjustements: avecAjustements, libelleRef: libelleRef, iid: iid, choixDe: choixDe, reponse: reponse, planDe: planDe, versTexte: versTexte, deTexte: deTexte, INFO: INFO, TYPES: TYPES, typeDe: typeDe, sectionsDe: sectionsDe, sectionsLibres: sectionsLibres, LIBRE: LIBRE, numeros: numeros, travauxDe: travauxDe, materielDe: materielDe, matSugg: matSugg, court: court, MODELES_INSP: MODELES_INSP, INSP: INSP, REP_INSP: REP_INSP, estInsp: estInsp, estInspD: estInspD, modelesInsp: modelesInsp, planInsp: planInsp, aCorriger: aCorriger, titreDe: titreDe, TIPS: TIPS, ALERTE: ALERTE, LOGO: LOGO, blank: blank, norm: norm, isChecklist: isChecklist, fromReport: fromReport, photosOf: photosOf,
+  var api = { SECTIONS: SECTIONS, GABARITS: GABARITS, DEFAUT: DEFAUT, gabarits: gabarits, gabaritDe: gabaritDe, planSite: planSite, planPourSite: planPourSite, avecAjustements: avecAjustements, libelleRef: libelleRef, iid: iid, choixDe: choixDe, reponse: reponse, planDe: planDe, versTexte: versTexte, deTexte: deTexte, INFO: INFO, TYPES: TYPES, typeDe: typeDe, sectionsDe: sectionsDe, sectionsLibres: sectionsLibres, LIBRE: LIBRE, numeros: numeros, travauxDe: travauxDe, materielDe: materielDe, matSugg: matSugg, court: court, MODELES_INSP: MODELES_INSP, INSP: INSP, REP_INSP: REP_INSP, estInsp: estInsp, estInspD: estInspD, modelesInsp: modelesInsp,
+    MODELES_OP: MODELES_OP, OP: OP, REP_OP: REP_OP, estOp: estOp, estOpD: estOpD, modelesOp: modelesOp, planInsp: planInsp, aCorriger: aCorriger, titreDe: titreDe, TIPS: TIPS, ALERTE: ALERTE, LOGO: LOGO, blank: blank, norm: norm, isChecklist: isChecklist, fromReport: fromReport, photosOf: photosOf,
     progress: progress, manquants: manquants, critiquesManquants: critiquesManquants, toReport: toReport, html: html, htmlClassique: htmlClassique, htmlHiv: htmlHiv, fontesCss: fontesCss, duree: duree, unites: unites, propre: propre, dateLongue: dateLongue, texte: texte, fichier: fichier };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.SAHiv = api;
 })(typeof window !== 'undefined' ? window : this);
@@ -3406,7 +3487,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
       G('fiche', 'Fiche d’un site · onglets', 'Les onglets d’un site dans Inspections et rapports.', [
         ['fiche.bilan', 'Bilan par système', P('sites.insp')], ['fiche.visite', 'Visites (historique de Visites et tendances)', P('sites.insp')], ['fiche.produits', 'Produits chez le client', P('sites.insp')], ['fiche.perso', 'Inspections', P('sites.insp')],
         ['fiche.tendances', 'Tendance de l’eau (graphique de Visites et tendances)', P('sites.insp')], ['fiche.saisie', 'Nouvelle inspection (saisie bureau)', P('sites.insp')], ['fiche.bassins', 'Bassins et plan', P('sites.insp')],
-        ['fiche.hiver', 'Hivernement et ouverture', P('sites.insp')], ['fiche.acces', 'Accès client', P('sites.insp')], ['fiche.points', 'Points de contrôle', P('sites.insp')]]),
+        ['fiche.hiver', 'Opérations et hivernement', P('sites.insp')], ['fiche.acces', 'Accès client', P('sites.insp')], ['fiche.points', 'Points de contrôle', P('sites.insp')]]),
       G('monitoring', 'Monitoring · sections', 'Les blocs de l’écran Monitoring.', [
         ['mon.mur', 'Bouton « Mur de contrôle »', P('menu.monitoring')], ['mon.livraisons', 'Livraisons en cours', P('menu.monitoring')], ['mon.equipe', 'Équipe en ce moment', P('menu.monitoring')],
         ['mon.flux', 'Flux terrain', P('menu.monitoring')], ['mon.salles', 'Salles mécaniques', P('menu.monitoring')], ['mon.horszone', 'Relevés hors zone', P('menu.monitoring')]]),
@@ -4336,6 +4417,7 @@ Comp.prototype.openFE=function(kind,id,preset){var self=this,p=preset||{},today=
   if(!id){var f=Object.assign({},blank);
     if(p.site){var s=this.D.byId[p.site];if(s){if(kind==='wo'){f.client=s.nom;f.site=s.addr;}else if(kind==='plan'){f.client=s.nom;f.addr=s.addr;f.site_id=s.id;}else{f.site_id=s.id;f.site_nom=s.nom;f.titre=s.nom;}}}
     if(p.client&&kind==='wo'){f.client=p.client;f.site=p.siteAddr||f.site;}
+    if(kind==='wo'){if(p.type)f.type=p.type;if(p.descr)f.descr=p.descr;}
     if(p.tech){if(kind==='wo')f.assignes=[p.tech];else f.emps=[p.tech];}
     var d0=p.debut||today;if(kind==='pt'){f.date_debut=d0;f.date_fin=d0;}else f.date=d0;
     this.setState({fe:{kind:kind,id:null,f:f,when:{mode:'jour',debut:d0,fin:'',rec:'hebdo',jours:{}},indep:false,busy:false,confirm:0,taskIn:''}});return;}
@@ -5260,12 +5342,12 @@ Comp.prototype.hvVals=function(de){var self=this,H=window.SAHiv,hv=H.norm(de.hv)
   var insp=H.estInspD(hv),NO={trav:H.sectionsDe(hv).length+2};NO.mat=NO.trav+1;NO.rem=insp?NO.trav:NO.mat+1;
   var set=function(fn){return function(e){var v=e.target.type==='checkbox'?e.target.checked:e.target.value;self.deHv(function(h,d){fn(h,v,d);});};};
   var techs=this.D.comptes.filter(function(c){return estAssignable(c)&&self.D.statut[c.id]!=='inactif';}).sort(triPersonne).map(function(c){return{v:(c.prenom+' '+c.nom).trim(),l:nomFonction(c)};});
-  return{hvProg:p.done+' / '+p.total+' cases cochées ('+p.pct+' %)',hvPct:p.pct+'%',hvCrit:crit.length?'Étape(s) critique(s) non cochée(s) : '+crit.map(function(x){return x.split('.')[0];}).join(', '):'',hvTechs:techs,
+  return{hvProg:p.done+' / '+p.total+' cases cochées ('+p.pct+' %)',hvPct:p.pct+'%',hvCrit:crit.length?'Étape(s) critique(s) non cochée(s) : '+crit.map(function(x){return /★\. /.test(x)?x.replace(/^.*?★\. /,''):x.split('.')[0];}).join(', '):'',hvTechs:techs,
     hvInfo:H.INFO.map(function(f){return{l:f[1],type:f[2],v:hv.info[f[0]]||'',span:f[3]?'span 2':'auto',list:f[0]==='site'?'deSites':(f[0]==='chef'?'deTechs':''),
       on:set(function(h,v,d){h.info[f[0]]=v;if(f[0]==='site'){d.f.site_nom=v;var s=self.hvSiteOf(v);if(s&&!h.courriel&&s.email)h.courriel=s.email;
         /* Liste pas encore commencée : étapes selon les ouvrages du site choisi */
         if(!Object.keys(h.c).some(function(k){return h.c[k];}))h.plan=s?window.SAHiv.planPourSite(s,self.D.gab,self.adjDe(s.id)):null;}})};}),
-    hvIsHiv:!insp,hvAC:insp?H.aCorriger(hv).length+' point(s) à corriger':'',
+    hvIsHiv:!insp,hvAC:insp?H.aCorriger(hv).length+(H.estOpD(hv)?' étape(s) à reprendre':' point(s) à corriger'):'',
     hvTypes:H.TYPES.map(function(t){return{v:t.code,l:t.nom,sel:t.code===H.typeDe(hv).code};}),onHvType:function(e){var v=e.target.value;self.deHv(function(h){h.type=v;});},
     hvAutre:H.typeDe(hv).code==='autre',hvTypeNom:{v:hv.type_nom,on:set(function(h,v){h.type_nom=v;})},
     hvSecs:H.sectionsDe(hv).map(function(s){var mk=function(it){var on=!!hv.c[it.k],ch=H.choixDe(it),rep=H.reponse(hv,it);return{t:it.t+(it.b?' '+it.b:''),n:s.num?it.n:'',nw:s.num?'28px':'0',fw:it.crit?'700':'400',op:on&&!ch?'0.6':'1',on:on,
@@ -6690,7 +6772,7 @@ Comp.prototype.inspVals=function(){
     .map(function(s){var x=sum[s.id],on=s.id===site.id;return{on:on,pick:function(){choisir(s);},nom:s.nom,sub:[s.ville,self.T(s.type).court,x.lastV?fdate(x.lastV.date):'aucune visite'].filter(Boolean).join(' · '),bg:on?'var(--color-accent-100)':'transparent',bar:on?'inset 3px 0 0 var(--color-accent-700)':'none',
       pz:['eau','meca','secu','struct'].map(function(k){return{t:PZT[k]+' : '+I.LIB[x.pz[k]],st:pzSt(x.pz[k])};}),go:function(){self.setState({inspSite:s.id,inspVisite:null,isf:null,inspBassin:null});}};});
   /* Onglets regroupés par catégorie (Suivi, Inspections, Opérations, Site). « Nouvelle inspection » (saisie bureau) s'ouvre par son bouton et reste rangée sous « Inspections ». */
-  var TABS=[['bilan','Bilan par système','Suivi'],['visite','Visites et tendances','Suivi'],['produits','Produits chez le client','Suivi'],['perso','Inspections','Inspections'],['points','Points de contrôle','Inspections'],['hiver','Hivernement et ouverture','Opérations'],['bassins','Bassins et plan','Site'],['acces','Accès client','Site']];
+  var TABS=[['bilan','Bilan par système','Suivi'],['visite','Visites et tendances','Suivi'],['produits','Produits chez le client','Suivi'],['perso','Inspections','Inspections'],['points','Points de contrôle','Inspections'],['hiver','Opérations et hivernement','Opérations'],['bassins','Bassins et plan','Site'],['acces','Accès client','Site']];
   var GRP=['Suivi','Inspections','Opérations','Site'],GDE={};TABS.forEach(function(t){GDE[t[0]]=t[2];});var vTab=view==='saisie'?'perso':view;
   var go=function(v){return function(){var p={inspView:v};if(v==='saisie'&&!st.isf)p.isf=self.isfNew(site);self.setState(p);if(v==='acces'||v==='bassins'){if(self.admTok()&&!self.adm)self.admLoad();}};};
   // Onglets personnalisables (ordre et visibilité), mémorisés sur ce navigateur
@@ -6751,8 +6833,8 @@ Comp.prototype.inspVals=function(){
       tech:(v.r.tech_nom||v.r.tech||'')+(v.r.source==='bureau'?' · saisie bureau':v.r.source==='client'?' · test saisi par le client':v.r.source==='carnet'?' · test sans connexion':''),brouillon:!v.pub&&!testClient(v.r),pz:pzSt(I.pire(v.items.map(function(i){return i.etat;}))),bg:on?'var(--color-accent-100)':'transparent',bar:on?'inset 3px 0 0 var(--color-accent-700)':'none',go:function(){self.inspOuvrirVisite(site,v.r);},_k:String(v.date||'')+(v.r.heure||'')};});
     /* Les hivernements du site entrent dans le même historique (ouverts dans la liste de contrôle) */
     if(this.docs.hv===undefined)this.loadDocs('hv');var H=window.SAHiv;
-    iq.visites=iq.visites.concat(this.hvDuSite(site).concat(this.inspPersoDuSite(site)).map(function(r){var hv=H.isChecklist(r)?H.fromReport(r):null,pg=hv&&H.progress(hv),ip=inspRow(r),ac=ip?H.aCorriger(hv).length:0;
-      return{hiv:true,hivIco:ip?'clipboard':'snow',hivLbl:ip?H.typeDe(hv).nom:hv&&H.typeDe(hv).code==='remise'?'Ouverture (printemps)':'Hivernement',date:fdate(r.date_inspection)||'—',txt:ip?(ac?ac+' point(s) à corriger':'Aucune déficience')+' · '+pg.done+' / '+pg.total+' points':hv?pg.done+' / '+pg.total+' cases ('+pg.pct+' %)':'Rapport de pré-hivernage',tech:r.technicien||'',brouillon:r.status!=='complete',pz:'display:none',bg:'transparent',bar:'none',
+    iq.visites=iq.visites.concat(this.hvDuSite(site).concat(this.hvDuSite(site,true)).map(function(r){var hv=H.isChecklist(r)?H.fromReport(r):null,pg=hv&&H.progress(hv),ip=inspRow(r),ac=ip?H.aCorriger(hv).length:0;
+      return{hiv:true,hivIco:ip?(H.estOpD(hv)?'wrench':'clipboard'):'snow',hivLbl:ip?H.typeDe(hv).nom:hv&&H.typeDe(hv).code==='remise'?'Ouverture (printemps)':'Hivernement',date:fdate(r.date_inspection)||'—',txt:ip?(ac?ac+(H.estOpD(hv)?' étape(s) à reprendre':' point(s) à corriger'):H.estOpD(hv)?'Rien à reprendre':'Aucune déficience')+' · '+pg.done+' / '+pg.total+' points':hv?pg.done+' / '+pg.total+' cases ('+pg.pct+' %)':'Rapport de pré-hivernage',tech:r.technicien||'',brouillon:r.status!=='complete',pz:'display:none',bg:'transparent',bar:'none',
         go:function(){self.openDoc('hv',r.id);},_k:String(r.date_inspection||'')+'~'};})).sort(function(a,b){return String(b._k).localeCompare(String(a._k));});
     iq.noVisit=!iq.visites.length;
     if(cur){var prev=S.vis.filter(function(v){return v.bassin===cur.bassin&&v.pub&&(v.date+(v.r.heure||''))<(cur.date+(cur.r.heure||''));}),se=I.etatsSystemes(cur.items),R2={action:3,watch:2,ok:1,na:0},r=cur.r;
@@ -6951,10 +7033,13 @@ Comp.prototype.tendVals=function(site,cur){var self=this,st=this.state,D=this.D,
    (gabarit, étapes retirées ou ajoutées : fiche du site › ouvrage › « Inspection et hivernage », ouvrages.js). */
 /* Inspection personnalisée (modèle d'inspection) rangée avec les listes de contrôle dans rapports_hivernage */
 function inspRow(r){var H=window.SAHiv;return!!(H&&H.isChecklist(r)&&r.sections[0].hivernement.genre==='insp');}
-Comp.prototype.inspPersoDuSite=function(site){return this.hvDuSite(site,true);};
+/* Opération du menu « Opérations » (ouverture, livraison…) : une liste genre insp marquée op (voir checklist.js › MODELES_OP) */
+function opRow(r){var H=window.SAHiv;return!!(inspRow(r)&&H.estOpD(r.sections[0].hivernement));}
+Comp.prototype.inspPersoDuSite=function(site){return this.hvDuSite(site,true).filter(function(r){return!opRow(r);});};
+Comp.prototype.opsDuSite=function(site){return this.hvDuSite(site,true).filter(opRow);};
 /* Nouvelle inspection personnalisée pour ce site, d'après un modèle (src/hivernage/checklist.js › modelesInsp) */
-Comp.prototype.inspNouvelle=function(site,code){var self=this,H=window.SAHiv,L=H.modelesInsp(this.D.gab),m=L.filter(function(x){return x.code===code;})[0]||L[0];if(!m)return;
-  this.setState({inspView:'perso'});this.openDoc('hv');
+Comp.prototype.inspNouvelle=function(site,code,vue){var self=this,H=window.SAHiv,L=H.modelesInsp(this.D.gab,true),m=L.filter(function(x){return x.code===code;})[0]||L[0];if(!m)return;
+  this.setState({inspView:vue||'perso'});this.openDoc('hv');
   this.deHv(function(h,d){h.genre='insp';h.modele=m.code;h.modele_nom=m.nom;h.plan=H.planInsp(m);h.info.site=site.nom;d.f.site_nom=site.nom;d.f.site_id=site.id;if(!h.courriel&&site.email)h.courriel=site.email;});};
 /* Onglet « Inspections personnalisées » du site : toutes ses inspections faites d'après un modèle, la plus récente en premier */
 Comp.prototype.persoSiteVals=function(site){var self=this,H=window.SAHiv;if(this.docs.hv===undefined)this.loadDocs('hv');
@@ -6975,6 +7060,31 @@ Comp.prototype.hvNouveauSite=function(site,type){var self=this,H=window.SAHiv;th
   this.deHv(function(h,d){if(type)h.type=type;h.info.site=site.nom;d.f.site_nom=site.nom;d.f.site_id=site.id;if(!h.courriel&&site.email)h.courriel=site.email;h.plan=H.planPourSite(site,self.D.gab,self.adjDe(site.id));});};
 /* Réglages d'un ouvrage : la fiche du site s'ouvre directement sur « Inspection et hivernage » de cet ouvrage */
 Comp.prototype.hvConfigOuvrage=function(site,i){this.openSiteFiche(site.id,{oc:i});};
+/* ═════ Menu des opérations du site : une carte par opération liée à un bon (ouverture, livraison, jeux d'eau, vidange, équipement)
+   plus l'hivernement ; chaque carte décrit l'opération, montre ses étapes, crée le bon lié ou commence la liste pour ce site. ═════ */
+Comp.prototype.opsMenu=function(site,hivFait,hivDernier){var self=this,H=window.SAHiv,st=this.state,an=String(new Date().getFullYear()),L=this.opsDuSite(site);
+  var lab=function(t){return(WO_TYPES.filter(function(x){return x[0]===t;})[0]||[0,'Autre'])[1];};
+  var der=function(code){return L.filter(function(r){return r.sections[0].hivernement.modele===code;}).sort(function(a,b){return String(b.date_inspection||'').localeCompare(String(a.date_inspection||''));})[0];};
+  var cartes=H.modelesOp(this.D.gab).map(function(m){var n=m.sections.reduce(function(k,s){return k+s.items.length;},0),d=der(m.code),voir=st.opVoir===m.code;
+    if(m.code==='op-ouverture'&&!d)d=self.hvDuSite(site).filter(function(r){return H.isChecklist(r)&&H.typeDe(H.fromReport(r)).code==='remise';})[0];
+    return{code:m.code,nom:m.nom,icone:m.icone||'clipboard',quand:m.quand||'',desc:m.desc||'',bon:'Bon de travail : '+lab(m.wo),etapes:m.sections.length+' sections · '+n+' étapes',
+      dernier:d?(String(d.date_inspection||'').slice(0,4)===an&&d.status==='complete'?'Faite le '+d.date_inspection:'Dernière : '+(d.date_inspection||'—')+(d.status==='complete'?'':' (brouillon)')):'Jamais faite pour ce site',
+      commencer:function(){self.inspNouvelle(site,m.code,'hiver');},creerBon:function(){self.openFE('wo',null,{site:site.id,type:m.wo,descr:m.nom});},modifier:function(){self.gbOpen(m.code,true);},
+      voir:voir,voirLbl:voir?'Masquer les étapes':'Voir les étapes',toggle:function(){self.setState({opVoir:voir?null:m.code});},aria:m.nom,
+      secs:voir?m.sections.map(function(s){return{titre:s.titre,items:s.items.map(function(it){return{t:it.t,crit:!!it.crit};})};}):[]};});
+  cartes.splice(1,0,{code:'hivernement',nom:'Hivernement (fermeture)',icone:'snow',quand:'Automne',desc:'Fermeture du bassin pour l’hiver : la liste suit les ouvrages du site (piscine, jeux d’eau, fontaine) et ses sections propres.',
+    bon:'Bon de travail : Hivernement',etapes:H.planPourSite(site,this.D.gab,this.adjDe(site.id)).sections.reduce(function(n,s){return n+s.items.length;},0)+' étapes pour ce site',
+    dernier:hivFait?'Faite cette année'+(hivDernier?' (le '+(hivDernier.date_inspection||'—')+')':''):'Pas encore faite cette année',aria:'Hivernement (fermeture)',
+    commencer:function(){self.hvNouveauSite(site);},creerBon:function(){self.openFE('wo',null,{site:site.id,type:'hivernement',descr:'Hivernement'});},modifier:function(){self.gbOpen('piscine');},
+    voir:false,voirLbl:'Voir la configuration',toggle:function(){var el=document.querySelector('[data-hiv-config]');if(el&&el.scrollIntoView)el.scrollIntoView({block:'start',behavior:'smooth'});},secs:[]});
+  return cartes;};
+/* Opérations faites pour ce site (listes du menu, plus les anciennes « remises en service »), la plus récente en premier */
+Comp.prototype.opsRows=function(site,anciennes){var self=this,H=window.SAHiv;
+  var rows=this.opsDuSite(site).map(function(r){var d=H.fromReport(r),pg=H.progress(d),ac=H.aCorriger(d),env=d.envois.length?d.envois[d.envois.length-1]:null;
+    return{_k:String(r.date_inspection||''),date:r.date_inspection||'—',type:H.typeDe(d).nom,tech:r.technicien||'—',av:pg.done+' / '+pg.total+' étapes',ac:ac.length?ac.length+' à reprendre':'',
+      etat:(r.status==='complete'?'Complétée':'Brouillon')+(env?' · envoyée le '+String(env.le).slice(0,10):''),
+      open:function(){self.openDoc('hv',r.id);},print:function(){self.printHtml(self.hvDocHtml(r));},send:function(){self.hvEnvoyerLigne(r);}};});
+  return rows.concat((anciennes||[]).map(function(x){return Object.assign({_k:String(x.date)},x);})).sort(function(a,b){return b._k.localeCompare(a._k);});};
 Comp.prototype.hivSiteVals=function(site){var self=this,H=window.SAHiv,D=this.D;if(this.docs.hv===undefined)this.loadDocs('hv');
   var L=this.hvDuSite(site).slice().sort(function(a,b){return String(b.date_inspection||'').localeCompare(String(a.date_inspection||''));}),adj=this.adjDe(site.id);
   /* Opérations saisonnières : ouverture au printemps (type « remise en service ») et fermeture / hivernement (les autres types) */
@@ -6995,7 +7105,7 @@ Comp.prototype.hivSiteVals=function(site){var self=this,H=window.SAHiv,D=this.D;
   var dernier=faits[0],faitAn=faits.some(function(r){return String(r.date_inspection||'').slice(0,4)===String(new Date().getFullYear());});
   var ouvRows=rows.filter(function(x){return x._ouv;});rows=rows.filter(function(x){return!x._ouv;});
   return{loading:this.docs.hv===null,err:this.docs.hv==='err'?'Lecture impossible : '+(this.docErr||''):'',rows:rows,none:Array.isArray(this.docs.hv)&&!rows.length,
-    ouvRows:ouvRows,ouvNone:Array.isArray(this.docs.hv)&&!ouvRows.length,nouvelleOuverture:function(){self.hvNouveauSite(site,'remise');},
+    menu:this.opsMenu(site,faitAn,dernier),ops:this.opsRows(site,ouvRows),opsNone:Array.isArray(this.docs.hv)&&!this.opsDuSite(site).length&&!ouvRows.length,
     ouvResume:ouvFait?'Ouverture faite cette année (le '+(ouvFait.date_inspection||'—')+')':'Pas encore d’ouverture cette année',
     resume:(faitAn?'Hivernement fait cette année'+(dernier?' (dernier : '+(dernier.date_inspection||'—')+')':''):'Pas encore d’hivernement cette année')+(prevu?' · '+hvPrevuTxt(prevu):''),
     nouveau:function(){self.hvNouveauSite(site);},ouv:ouv,sansOuv:!ouv.length,ficheSite:function(){self.openSiteFiche(site.id);},gabarits:function(){self.gbOpen('piscine');},
@@ -7346,9 +7456,9 @@ function gbRow(g){return{code:g.code,nom:g.nom,types:g.types||[],sections:g.sect
 function gbCopie(secs){return(secs||[]).map(function(s){return Object.assign({},s,{items:(s.items||[]).map(function(it,j){var x=Object.assign({},it,{id:window.SAHiv.iid(it,j)});x.choixTxt=(it.choix||[]).join(', ');return x;})});});}
 function gbNid(p){return p+Date.now().toString(36)+Math.random().toString(36).slice(2,5);}
 /* insp = modèles d'inspection personnalisée (gabarits_hivernage.types = ['_insp']) : même éditeur, sans types d'ouvrage */
-function gbListe(D,insp){var H=window.SAHiv;return insp?H.modelesInsp(D.gab):H.gabarits(D.gab);}
+function gbListe(D,insp){var H=window.SAHiv;return insp?H.modelesInsp(D.gab,true):H.gabarits(D.gab);}
 Comp.prototype.gbOpen=function(code,insp){var L=gbListe(this.D,insp),g=L.filter(function(x){return x.code===code;})[0]||L[0];
-  this.setState({gb:{code:g.code,nom:g.nom,insp:!!insp,types:insp?'':(g.types||[]).join(', '),secs:gbCopie(g.sections),conseils:(g.conseils||[]).join('\n'),alerte:g.alerte||'',isNew:false,busy:false,confirm:false}});};
+  this.setState({gb:{code:g.code,nom:g.nom,insp:!!insp,op:!!(insp&&window.SAHiv.estOp(g)),types:insp?'':(g.types||[]).join(', '),secs:gbCopie(g.sections),conseils:(g.conseils||[]).join('\n'),alerte:g.alerte||'',isNew:false,busy:false,confirm:false}});};
 Comp.prototype.gbNew=function(){var R=window.SAHiv.REP_INSP;if(this.state.gb&&this.state.gb.insp){this.setState({gb:{code:'',nom:'',insp:true,types:'',secs:[{id:'s1',titre:'Points inspectés',col:'Point inspecté',items:[{id:gbNid('e'),t:'',choix:R.slice(),choixTxt:R.join(', '),isChoix:true}]}],conseils:'',alerte:'',isNew:true,busy:false,confirm:false}});return;}
   this.setState({gb:{code:'',nom:'',types:'',secs:[{id:'secu',titre:'Sécurité et préparation',col:'Vérification',commun:true,items:[{id:gbNid('e'),t:''}]},
   {id:'p1',titre:'Phase 1 — ',col:'Tâche',num:true,items:[{id:gbNid('e'),n:'1',t:''}]},{id:'form',titre:'Formation des employés',col:'Sujet de formation',commun:true,items:[{id:gbNid('e'),t:''}]}],
@@ -7367,8 +7477,8 @@ Comp.prototype.gbSave=function(desactiver){var self=this,gb=this.state.gb,H=wind
   var L=gbListe(this.D,gb.insp),old=L.filter(function(x){return x.code===gb.code;})[0],nom=String(gb.nom||'').trim();
   if(!nom){this.flash('Le nom du gabarit est requis');return;}
   var secs=gbPropre(gb.secs);if(!secs.length){this.flash('Le gabarit doit compter au moins une étape');return;}
-  var code=gb.code||(gb.insp?'insp-':'')+gbSlug(nom);if(gb.isNew&&L.some(function(x){return x.code===code;}))code=code+'-'+Date.now().toString(36).slice(-3);
-  var g={code:code,nom:nom,types:gb.insp?[H.INSP]:String(gb.types||'').split(/[,;]/).map(function(x){return x.trim();}).filter(Boolean),sections:secs,
+  var code=gb.code||(gb.op?'op-':gb.insp?'insp-':'')+gbSlug(nom);if(gb.isNew&&L.some(function(x){return x.code===code;}))code=code+'-'+Date.now().toString(36).slice(-3);
+  var g={code:code,nom:nom,types:gb.insp?(gb.op?[H.INSP,H.OP]:[H.INSP]):String(gb.types||'').split(/[,;]/).map(function(x){return x.trim();}).filter(Boolean),sections:secs,
     conseils:String(gb.conseils||'').split(/\r?\n/).map(function(x){return x.trim();}).filter(Boolean),alerte:String(gb.alerte||'').trim(),ordre:old?old.ordre:L.length+1,actif:!desactiver,updated_at:nowIso()};
   /* Table encore vide : on y met aussi les gabarits par défaut, sinon ils disparaîtraient dès le premier enregistrement */
   var rows=(this.D.gab||[]).filter(function(r){return!H.estInsp(r);}).length?[g]:H.GABARITS.filter(function(x){return x.code!==code;}).map(function(x){return Object.assign(gbRow(x),{updated_at:g.updated_at});}).concat([g]);
@@ -7399,7 +7509,7 @@ Comp.prototype.gbVals=function(){var self=this,gb=this.state.gb,D=this.D,H=windo
           types:[{v:'case',l:'Case à cocher',sel:!isC},{v:'choix',l:'Choix multiple',sel:isC}],onType:m(function(y,v){y.isChoix=v==='choix';if(y.isChoix&&!String(y.choixTxt||'').trim())y.choixTxt='Oui, Non, N/A';}),
           isChoix:isC,choix:{v:it.choixTxt||'',on:m(function(y,v){y.choixTxt=v;})},
           up:m(function(y,v,x){move(x.items,ii,-1);}),down:m(function(y,v,x){move(x.items,ii,1);}),canUp:ii>0,canDown:ii<NI-1,del:m(function(y,v,x){x.items.splice(ii,1);})};})};});
-  return Object.assign(base,{gbOpen:true,gbHiv:!gb.insp,gbNewLbl:gb.insp?'+ Nouveau modèle':'+ Nouveau gabarit',gbTitle:gb.insp?(gb.isNew?'Nouveau modèle d’inspection':'Modèle d’inspection — '+gb.nom):gb.isNew?'Nouveau gabarit d’hivernage':'Gabarit d’hivernage — '+gb.nom,
+  return Object.assign(base,{gbOpen:true,gbHiv:!gb.insp,gbNewLbl:gb.insp?'+ Nouveau modèle':'+ Nouveau gabarit',gbTitle:gb.op?'Opération — '+gb.nom:gb.insp?(gb.isNew?'Nouveau modèle d’inspection':'Modèle d’inspection — '+gb.nom):gb.isNew?'Nouveau gabarit d’hivernage':'Gabarit d’hivernage — '+gb.nom,
     gbClose:function(){self.setState({gb:null});},gbCloseBg:function(e){if(e.target===e.currentTarget)self.setState({gb:null});},
     gbList:L.map(function(g){return{v:g.code,l:g.nom,sel:g.code===gb.code};}).concat(gb.isNew?[{v:'',l:'Nouveau gabarit',sel:true}]:[]),onGbSel:function(e){if(e.target.value)self.gbOpen(e.target.value,self.state.gb.insp);},gbNew:function(){self.gbNew();},
     gbNom:{v:gb.nom,on:set('nom')},gbTypes:{v:gb.types,on:set('types')},gbConseils:{v:gb.conseils,on:set('conseils')},gbAlerte:{v:gb.alerte,on:set('alerte')},
