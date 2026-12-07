@@ -44,7 +44,9 @@ function morphKids(a,b){
 function morph(a,b){
   attrs(a,b);
   EVS.forEach(function(e){a[e]=b[e]||null;});
-  if((b.tagName==='INPUT'||b.tagName==='TEXTAREA')&&a.value!==b.value)a.value=b.value;
+  /* Champ en cours de frappe : on ne réécrit jamais sa valeur (la resynchro de chaque minute ou un autre
+     rafraîchissement effaçait le texte tapé mais pas encore enregistré). */
+  if((b.tagName==='INPUT'||b.tagName==='TEXTAREA')&&a.value!==b.value&&!(a===document.activeElement&&a.type!=='file'))a.value=b.value;
   a.__ref=b.__ref||null;
   morphKids(a,b);
 }
