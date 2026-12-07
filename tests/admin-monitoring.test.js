@@ -44,8 +44,10 @@ test('mur de contrôle : grand écran avec indicateurs, salles, équipe et flux'
   await wall.getByText('Salles mécaniques').waitFor();
   await wall.getByText('Kaël Test', { exact: true }).waitFor();
   await wall.getByText('Sur place : Kaël Test depuis 08:30').waitFor();
+  // « Produits à livrer » (niveaux chez les clients) arrive avec sa propre lecture
+  await page.waitForFunction(() => window.__admin.vals().wallKpis.length === 6);
   assert.deepEqual(await page.evaluate(() => window.__admin.vals().wallKpis.map((k) => k.l + '=' + k.v)),
-    ['En punch=1', 'Relevés aujourd’hui=0', 'Salles hors zone=1', 'Bons de travail du jour=0 / 2', 'Demandes ouvertes=1']);
+    ['En punch=1', 'Relevés aujourd’hui=0', 'Salles hors zone=1', 'Bons de travail du jour=0 / 2', 'Demandes ouvertes=1', 'Produits à livrer=0']);
   await wall.getByRole('button', { name: 'Quitter' }).click();
   assert.equal(await page.getByRole('dialog', { name: 'Mur de contrôle' }).count(), 0);
   await page.close();

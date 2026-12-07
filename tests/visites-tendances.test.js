@@ -68,7 +68,7 @@ test('onglets : une ligne par catégorie, menu « Personnaliser » fermé au dé
   const { page, errors } = await openApp(browser, srv.url, { app: 'admin', user: USER, tables: tables() });
   await open(page, 'bilan');
   const tabs = await page.getByRole('tablist', { name: 'Onglets du site' }).getByRole('tab').allTextContents();
-  assert.deepEqual(tabs, ['Bilan par système', 'Visites et tendances', 'Produits chez le client', 'Inspections', 'Points de contrôle', 'Hivernement et ouverture', 'Bassins et plan', 'Accès client']);
+  assert.deepEqual(tabs, ['Bilan par système', 'Visites et tendances', 'Produits chez le client', 'Inspections', 'Points de contrôle', 'Opérations et hivernement', 'Bassins et plan', 'Accès client']);
   assert.equal(await page.getByRole('dialog', { name: 'Onglets affichés' }).count(), 0, 'menu fermé tant qu’on ne clique pas');
   await page.getByRole('button', { name: 'Personnaliser' }).click();
   await page.getByRole('dialog', { name: 'Onglets affichés' }).waitFor();
@@ -81,21 +81,39 @@ test('onglets : une ligne par catégorie, menu « Personnaliser » fermé au dé
   await page.close();
 });
 
-test('opérations : ouverture au printemps et hivernement séparés, « Nouvelle ouverture » crée une remise en service', async () => {
+test('opérations : menu des opérations (premier jet), « Commencer » crée la liste, « Créer le bon » pré-remplit le type', async () => {
   const t = tables();
   const fermeture = H.toReport(Object.assign(H.blank({ site: 'Piscine Alpha', date: '2026-10-20' }), { type: 'complete' }), { site_id: '1' });
-  const ouverture = H.toReport(Object.assign(H.blank({ site: 'Piscine Alpha', date: '2026-05-02' }), { type: 'remise' }), { site_id: '1' });
-  t.rapports_hivernage = [Object.assign({ id: 'hv1', site_nom: 'Piscine Alpha', status: 'complete', date_inspection: '2026-10-20' }, fermeture), Object.assign({ id: 'hv2', site_nom: 'Piscine Alpha', status: 'complete', date_inspection: '2026-05-02' }, ouverture)];
+  const m = H.modelesOp([]).find((x) => x.code === 'op-livraison');
+  const livraison = H.toReport(Object.assign(H.blank({ site: 'Piscine Alpha', date: '2026-06-02' }), { genre: 'insp', modele: m.code, modele_nom: m.nom, plan: H.planInsp(m) }), { site_id: '1' });
+  t.rapports_hivernage = [Object.assign({ id: 'hv1', site_nom: 'Piscine Alpha', status: 'complete', date_inspection: '2026-10-20' }, fermeture),
+    Object.assign({ id: 'op1', site_nom: 'Piscine Alpha', status: 'complete', date_inspection: '2026-06-02' }, livraison)];
   const { page, errors } = await openApp(browser, srv.url, { app: 'admin', user: USER, tables: t });
   await open(page, 'hiver');
-  await page.locator('[data-ouverture]').waitFor();
-  await page.locator('[data-hiv-ouv="2026-05-02"]').waitFor();
-  assert.equal(await page.locator('[data-ouverture] [data-hiv="2026-10-20"]').count(), 0, 'la fermeture n’est pas dans les ouvertures');
+  await page.locator('[data-ops-menu]').waitFor();
+  const cartes = await page.locator('[data-ops-menu] [data-op]').evaluateAll((els) => els.map((e) => e.getAttribute('data-op')));
+  assert.deepEqual(cartes, ['op-ouverture', 'hivernement', 'op-livraison', 'op-jeux-ouverture', 'op-vidange', 'op-equipement']);
+  // l'opération faite est listée dans « Opérations faites », pas dans les inspections ni les hivernements
+  await page.locator('[data-op-ligne="2026-06-02"]').waitFor();
+  assert.equal(await page.locator('[data-hiv="2026-06-02"]').count(), 0);
   await page.locator('[data-hiv="2026-10-20"]').waitFor();
-  assert.equal(await page.locator('[data-hiv="2026-05-02"]').count(), 0, 'l’ouverture n’est pas dans les hivernements');
-  await page.getByRole('button', { name: 'Nouvelle ouverture (printemps)' }).click();
-  await page.waitForFunction(() => window.__admin.state.de && window.__admin.state.de.hv);
-  assert.equal(await page.evaluate(() => window.__admin.state.de.hv.type), 'remise');
+  assert.deepEqual(await page.evaluate(() => window.__admin.vals().iq.perso.rows.length), 0, 'pas dans « Inspections »');
+  // voir les étapes
+  await page.getByRole('button', { name: 'Voir les étapes : Ouverture du bassin (printemps)' }).click();
+  await page.locator('[data-op="op-ouverture"]').getByText('Grilles de drains de fond en place et vissées').waitFor();
+  // créer le bon lié : type « Mise en eau », site pré-rempli
+  await page.getByRole('button', { name: 'Créer le bon : Ouverture du bassin (printemps)' }).click();
+  await page.waitForFunction(() => window.__admin.state.fe && window.__admin.state.fe.f);
+  assert.deepEqual(await page.evaluate(() => { const f = window.__admin.state.fe.f; return [f.type, f.client, f.descr]; }), ['miseeneau', 'Piscine Alpha', 'Ouverture du bassin (printemps)']);
+  await page.evaluate(() => window.__admin.setState({ fe: null }));
+  // commencer : une liste d'opération (étapes Fait / À reprendre / S.O.)
+  await page.getByRole('button', { name: 'Commencer : Ouverture du bassin (printemps)' }).click();
+  await page.waitForFunction(() => window.__admin.state.de && window.__admin.state.de.hv && window.__admin.state.de.hv.modele === 'op-ouverture');
+  const hv = await page.evaluate(() => window.__admin.state.de.hv);
+  assert.equal(H.estOpD(hv), true);
+  assert.equal(H.titreDe(hv), 'Opération');
+  assert.deepEqual(hv.plan.sections[0].items[0].choix, ['Fait', 'À reprendre', 'S.O.']);
+  assert.equal(await page.evaluate(() => window.__admin.state.inspView), 'hiver', 'on reste dans Opérations');
   assert.deepEqual(errors, []);
   await page.close();
 });
@@ -129,4 +147,14 @@ test('personnaliser : un onglet masqué par Affichage des apps est grisé et exp
   await page.locator('[data-perso-bloque]').waitFor();
   assert.deepEqual(errors, []);
   await page.close();
+});
+
+test('modèle : une étape « À reprendre » compte comme point à corriger ; le sélecteur d’inspection ne montre pas les opérations', () => {
+  const m = H.modelesOp([]).find((x) => x.code === 'op-vidange');
+  const d = H.blank({ site: 'X', genre: 'insp', modele: m.code, modele_nom: m.nom, plan: H.planInsp(m) });
+  const it = d.plan.sections[0].items[0];
+  d.c[it.k] = 'À reprendre';
+  assert.equal(H.aCorriger(d).length, 1);
+  assert.ok(H.modelesInsp([]).every((x) => !H.estOp(x)));
+  assert.ok(H.modelesInsp([], true).some((x) => x.code === 'op-vidange'));
 });

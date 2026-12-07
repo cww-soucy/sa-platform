@@ -70,9 +70,9 @@ function gbRow(g){return{code:g.code,nom:g.nom,types:g.types||[],sections:g.sect
 function gbCopie(secs){return(secs||[]).map(function(s){return Object.assign({},s,{items:(s.items||[]).map(function(it,j){var x=Object.assign({},it,{id:window.SAHiv.iid(it,j)});x.choixTxt=(it.choix||[]).join(', ');return x;})});});}
 function gbNid(p){return p+Date.now().toString(36)+Math.random().toString(36).slice(2,5);}
 /* insp = modèles d'inspection personnalisée (gabarits_hivernage.types = ['_insp']) : même éditeur, sans types d'ouvrage */
-function gbListe(D,insp){var H=window.SAHiv;return insp?H.modelesInsp(D.gab):H.gabarits(D.gab);}
+function gbListe(D,insp){var H=window.SAHiv;return insp?H.modelesInsp(D.gab,true):H.gabarits(D.gab);}
 Comp.prototype.gbOpen=function(code,insp){var L=gbListe(this.D,insp),g=L.filter(function(x){return x.code===code;})[0]||L[0];
-  this.setState({gb:{code:g.code,nom:g.nom,insp:!!insp,types:insp?'':(g.types||[]).join(', '),secs:gbCopie(g.sections),conseils:(g.conseils||[]).join('\n'),alerte:g.alerte||'',isNew:false,busy:false,confirm:false}});};
+  this.setState({gb:{code:g.code,nom:g.nom,insp:!!insp,op:!!(insp&&window.SAHiv.estOp(g)),types:insp?'':(g.types||[]).join(', '),secs:gbCopie(g.sections),conseils:(g.conseils||[]).join('\n'),alerte:g.alerte||'',isNew:false,busy:false,confirm:false}});};
 Comp.prototype.gbNew=function(){var R=window.SAHiv.REP_INSP;if(this.state.gb&&this.state.gb.insp){this.setState({gb:{code:'',nom:'',insp:true,types:'',secs:[{id:'s1',titre:'Points inspectés',col:'Point inspecté',items:[{id:gbNid('e'),t:'',choix:R.slice(),choixTxt:R.join(', '),isChoix:true}]}],conseils:'',alerte:'',isNew:true,busy:false,confirm:false}});return;}
   this.setState({gb:{code:'',nom:'',types:'',secs:[{id:'secu',titre:'Sécurité et préparation',col:'Vérification',commun:true,items:[{id:gbNid('e'),t:''}]},
   {id:'p1',titre:'Phase 1 — ',col:'Tâche',num:true,items:[{id:gbNid('e'),n:'1',t:''}]},{id:'form',titre:'Formation des employés',col:'Sujet de formation',commun:true,items:[{id:gbNid('e'),t:''}]}],
@@ -91,8 +91,8 @@ Comp.prototype.gbSave=function(desactiver){var self=this,gb=this.state.gb,H=wind
   var L=gbListe(this.D,gb.insp),old=L.filter(function(x){return x.code===gb.code;})[0],nom=String(gb.nom||'').trim();
   if(!nom){this.flash('Le nom du gabarit est requis');return;}
   var secs=gbPropre(gb.secs);if(!secs.length){this.flash('Le gabarit doit compter au moins une étape');return;}
-  var code=gb.code||(gb.insp?'insp-':'')+gbSlug(nom);if(gb.isNew&&L.some(function(x){return x.code===code;}))code=code+'-'+Date.now().toString(36).slice(-3);
-  var g={code:code,nom:nom,types:gb.insp?[H.INSP]:String(gb.types||'').split(/[,;]/).map(function(x){return x.trim();}).filter(Boolean),sections:secs,
+  var code=gb.code||(gb.op?'op-':gb.insp?'insp-':'')+gbSlug(nom);if(gb.isNew&&L.some(function(x){return x.code===code;}))code=code+'-'+Date.now().toString(36).slice(-3);
+  var g={code:code,nom:nom,types:gb.insp?(gb.op?[H.INSP,H.OP]:[H.INSP]):String(gb.types||'').split(/[,;]/).map(function(x){return x.trim();}).filter(Boolean),sections:secs,
     conseils:String(gb.conseils||'').split(/\r?\n/).map(function(x){return x.trim();}).filter(Boolean),alerte:String(gb.alerte||'').trim(),ordre:old?old.ordre:L.length+1,actif:!desactiver,updated_at:nowIso()};
   /* Table encore vide : on y met aussi les gabarits par défaut, sinon ils disparaîtraient dès le premier enregistrement */
   var rows=(this.D.gab||[]).filter(function(r){return!H.estInsp(r);}).length?[g]:H.GABARITS.filter(function(x){return x.code!==code;}).map(function(x){return Object.assign(gbRow(x),{updated_at:g.updated_at});}).concat([g]);
@@ -123,7 +123,7 @@ Comp.prototype.gbVals=function(){var self=this,gb=this.state.gb,D=this.D,H=windo
           types:[{v:'case',l:'Case à cocher',sel:!isC},{v:'choix',l:'Choix multiple',sel:isC}],onType:m(function(y,v){y.isChoix=v==='choix';if(y.isChoix&&!String(y.choixTxt||'').trim())y.choixTxt='Oui, Non, N/A';}),
           isChoix:isC,choix:{v:it.choixTxt||'',on:m(function(y,v){y.choixTxt=v;})},
           up:m(function(y,v,x){move(x.items,ii,-1);}),down:m(function(y,v,x){move(x.items,ii,1);}),canUp:ii>0,canDown:ii<NI-1,del:m(function(y,v,x){x.items.splice(ii,1);})};})};});
-  return Object.assign(base,{gbOpen:true,gbHiv:!gb.insp,gbNewLbl:gb.insp?'+ Nouveau modèle':'+ Nouveau gabarit',gbTitle:gb.insp?(gb.isNew?'Nouveau modèle d’inspection':'Modèle d’inspection — '+gb.nom):gb.isNew?'Nouveau gabarit d’hivernage':'Gabarit d’hivernage — '+gb.nom,
+  return Object.assign(base,{gbOpen:true,gbHiv:!gb.insp,gbNewLbl:gb.insp?'+ Nouveau modèle':'+ Nouveau gabarit',gbTitle:gb.op?'Opération — '+gb.nom:gb.insp?(gb.isNew?'Nouveau modèle d’inspection':'Modèle d’inspection — '+gb.nom):gb.isNew?'Nouveau gabarit d’hivernage':'Gabarit d’hivernage — '+gb.nom,
     gbClose:function(){self.setState({gb:null});},gbCloseBg:function(e){if(e.target===e.currentTarget)self.setState({gb:null});},
     gbList:L.map(function(g){return{v:g.code,l:g.nom,sel:g.code===gb.code};}).concat(gb.isNew?[{v:'',l:'Nouveau gabarit',sel:true}]:[]),onGbSel:function(e){if(e.target.value)self.gbOpen(e.target.value,self.state.gb.insp);},gbNew:function(){self.gbNew();},
     gbNom:{v:gb.nom,on:set('nom')},gbTypes:{v:gb.types,on:set('types')},gbConseils:{v:gb.conseils,on:set('conseils')},gbAlerte:{v:gb.alerte,on:set('alerte')},

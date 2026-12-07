@@ -126,7 +126,7 @@ Comp.prototype.inspVals=function(){
     .map(function(s){var x=sum[s.id],on=s.id===site.id;return{on:on,pick:function(){choisir(s);},nom:s.nom,sub:[s.ville,self.T(s.type).court,x.lastV?fdate(x.lastV.date):'aucune visite'].filter(Boolean).join(' · '),bg:on?'var(--color-accent-100)':'transparent',bar:on?'inset 3px 0 0 var(--color-accent-700)':'none',
       pz:['eau','meca','secu','struct'].map(function(k){return{t:PZT[k]+' : '+I.LIB[x.pz[k]],st:pzSt(x.pz[k])};}),go:function(){self.setState({inspSite:s.id,inspVisite:null,isf:null,inspBassin:null});}};});
   /* Onglets regroupés par catégorie (Suivi, Inspections, Opérations, Site). « Nouvelle inspection » (saisie bureau) s'ouvre par son bouton et reste rangée sous « Inspections ». */
-  var TABS=[['bilan','Bilan par système','Suivi'],['visite','Visites et tendances','Suivi'],['produits','Produits chez le client','Suivi'],['perso','Inspections','Inspections'],['points','Points de contrôle','Inspections'],['hiver','Hivernement et ouverture','Opérations'],['bassins','Bassins et plan','Site'],['acces','Accès client','Site']];
+  var TABS=[['bilan','Bilan par système','Suivi'],['visite','Visites et tendances','Suivi'],['produits','Produits chez le client','Suivi'],['perso','Inspections','Inspections'],['points','Points de contrôle','Inspections'],['hiver','Opérations et hivernement','Opérations'],['bassins','Bassins et plan','Site'],['acces','Accès client','Site']];
   var GRP=['Suivi','Inspections','Opérations','Site'],GDE={};TABS.forEach(function(t){GDE[t[0]]=t[2];});var vTab=view==='saisie'?'perso':view;
   var go=function(v){return function(){var p={inspView:v};if(v==='saisie'&&!st.isf)p.isf=self.isfNew(site);self.setState(p);if(v==='acces'||v==='bassins'){if(self.admTok()&&!self.adm)self.admLoad();}};};
   // Onglets personnalisables (ordre et visibilité), mémorisés sur ce navigateur
@@ -187,8 +187,8 @@ Comp.prototype.inspVals=function(){
       tech:(v.r.tech_nom||v.r.tech||'')+(v.r.source==='bureau'?' · saisie bureau':v.r.source==='client'?' · test saisi par le client':v.r.source==='carnet'?' · test sans connexion':''),brouillon:!v.pub&&!testClient(v.r),pz:pzSt(I.pire(v.items.map(function(i){return i.etat;}))),bg:on?'var(--color-accent-100)':'transparent',bar:on?'inset 3px 0 0 var(--color-accent-700)':'none',go:function(){self.inspOuvrirVisite(site,v.r);},_k:String(v.date||'')+(v.r.heure||'')};});
     /* Les hivernements du site entrent dans le même historique (ouverts dans la liste de contrôle) */
     if(this.docs.hv===undefined)this.loadDocs('hv');var H=window.SAHiv;
-    iq.visites=iq.visites.concat(this.hvDuSite(site).concat(this.inspPersoDuSite(site)).map(function(r){var hv=H.isChecklist(r)?H.fromReport(r):null,pg=hv&&H.progress(hv),ip=inspRow(r),ac=ip?H.aCorriger(hv).length:0;
-      return{hiv:true,hivIco:ip?'clipboard':'snow',hivLbl:ip?H.typeDe(hv).nom:hv&&H.typeDe(hv).code==='remise'?'Ouverture (printemps)':'Hivernement',date:fdate(r.date_inspection)||'—',txt:ip?(ac?ac+' point(s) à corriger':'Aucune déficience')+' · '+pg.done+' / '+pg.total+' points':hv?pg.done+' / '+pg.total+' cases ('+pg.pct+' %)':'Rapport de pré-hivernage',tech:r.technicien||'',brouillon:r.status!=='complete',pz:'display:none',bg:'transparent',bar:'none',
+    iq.visites=iq.visites.concat(this.hvDuSite(site).concat(this.hvDuSite(site,true)).map(function(r){var hv=H.isChecklist(r)?H.fromReport(r):null,pg=hv&&H.progress(hv),ip=inspRow(r),ac=ip?H.aCorriger(hv).length:0;
+      return{hiv:true,hivIco:ip?(H.estOpD(hv)?'wrench':'clipboard'):'snow',hivLbl:ip?H.typeDe(hv).nom:hv&&H.typeDe(hv).code==='remise'?'Ouverture (printemps)':'Hivernement',date:fdate(r.date_inspection)||'—',txt:ip?(ac?ac+(H.estOpD(hv)?' étape(s) à reprendre':' point(s) à corriger'):H.estOpD(hv)?'Rien à reprendre':'Aucune déficience')+' · '+pg.done+' / '+pg.total+' points':hv?pg.done+' / '+pg.total+' cases ('+pg.pct+' %)':'Rapport de pré-hivernage',tech:r.technicien||'',brouillon:r.status!=='complete',pz:'display:none',bg:'transparent',bar:'none',
         go:function(){self.openDoc('hv',r.id);},_k:String(r.date_inspection||'')+'~'};})).sort(function(a,b){return String(b._k).localeCompare(String(a._k));});
     iq.noVisit=!iq.visites.length;
     if(cur){var prev=S.vis.filter(function(v){return v.bassin===cur.bassin&&v.pub&&(v.date+(v.r.heure||''))<(cur.date+(cur.r.heure||''));}),se=I.etatsSystemes(cur.items),R2={action:3,watch:2,ok:1,na:0},r=cur.r;
@@ -387,10 +387,13 @@ Comp.prototype.tendVals=function(site,cur){var self=this,st=this.state,D=this.D,
    (gabarit, étapes retirées ou ajoutées : fiche du site › ouvrage › « Inspection et hivernage », ouvrages.js). */
 /* Inspection personnalisée (modèle d'inspection) rangée avec les listes de contrôle dans rapports_hivernage */
 function inspRow(r){var H=window.SAHiv;return!!(H&&H.isChecklist(r)&&r.sections[0].hivernement.genre==='insp');}
-Comp.prototype.inspPersoDuSite=function(site){return this.hvDuSite(site,true);};
+/* Opération du menu « Opérations » (ouverture, livraison…) : une liste genre insp marquée op (voir checklist.js › MODELES_OP) */
+function opRow(r){var H=window.SAHiv;return!!(inspRow(r)&&H.estOpD(r.sections[0].hivernement));}
+Comp.prototype.inspPersoDuSite=function(site){return this.hvDuSite(site,true).filter(function(r){return!opRow(r);});};
+Comp.prototype.opsDuSite=function(site){return this.hvDuSite(site,true).filter(opRow);};
 /* Nouvelle inspection personnalisée pour ce site, d'après un modèle (src/hivernage/checklist.js › modelesInsp) */
-Comp.prototype.inspNouvelle=function(site,code){var self=this,H=window.SAHiv,L=H.modelesInsp(this.D.gab),m=L.filter(function(x){return x.code===code;})[0]||L[0];if(!m)return;
-  this.setState({inspView:'perso'});this.openDoc('hv');
+Comp.prototype.inspNouvelle=function(site,code,vue){var self=this,H=window.SAHiv,L=H.modelesInsp(this.D.gab,true),m=L.filter(function(x){return x.code===code;})[0]||L[0];if(!m)return;
+  this.setState({inspView:vue||'perso'});this.openDoc('hv');
   this.deHv(function(h,d){h.genre='insp';h.modele=m.code;h.modele_nom=m.nom;h.plan=H.planInsp(m);h.info.site=site.nom;d.f.site_nom=site.nom;d.f.site_id=site.id;if(!h.courriel&&site.email)h.courriel=site.email;});};
 /* Onglet « Inspections personnalisées » du site : toutes ses inspections faites d'après un modèle, la plus récente en premier */
 Comp.prototype.persoSiteVals=function(site){var self=this,H=window.SAHiv;if(this.docs.hv===undefined)this.loadDocs('hv');
@@ -411,6 +414,31 @@ Comp.prototype.hvNouveauSite=function(site,type){var self=this,H=window.SAHiv;th
   this.deHv(function(h,d){if(type)h.type=type;h.info.site=site.nom;d.f.site_nom=site.nom;d.f.site_id=site.id;if(!h.courriel&&site.email)h.courriel=site.email;h.plan=H.planPourSite(site,self.D.gab,self.adjDe(site.id));});};
 /* Réglages d'un ouvrage : la fiche du site s'ouvre directement sur « Inspection et hivernage » de cet ouvrage */
 Comp.prototype.hvConfigOuvrage=function(site,i){this.openSiteFiche(site.id,{oc:i});};
+/* ═════ Menu des opérations du site : une carte par opération liée à un bon (ouverture, livraison, jeux d'eau, vidange, équipement)
+   plus l'hivernement ; chaque carte décrit l'opération, montre ses étapes, crée le bon lié ou commence la liste pour ce site. ═════ */
+Comp.prototype.opsMenu=function(site,hivFait,hivDernier){var self=this,H=window.SAHiv,st=this.state,an=String(new Date().getFullYear()),L=this.opsDuSite(site);
+  var lab=function(t){return(WO_TYPES.filter(function(x){return x[0]===t;})[0]||[0,'Autre'])[1];};
+  var der=function(code){return L.filter(function(r){return r.sections[0].hivernement.modele===code;}).sort(function(a,b){return String(b.date_inspection||'').localeCompare(String(a.date_inspection||''));})[0];};
+  var cartes=H.modelesOp(this.D.gab).map(function(m){var n=m.sections.reduce(function(k,s){return k+s.items.length;},0),d=der(m.code),voir=st.opVoir===m.code;
+    if(m.code==='op-ouverture'&&!d)d=self.hvDuSite(site).filter(function(r){return H.isChecklist(r)&&H.typeDe(H.fromReport(r)).code==='remise';})[0];
+    return{code:m.code,nom:m.nom,icone:m.icone||'clipboard',quand:m.quand||'',desc:m.desc||'',bon:'Bon de travail : '+lab(m.wo),etapes:m.sections.length+' sections · '+n+' étapes',
+      dernier:d?(String(d.date_inspection||'').slice(0,4)===an&&d.status==='complete'?'Faite le '+d.date_inspection:'Dernière : '+(d.date_inspection||'—')+(d.status==='complete'?'':' (brouillon)')):'Jamais faite pour ce site',
+      commencer:function(){self.inspNouvelle(site,m.code,'hiver');},creerBon:function(){self.openFE('wo',null,{site:site.id,type:m.wo,descr:m.nom});},modifier:function(){self.gbOpen(m.code,true);},
+      voir:voir,voirLbl:voir?'Masquer les étapes':'Voir les étapes',toggle:function(){self.setState({opVoir:voir?null:m.code});},aria:m.nom,
+      secs:voir?m.sections.map(function(s){return{titre:s.titre,items:s.items.map(function(it){return{t:it.t,crit:!!it.crit};})};}):[]};});
+  cartes.splice(1,0,{code:'hivernement',nom:'Hivernement (fermeture)',icone:'snow',quand:'Automne',desc:'Fermeture du bassin pour l’hiver : la liste suit les ouvrages du site (piscine, jeux d’eau, fontaine) et ses sections propres.',
+    bon:'Bon de travail : Hivernement',etapes:H.planPourSite(site,this.D.gab,this.adjDe(site.id)).sections.reduce(function(n,s){return n+s.items.length;},0)+' étapes pour ce site',
+    dernier:hivFait?'Faite cette année'+(hivDernier?' (le '+(hivDernier.date_inspection||'—')+')':''):'Pas encore faite cette année',aria:'Hivernement (fermeture)',
+    commencer:function(){self.hvNouveauSite(site);},creerBon:function(){self.openFE('wo',null,{site:site.id,type:'hivernement',descr:'Hivernement'});},modifier:function(){self.gbOpen('piscine');},
+    voir:false,voirLbl:'Voir la configuration',toggle:function(){var el=document.querySelector('[data-hiv-config]');if(el&&el.scrollIntoView)el.scrollIntoView({block:'start',behavior:'smooth'});},secs:[]});
+  return cartes;};
+/* Opérations faites pour ce site (listes du menu, plus les anciennes « remises en service »), la plus récente en premier */
+Comp.prototype.opsRows=function(site,anciennes){var self=this,H=window.SAHiv;
+  var rows=this.opsDuSite(site).map(function(r){var d=H.fromReport(r),pg=H.progress(d),ac=H.aCorriger(d),env=d.envois.length?d.envois[d.envois.length-1]:null;
+    return{_k:String(r.date_inspection||''),date:r.date_inspection||'—',type:H.typeDe(d).nom,tech:r.technicien||'—',av:pg.done+' / '+pg.total+' étapes',ac:ac.length?ac.length+' à reprendre':'',
+      etat:(r.status==='complete'?'Complétée':'Brouillon')+(env?' · envoyée le '+String(env.le).slice(0,10):''),
+      open:function(){self.openDoc('hv',r.id);},print:function(){self.printHtml(self.hvDocHtml(r));},send:function(){self.hvEnvoyerLigne(r);}};});
+  return rows.concat((anciennes||[]).map(function(x){return Object.assign({_k:String(x.date)},x);})).sort(function(a,b){return b._k.localeCompare(a._k);});};
 Comp.prototype.hivSiteVals=function(site){var self=this,H=window.SAHiv,D=this.D;if(this.docs.hv===undefined)this.loadDocs('hv');
   var L=this.hvDuSite(site).slice().sort(function(a,b){return String(b.date_inspection||'').localeCompare(String(a.date_inspection||''));}),adj=this.adjDe(site.id);
   /* Opérations saisonnières : ouverture au printemps (type « remise en service ») et fermeture / hivernement (les autres types) */
@@ -431,7 +459,7 @@ Comp.prototype.hivSiteVals=function(site){var self=this,H=window.SAHiv,D=this.D;
   var dernier=faits[0],faitAn=faits.some(function(r){return String(r.date_inspection||'').slice(0,4)===String(new Date().getFullYear());});
   var ouvRows=rows.filter(function(x){return x._ouv;});rows=rows.filter(function(x){return!x._ouv;});
   return{loading:this.docs.hv===null,err:this.docs.hv==='err'?'Lecture impossible : '+(this.docErr||''):'',rows:rows,none:Array.isArray(this.docs.hv)&&!rows.length,
-    ouvRows:ouvRows,ouvNone:Array.isArray(this.docs.hv)&&!ouvRows.length,nouvelleOuverture:function(){self.hvNouveauSite(site,'remise');},
+    menu:this.opsMenu(site,faitAn,dernier),ops:this.opsRows(site,ouvRows),opsNone:Array.isArray(this.docs.hv)&&!this.opsDuSite(site).length&&!ouvRows.length,
     ouvResume:ouvFait?'Ouverture faite cette année (le '+(ouvFait.date_inspection||'—')+')':'Pas encore d’ouverture cette année',
     resume:(faitAn?'Hivernement fait cette année'+(dernier?' (dernier : '+(dernier.date_inspection||'—')+')':''):'Pas encore d’hivernement cette année')+(prevu?' · '+hvPrevuTxt(prevu):''),
     nouveau:function(){self.hvNouveauSite(site);},ouv:ouv,sansOuv:!ouv.length,ficheSite:function(){self.openSiteFiche(site.id);},gabarits:function(){self.gbOpen('piscine');},
