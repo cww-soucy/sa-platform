@@ -41,7 +41,7 @@ test('inspections : un onglet par bassin, relevés et paramètres propres au bas
 test('inspections : rapport imprimable (tous les bassins) et export Excel', async () => {
   const { page } = await openApp(browser, srv.url, { app: 'admin', user: USER, tables: tables() });
   await open(page);
-  const [pop] = await Promise.all([page.waitForEvent('popup'), page.getByRole('button', { name: 'Rapport imprimable / PDF' }).click()]);
+  const [pop] = await Promise.all([page.waitForEvent('popup'), page.getByRole('button', { name: 'Imprimer les relevés' }).click()]);
   await pop.waitForLoadState();
   const txt = await pop.locator('body').innerText();
   assert.match(txt, /Rapport d’inspection — Piscine Alpha/);

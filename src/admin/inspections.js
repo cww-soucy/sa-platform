@@ -109,11 +109,12 @@ Comp.prototype.savePoint=function(p){var self=this;return rest('POST','inspectio
 Comp.prototype.inspVals=function(){
   var self=this,st=this.state,D=this.D,I=window.SAInsp;
   if(!D||st.mod!=='inspections'||!I)return{isInspNew:false,iq:{h:{},f:{},v:{},cp:{},nc:{},nb:{},pc:{}},iqTabs:[]};
-  var view=st.inspView||'bilan',sites=D.sites.filter(function(s){return!s.interne;});
+  var view=st.inspView||'bilan';if(view==='tendances')view='visite';/* « Tendances de l'eau » fait maintenant partie de « Visites et tendances » */
+  var sites=D.sites.filter(function(s){return!s.interne;});
   if(view==='acces'&&this.adm===undefined&&this.admTok()){this.adm=null;this.admLoad();}
   var sum={};sites.forEach(function(s){sum[s.id]=self.inspSummary(s);});
   var site=D.byId[st.inspSite]&&!D.byId[st.inspSite].interne?D.byId[st.inspSite]:sites[0];
-  if(!site)return{isInspNew:view!=='tendances',isInspections:view==='tendances',iq:{h:{},f:{},v:{},cp:{},nc:{},nb:{},pc:{},sites:[],tabs:[]},iqTabs:[]};
+  if(!site)return{isInspNew:true,isInspections:false,iq:{h:{},f:{},v:{},cp:{},nc:{},nb:{},pc:{},sites:[],tabs:[]},iqTabs:[]};
   var S=sum[site.id],T=this.T(site.type),qq=norm(st.iqQ||'');
   var PZT={eau:'Eau',meca:'Mécanique',secu:'Sécurité',struct:'Structure'};
   var byGrav=function(a,b){var x=sum[a.id],y=sum[b.id];return y.score-x.score||String(x.lastV?x.lastV.date:'0').localeCompare(String(y.lastV?y.lastV.date:'0'))||a.nom.localeCompare(b.nom,'fr');};
@@ -123,16 +124,19 @@ Comp.prototype.inspVals=function(){
   var list=sites.filter(function(s){return!qq||norm(s.nom+' '+s.ville).indexOf(qq)>=0;}).sort(byGrav)
     .map(function(s){var x=sum[s.id],on=s.id===site.id;return{on:on,pick:function(){choisir(s);},nom:s.nom,sub:[s.ville,self.T(s.type).court,x.lastV?fdate(x.lastV.date):'aucune visite'].filter(Boolean).join(' · '),bg:on?'var(--color-accent-100)':'transparent',bar:on?'inset 3px 0 0 var(--color-accent-700)':'none',
       pz:['eau','meca','secu','struct'].map(function(k){return{t:PZT[k]+' : '+I.LIB[x.pz[k]],st:pzSt(x.pz[k])};}),go:function(){self.setState({inspSite:s.id,inspVisite:null,isf:null,inspBassin:null});}};});
-  var TABS=[['bilan','Bilan par système'],['visite','Visites'],['perso','Inspections personnalisées'],['tendances','Tendances de l’eau'],['saisie','Nouvelle inspection'],['bassins','Bassins et plan'],['hiver','Hivernement'],['acces','Accès client'],['points','Points de contrôle']];
+  /* Onglets regroupés par catégorie (Suivi, Inspections, Opérations, Site). « Nouvelle inspection » (saisie bureau) s'ouvre par son bouton et reste rangée sous « Inspections ». */
+  var TABS=[['bilan','Bilan par système','Suivi'],['visite','Visites et tendances','Suivi'],['perso','Inspections','Inspections'],['points','Points de contrôle','Inspections'],['hiver','Hivernement et ouverture','Opérations'],['bassins','Bassins et plan','Site'],['acces','Accès client','Site']];
+  var GRP=['Suivi','Inspections','Opérations','Site'],GDE={};TABS.forEach(function(t){GDE[t[0]]=t[2];});var vTab=view==='saisie'?'perso':view;
   var go=function(v){return function(){var p={inspView:v};if(v==='saisie'&&!st.isf)p.isf=self.isfNew(site);self.setState(p);if(v==='acces'||v==='bassins'){if(self.admTok()&&!self.adm)self.admLoad();}};};
   // Onglets personnalisables (ordre et visibilité), mémorisés sur ce navigateur
   var pref=this.inspTabsPref(),LIBT={};TABS.forEach(function(t){LIBT[t[0]]=t[1];});
   var ordre=pref.ordre.filter(function(k){return LIBT[k];}).concat(TABS.map(function(t){return t[0];}).filter(function(k){return pref.ordre.indexOf(k)<0;}));
-  var vis=ordre.filter(function(k){return(pref.cache.indexOf(k)<0||k===view)&&self.affOk('fiche.'+k);});
-  var tabs=vis.map(function(k){return{label:LIBT[k],on:view===k,bd:view===k?'var(--color-accent-700)':'transparent',go:go(k)};});
+  var vis=ordre.filter(function(k){return(pref.cache.indexOf(k)<0||k===vTab)&&self.affOk('fiche.'+k);});
+  var tabs=vis.map(function(k){return{label:LIBT[k],on:vTab===k,bd:vTab===k?'var(--color-accent-700)':'transparent',go:go(k),_g:GDE[k]};});
+  var tabGroups=GRP.map(function(g,i){return{g:g,sep:i>0,tabs:tabs.filter(function(t){return t._g===g;})};}).filter(function(x){return x.tabs.length;});if(tabGroups.length)tabGroups[0].sep=false;
   var perso=!!st.inspPerso,savePref=function(o,c){self.inspTabsPref({ordre:o,cache:c});self.setState({inspPrefV:(st.inspPrefV||0)+1});};
   var cp=this.compteOf(site),lv=S.lastV,nb=(site.bassins||[]).length;
-  var iq={q:st.iqQ||'',onQ:function(e){self.setState({iqQ:e.target.value});},sites:list,tabs:tabs,
+  var iq={q:st.iqQ||'',onQ:function(e){self.setState({iqQ:e.target.value});},sites:list,tabs:tabs,tabGroups:tabGroups,
     listOn:listOn,listOff:!listOn,cols:listOn?'272px minmax(0,1fr)':'minmax(0,1fr)',toggleList:function(){self.inspListPref(!listOn);self.setState({iqPick:false});},
     pick:pick,togglePick:function(){self.setState({iqPick:!pick,iqQ:''});if(!pick)setTimeout(function(){var el=document.querySelector('input[aria-label="Chercher un site"]');if(el)el.focus();},0);},
     closePick:function(){self.setState({iqPick:false,iqQ:''});},noSite:!list.length,
@@ -140,7 +144,7 @@ Comp.prototype.inspVals=function(){
     onPickKey:function(e){if(e.key==='Escape')self.setState({iqPick:false,iqQ:''});else if(e.key==='Enter'&&list.length){e.preventDefault();list[0].pick();}},
     prev:function(){if(ordre_.length)choisir(ordre_[(pos-1+ordre_.length)%ordre_.length]);},next:function(){if(ordre_.length)choisir(ordre_[(pos+1)%ordre_.length]);},
     pos:(pos+1)+' / '+ordre_.length,curPz:['eau','meca','secu','struct'].map(function(k){return{t:PZT[k]+' : '+I.LIB[S.pz[k]],st:pzSt(S.pz[k])};}),
-    perso:perso,persoLbl:perso?'Terminé':'Personnaliser',togglePerso:function(){self.setState({inspPerso:!perso});},
+    persoOn:perso,persoLbl:'Personnaliser',togglePerso:function(){self.setState({inspPerso:!perso});},closePerso:function(){self.setState({inspPerso:false});},
     persoRows:ordre.map(function(k,i){var cache=pref.cache.indexOf(k)>=0;return{label:LIBT[k],on:!cache,aria:'Afficher l’onglet '+LIBT[k],
       toggle:function(e){var c=pref.cache.filter(function(x){return x!==k;});if(!e.target.checked){if(ordre.length-c.length<=1){self.flash('Gardez au moins un onglet');return;}c.push(k);}savePref(ordre,c);},
       up:function(){if(!i)return;var o=ordre.slice();o.splice(i-1,0,o.splice(i,1)[0]);savePref(o,pref.cache);},
@@ -148,7 +152,7 @@ Comp.prototype.inspVals=function(){
       upDis:i===0,downDis:i===ordre.length-1};}),
     persoReset:function(){savePref([],[]);self.flash('Onglets réinitialisés');},isBilan:view==='bilan',isVisite:view==='visite',isSaisie:view==='saisie',isBassins:view==='bassins',isHiver:view==='hiver',isAcces:view==='acces',isPoints:view==='points',
     h:{nom:site.nom,type:T.label,contrat:site.contrat||'—',logo:cp&&cp.logo_url?cp.logo_url:'',sub:[cp?cp.nom:site.ville,nb>1?nb+' bassins':(nb?site.bassins[0].nom:'1 bassin'),lv?'dernière visite le '+fdateL(lv.date)+' par '+(lv.r.tech_nom||lv.r.tech):'aucune visite publiée'].filter(Boolean).join(' · ')},
-    goRapport:go('visite'),goTend:go('tendances'),goSaisie:function(){self.setState({inspView:'saisie',isf:self.isfNew(site)});},
+    goRapport:go('visite'),goTend:function(){self.setState({inspView:'visite',iqTbl:true});setTimeout(function(){var el=document.querySelector('[data-tendance]');if(el&&el.scrollIntoView)el.scrollIntoView({block:'start',behavior:'smooth'});},0);},goSaisie:function(){self.setState({inspView:'saisie',isf:self.isfNew(site)});},
     modeles:window.SAHiv.modelesInsp(D.gab).map(function(m){return{v:m.code,l:m.nom,sel:(st.inspModele||'insp-apres-chantier')===m.code};}),onModele:function(e){self.setState({inspModele:e.target.value});},
     goPerso:function(){self.inspNouvelle(site,self.state.inspModele||'insp-apres-chantier');},goModeles:function(){self.gbOpen(self.state.inspModele||'insp-apres-chantier',true);},goHivNew:function(){self.hvNouveauSite(site);},voirClient:function(){self.voirClient(site);},ficheSite:function(){self.openSiteFiche(site.id);},nouveauBon:function(){self.openFE('wo',null,{site:site.id});},
     hasVisit:!!(view==='visite'?S.vis.length:lv),noVisit:!(view==='visite'?S.vis.length:lv)};
@@ -175,11 +179,11 @@ Comp.prototype.inspVals=function(){
     var idx=list.map(function(x){return x.nom;}),sl=sites.slice().sort(function(a,b){return a.nom.localeCompare(b.nom,'fr');}),si=sl.indexOf(site);
     iq.prevSite=function(){var s=sl[(si-1+sl.length)%sl.length];self.setState({inspSite:s.id,inspVisite:null});};iq.nextSite=function(){var s=sl[(si+1)%sl.length];self.setState({inspSite:s.id,inspVisite:null});};
     iq.visites=S.vis.map(function(v){var on=v===cur,c=I.compteurs(v.items);return{date:fdate(v.date)+' '+(v.r.heure||''),txt:testClient(v.r)?testTxt(v.r)+(nb>1&&v.bassin?' · '+v.bassin:''):((c.action||c.watch?[c.action?c.action+' action'+(c.action>1?'s':''):'',c.watch?c.watch+' à surveiller':''].filter(Boolean).join(' · '):'Tout conforme')+(nb>1?' · '+v.bassin:'')),
-      tech:(v.r.tech_nom||v.r.tech||'')+(v.r.source==='bureau'?' · saisie bureau':v.r.source==='client'?' · test saisi par le client':v.r.source==='carnet'?' · test sans connexion':''),brouillon:!v.pub&&!testClient(v.r),pz:pzSt(I.pire(v.items.map(function(i){return i.etat;}))),bg:on?'var(--color-accent-100)':'transparent',bar:on?'inset 3px 0 0 var(--color-accent-700)':'none',go:function(){self.setState({inspVisite:v.r.id});},_k:String(v.date||'')+(v.r.heure||'')};});
+      tech:(v.r.tech_nom||v.r.tech||'')+(v.r.source==='bureau'?' · saisie bureau':v.r.source==='client'?' · test saisi par le client':v.r.source==='carnet'?' · test sans connexion':''),brouillon:!v.pub&&!testClient(v.r),pz:pzSt(I.pire(v.items.map(function(i){return i.etat;}))),bg:on?'var(--color-accent-100)':'transparent',bar:on?'inset 3px 0 0 var(--color-accent-700)':'none',go:function(){self.inspOuvrirVisite(site,v.r);},_k:String(v.date||'')+(v.r.heure||'')};});
     /* Les hivernements du site entrent dans le même historique (ouverts dans la liste de contrôle) */
     if(this.docs.hv===undefined)this.loadDocs('hv');var H=window.SAHiv;
     iq.visites=iq.visites.concat(this.hvDuSite(site).concat(this.inspPersoDuSite(site)).map(function(r){var hv=H.isChecklist(r)?H.fromReport(r):null,pg=hv&&H.progress(hv),ip=inspRow(r),ac=ip?H.aCorriger(hv).length:0;
-      return{hiv:true,hivIco:ip?'clipboard':'snow',hivLbl:ip?H.typeDe(hv).nom:'Hivernement',date:fdate(r.date_inspection)||'—',txt:ip?(ac?ac+' point(s) à corriger':'Aucune déficience')+' · '+pg.done+' / '+pg.total+' points':hv?pg.done+' / '+pg.total+' cases ('+pg.pct+' %)':'Rapport de pré-hivernage',tech:r.technicien||'',brouillon:r.status!=='complete',pz:'display:none',bg:'transparent',bar:'none',
+      return{hiv:true,hivIco:ip?'clipboard':'snow',hivLbl:ip?H.typeDe(hv).nom:hv&&H.typeDe(hv).code==='remise'?'Ouverture (printemps)':'Hivernement',date:fdate(r.date_inspection)||'—',txt:ip?(ac?ac+' point(s) à corriger':'Aucune déficience')+' · '+pg.done+' / '+pg.total+' points':hv?pg.done+' / '+pg.total+' cases ('+pg.pct+' %)':'Rapport de pré-hivernage',tech:r.technicien||'',brouillon:r.status!=='complete',pz:'display:none',bg:'transparent',bar:'none',
         go:function(){self.openDoc('hv',r.id);},_k:String(r.date_inspection||'')+'~'};})).sort(function(a,b){return String(b._k).localeCompare(String(a._k));});
     iq.noVisit=!iq.visites.length;
     if(cur){var prev=S.vis.filter(function(v){return v.bassin===cur.bassin&&v.pub&&(v.date+(v.r.heure||''))<(cur.date+(cur.r.heure||''));}),se=I.etatsSystemes(cur.items),R2={action:3,watch:2,ok:1,na:0},r=cur.r;
@@ -192,9 +196,10 @@ Comp.prototype.inspVals=function(){
         sections:I.SYSTEMES.filter(function(s){return se[s.code]!=='na';}).sort(function(a,b){return R2[se[b.code]]-R2[se[a.code]];}).map(function(s){var its=cur.items.filter(function(i){return i.systeme===s.code;}),bad=its.filter(function(i){return i.etat!=='ok';}),e=se[s.code];
           var nOk=its.length-bad.length;
           return{nom:s.nom,icone:s.icone,lib:I.LIB[e],pz:pzSt(e),open:e!=='ok',closed:e==='ok',liste:its.map(function(i){return i.libelle;}).join(' · '),
-            more:s.code==='eau'&&nOk?nOk+' autre'+(nOk>1?'s':'')+' paramètre'+(nOk>1?'s':'')+' dans la zone · afficher le tableau complet et les tendances →':'',
+            more:s.code==='eau'&&nOk?nOk+' autre'+(nOk>1?'s':'')+' paramètre'+(nOk>1?'s':'')+' dans la zone · voir le tableau complet et la tendance ↑':'',
             rows:bad.map(function(i){return{libelle:i.libelle,valeur:i.valeur,detail:[i.detail!==i.note?i.detail:'',i.note].filter(Boolean).join(' — '),lib:I.LIB[i.etat],pz:pzSt(i.etat),tag:I.depuis(i.id,i.etat,prev,fdateL)+(i.wo_id?' · bon de travail':'')};})};})};}
-    else iq.v={sections:[],photos:[],prods:[]};}
+    else iq.v={sections:[],photos:[],prods:[]};
+    iq.t=this.tendVals(site,cur);}
   /* ----- 5a-2 Saisie bureau ----- */
   var f=st.isf;
   if(view==='saisie'&&f){var b=(site.bassins||[]).filter(function(x){return x.nom===f.bassin;})[0]||null,code=b&&b.type_code&&D.types[b.type_code]?b.type_code:site.type,TT=this.T(code),PTS=I.pointsDuType(code,D.cat||[],TT.checks,this.ouvInsp(site,b));
@@ -332,8 +337,45 @@ Comp.prototype.inspVals=function(){
       add:function(){var l=String(st.pcNew||'').trim();if(!l)return;var sy=I.systemeDe(l),np={id:tc+'-'+Date.now().toString(36),systeme_code:sy,type_code:tc,libelle:l,mode:sy==='securite'?'ouinon':'etat',obligatoire:false,ordre:rows.length+1,actif:true};
         (derive?Promise.all(rows.map(function(x){return self.savePoint(x);})):Promise.resolve()).then(function(){return self.savePoint(np);}).then(function(){self.setState({pcNew:''});self.flash('Point ajouté dans « '+I.NOM[sy]+' » — modifiable ci-dessus');});}};}
   else iq.pc={types:[],rows:[]};
-  return{isInspNew:view!=='tendances',isInspections:view==='tendances',iq:iq,iqTabs:tabs};
+  return{isInspNew:true,isInspections:false,iq:iq,iqTabs:tabs};
 };
+
+/* ═════ Sites et inspections › Visites et tendances : la tendance de l'eau au-dessus de l'historique des visites ═════
+   Même site, même bassin (inspBassin) et même paramètre (inspKey) que l'ancien onglet « Tendances de l'eau ».
+   Un point du graphique ouvre sa visite ; la visite ouverte est repérée sur le graphique. */
+Comp.prototype.inspOuvrirVisite=function(site,r){var bl=site.bassins||[],b=r&&r.bassin?bl.filter(function(x){return x.nom===r.bassin;})[0]:null,p={inspVisite:r.id};
+  if(b&&bl.length>1){var k=b.id||b.nom;if(k!==this.state.inspBassin){p.inspBassin=k;p.inspKey=null;}}this.setState(p);};
+Comp.prototype.tendVals=function(site,cur){var self=this,st=this.state,D=this.D,I=window.SAInsp||{},bl=site.bassins||[];
+  var ib=bl.filter(function(b){return(b.id||b.nom)===st.inspBassin;})[0]||bl[0]||null;
+  var inB=function(r){if(!ib||bl.length<2)return true;return r.bassin?r.bassin===ib.nom:ib===bl[0];};
+  var T=this.T(ib&&ib.type_code?ib.type_code:site.type),F=T.fields||[],f=F.filter(function(x){return x.key===st.inspKey;})[0]||F[0]||null;
+  var ch=function(x){return!!(I.estChoix&&I.estChoix(x));},vt=function(x,v){return ch(x)?((I.choixTxt&&I.choixTxt(x,v))||'—'):fr(v,x.step);},ut=function(x){return ch(x)?'':(x.unit||'');};
+  var has=function(r,x){return r.vals&&r.vals[x.key]!=null&&(!r.touched||r.touched[x.key]);},out=function(x,v){return v<x.lo||v>x.hi;};
+  var rel=D.rel.filter(function(r){return String(r.site_id)===String(site.id)&&inB(r);}),curId=cur&&cur.r?cur.r.id:null,tbl=!!st.iqTbl;
+  var t={hasB:bl.length>1,bassins:bl.length>1?bl.map(function(b){return Object.assign({label:b.nom,go:function(){self.setState({inspBassin:b.id||b.nom,inspKey:null});}},segS(b===ib));}):[],
+    titre:'Tendance de l’eau'+(bl.length>1&&ib?' · '+ib.nom:''),sub:[T.label,T.norme].filter(Boolean).join(' · '),
+    params:F.map(function(x){return Object.assign({label:x.label,go:function(){self.setState({inspKey:x.key});}},segS(f&&x.key===f.key));}),
+    print:function(){self.printInsp(site.id);},xlsx:function(){self.xlsxInsp(site.id);},reglages:function(){self.openTypes(ib&&ib.type_code?ib.type_code:site.type);},
+    tbl:tbl,tblLbl:tbl?'Masquer le tableau des relevés':'Tableau des 10 derniers relevés',toggleTbl:function(){self.setState({iqTbl:!tbl});},
+    cols:F.map(function(x){return x.label+(ut(x)?' ('+ut(x)+')':'');}),
+    rows:rel.slice(-10).reverse().map(function(r){var on=r.id===curId;return{d:fdate(r.date)+' '+(r.heure||''),go:function(){self.inspOuvrirVisite(site,r);},bg:on?'var(--color-accent-100)':'transparent',
+      cells:F.map(function(x){var h=has(r,x),o=h&&out(x,r.vals[x.key]);return{v:h?vt(x,r.vals[x.key]):'—',bg:o?'var(--color-accent-900)':'transparent',fg:o?'#ffffff':'var(--color-text)'};})};}),
+    stats:[],dots:[],xl:[],path:'',none:true,noField:!f,cur:false};
+  if(!f)return t;
+  var hist=rel.filter(function(r){return has(r,f);}).slice(-30),n=hist.length,rg=(f.max-f.min)||1;
+  var yp=function(v){return Math.max(0,Math.min(100,(1-(v-f.min)/rg)*100));},xp=function(i){return n>1?i/(n-1)*100:50;},vs=hist.map(function(h){return h.vals[f.key];}),nOut=vs.filter(function(v){return out(f,v);}).length;
+  t.none=!n;t.vide='Aucun relevé de « '+f.label+' » pour '+(bl.length>1&&ib?ib.nom:'ce site')+'. Les relevés apparaissent ici dès qu’un technicien valide une fiche dans sa-terrain.';
+  t.path=n>1?hist.map(function(h,i){return(i?'L':'M')+(xp(i)*10).toFixed(1)+' '+(yp(h.vals[f.key])*2).toFixed(1);}).join(' '):'';
+  t.dots=hist.map(function(h,i){var v=h.vals[f.key],o=out(f,v),on=h.id===curId;
+    return{x:xp(i),y:yp(v),s:on?16:o?12:9,bg:o?'var(--color-text)':'var(--color-bg)',ring:on?'0 0 0 3px var(--color-accent-500)':'none',
+      tip:fdate(h.date)+(h.heure?' '+h.heure:'')+' · '+vt(f,v)+(ut(f)?' '+ut(f):'')+' — ouvrir la visite',go:function(){self.inspOuvrirVisite(site,h);}};});
+  var ci=hist.map(function(h){return h.id;}).indexOf(curId);t.cur=ci>=0;t.curX=ci>=0?xp(ci):0;
+  t.xl=hist.map(function(h,i){return{x:xp(i),d:fdate(h.date)};}).filter(function(_,i){return n<8||i%5===0||i===n-1;});
+  t.hiTop=yp(f.hi);t.loTop=yp(f.lo);t.bandH=Math.max(0,yp(f.lo)-yp(f.hi));t.minTxt=vt(f,f.min);t.maxTxt=vt(f,f.max);t.loTxt=vt(f,f.lo);t.hiTxt=vt(f,f.hi);
+  var avg=n?vs.reduce(function(a,b){return a+b;},0)/n:0;
+  t.stats=[{l:'Dernier relevé',v:n?vt(f,vs[n-1])+(ut(f)?' '+ut(f):''):'—'},{l:'Moyenne',v:n&&!ch(f)?fr(avg,f.step):'—'},{l:'Min / max',v:n?vt(f,Math.min.apply(null,vs))+' / '+vt(f,Math.max.apply(null,vs)):'—'},
+    {l:'Dans la zone',v:n?Math.round((n-nOut)/n*100)+' %':'—'},{l:'Relevés hors zone',v:String(nOut)+' sur '+n}];
+  return t;};
 
 /* ═════ Sites et inspections › Hivernement : tout l'hivernement d'un site au même endroit ═════
    Listes « Hivernement » du site (table rapports_hivernage, mêmes que Hivernage et sa-terrain) et réglages par ouvrage
@@ -360,14 +402,16 @@ Comp.prototype.hvDuSite=function(site){var L=Array.isArray(this.docs.hv)?this.do
   var insp=arguments[1]===true;
   return L.filter(function(r){return(String(r.site_id||'')===String(site.id)||(!r.site_id&&norm(r.site_nom)===norm(site.nom)))&&inspRow(r)===insp;});};
 /* Nouvelle liste pour ce site : site, courriel et étapes selon ses ouvrages déjà choisis */
-Comp.prototype.hvNouveauSite=function(site){var self=this,H=window.SAHiv;this.openDoc('hv');
-  this.deHv(function(h,d){h.info.site=site.nom;d.f.site_nom=site.nom;d.f.site_id=site.id;if(!h.courriel&&site.email)h.courriel=site.email;h.plan=H.planPourSite(site,self.D.gab,self.adjDe(site.id));});};
+Comp.prototype.hvNouveauSite=function(site,type){var self=this,H=window.SAHiv;this.openDoc('hv');
+  this.deHv(function(h,d){if(type)h.type=type;h.info.site=site.nom;d.f.site_nom=site.nom;d.f.site_id=site.id;if(!h.courriel&&site.email)h.courriel=site.email;h.plan=H.planPourSite(site,self.D.gab,self.adjDe(site.id));});};
 /* Réglages d'un ouvrage : la fiche du site s'ouvre directement sur « Inspection et hivernage » de cet ouvrage */
 Comp.prototype.hvConfigOuvrage=function(site,i){this.openSiteFiche(site.id,{oc:i});};
 Comp.prototype.hivSiteVals=function(site){var self=this,H=window.SAHiv,D=this.D;if(this.docs.hv===undefined)this.loadDocs('hv');
   var L=this.hvDuSite(site).slice().sort(function(a,b){return String(b.date_inspection||'').localeCompare(String(a.date_inspection||''));}),adj=this.adjDe(site.id);
+  /* Opérations saisonnières : ouverture au printemps (type « remise en service ») et fermeture / hivernement (les autres types) */
+  var estOuv=function(r){return H.isChecklist(r)&&H.typeDe(H.fromReport(r)).code==='remise';};
   var rows=L.map(function(r){var hv=H.isChecklist(r)?H.fromReport(r):null,pg=hv&&H.progress(hv),env=hv&&hv.envois.length?hv.envois[hv.envois.length-1]:null;
-    return{date:r.date_inspection||'—',tech:r.technicien||'—',av:hv?pg.done+' / '+pg.total+' cases ('+pg.pct+' %)':'Ancien rapport de pré-hivernage',
+    return{_ouv:estOuv(r),type:hv?H.typeDe(hv).nom:'Pré-hivernage',date:r.date_inspection||'—',tech:r.technicien||'—',av:hv?pg.done+' / '+pg.total+' cases ('+pg.pct+' %)':'Ancien rapport de pré-hivernage',
       etat:(r.status==='complete'?'Complété':r.status==='planifie'?hvPrevuTxt(r):'Brouillon')+(env?' · envoyé le '+String(env.le).slice(0,10):''),
       open:function(){self.openDoc('hv',r.id);},print:function(){self.printHtml(self.hvDocHtml(r));},send:function(){self.hvEnvoyerLigne(r);}};});
   var bs=(site.bassins||[]).filter(function(b){return b&&String(b.nom||'').trim();});
@@ -376,9 +420,14 @@ Comp.prototype.hivSiteVals=function(site){var self=this,H=window.SAHiv,D=this.D;
     return{nom:b.nom,gab:g?g.nom:'Aucun hivernement',choix:b.hiv&&b.hiv.gabarit?'choisi dans la fiche':'selon le type',
       adj:(ret?ret+' étape(s) retirée(s)':'')+(ret&&aj?' · ':'')+(aj?aj+' ajoutée(s)':'')||'liste complète du gabarit',
       cfg:function(){self.hvConfigOuvrage(site,(site.bassins||[]).indexOf(b));}};});
+  var an=String(new Date().getFullYear()),ouvL=L.filter(estOuv),ouvFait=ouvL.filter(function(r){return r.status!=='planifie'&&String(r.date_inspection||'').slice(0,4)===an;})[0];
+  L=L.filter(function(r){return!estOuv(r);});
   var faits=L.filter(function(r){return r.status!=='planifie';}),prevu=L.filter(function(r){return r.status==='planifie';}).slice(-1)[0];
   var dernier=faits[0],faitAn=faits.some(function(r){return String(r.date_inspection||'').slice(0,4)===String(new Date().getFullYear());});
+  var ouvRows=rows.filter(function(x){return x._ouv;});rows=rows.filter(function(x){return!x._ouv;});
   return{loading:this.docs.hv===null,err:this.docs.hv==='err'?'Lecture impossible : '+(this.docErr||''):'',rows:rows,none:Array.isArray(this.docs.hv)&&!rows.length,
+    ouvRows:ouvRows,ouvNone:Array.isArray(this.docs.hv)&&!ouvRows.length,nouvelleOuverture:function(){self.hvNouveauSite(site,'remise');},
+    ouvResume:ouvFait?'Ouverture faite cette année (le '+(ouvFait.date_inspection||'—')+')':'Pas encore d’ouverture cette année',
     resume:(faitAn?'Hivernement fait cette année'+(dernier?' (dernier : '+(dernier.date_inspection||'—')+')':''):'Pas encore d’hivernement cette année')+(prevu?' · '+hvPrevuTxt(prevu):''),
     nouveau:function(){self.hvNouveauSite(site);},ouv:ouv,sansOuv:!ouv.length,ficheSite:function(){self.openSiteFiche(site.id);},gabarits:function(){self.gbOpen('piscine');},
     plan:H.planPourSite(site,D.gab,adj).sections.reduce(function(n,s){return n+s.items.length;},0)+' étapes dans la liste de ce site',

@@ -5,7 +5,7 @@
          (2) l'écran de configuration, (3) l'aperçu « voir sa-admin comme ce profil ». */
 var AFF_CACHE='sa_admin_affichage';
 var AFF_MODS=['monitoring','carte','sites','globale','planmatch','operations','planning','facturation','logistique','stock','flotte','outils','sondages','communication','temps','stats','comptes','affichage'];
-var AFF_TABS=[['inspView','fiche.',['bilan','visite','perso','tendances','saisie','bassins','hiver','acces','points'],'bilan'],['pView','planning.',['semaine','mois','gantt','series'],'semaine'],
+var AFF_TABS=[['inspView','fiche.',['bilan','visite','perso','saisie','bassins','hiver','acces','points'],'bilan'],['pView','planning.',['semaine','mois','gantt','series'],'semaine'],
   ['tempsTab','temps.',['semaine','employe','valider','paie','cumul'],'semaine'],['logTab','log.',['bl','so','ent'],'bl'],['outTab','outils.',['outils','emp','cfg'],'outils']];
 /* Modules activés / désactivés (table modules_etat ; catalogue SAAff.MODULES). Désactivé = pour tout le monde,
    administrateurs compris : menu, onglets et tuiles forcés masqués, lien direct refusé, et la base refuse les données du module. */

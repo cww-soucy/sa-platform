@@ -32,9 +32,9 @@
         ['sites.insp', 'Inspections et rapports', P('menu.sites')], ['sites.hiv', 'Hivernage', P('menu.sites')], ['sites.clients', 'Clients et sites', P('menu.sites')],
         ['sites.lieux', 'Lieux à classer', P('menu.sites')], ['sites.rep', 'Répertoire', P('menu.sites')]]),
       G('fiche', 'Fiche d’un site · onglets', 'Les onglets d’un site dans Inspections et rapports.', [
-        ['fiche.bilan', 'Bilan par système', P('sites.insp')], ['fiche.visite', 'Visites', P('sites.insp')], ['fiche.perso', 'Inspections personnalisées', P('sites.insp')],
-        ['fiche.tendances', 'Tendances de l’eau', P('sites.insp')], ['fiche.saisie', 'Nouvelle inspection', P('sites.insp')], ['fiche.bassins', 'Bassins et plan', P('sites.insp')],
-        ['fiche.hiver', 'Hivernement', P('sites.insp')], ['fiche.acces', 'Accès client', P('sites.insp')], ['fiche.points', 'Points de contrôle', P('sites.insp')]]),
+        ['fiche.bilan', 'Bilan par système', P('sites.insp')], ['fiche.visite', 'Visites et tendances de l’eau', P('sites.insp')], ['fiche.perso', 'Inspections', P('sites.insp')],
+        ['fiche.saisie', 'Nouvelle inspection (saisie bureau)', P('sites.insp')], ['fiche.bassins', 'Bassins et plan', P('sites.insp')],
+        ['fiche.hiver', 'Hivernement et ouverture', P('sites.insp')], ['fiche.acces', 'Accès client', P('sites.insp')], ['fiche.points', 'Points de contrôle', P('sites.insp')]]),
       G('monitoring', 'Monitoring · sections', 'Les blocs de l’écran Monitoring.', [
         ['mon.mur', 'Bouton « Mur de contrôle »', P('menu.monitoring')], ['mon.livraisons', 'Livraisons en cours', P('menu.monitoring')], ['mon.equipe', 'Équipe en ce moment', P('menu.monitoring')],
         ['mon.flux', 'Flux terrain', P('menu.monitoring')], ['mon.salles', 'Salles mécaniques', P('menu.monitoring')], ['mon.horszone', 'Relevés hors zone', P('menu.monitoring')]]),

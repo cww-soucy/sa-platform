@@ -566,9 +566,9 @@ html.nav-repli .sa-shell{grid-template-columns:72px minmax(0,1fr)!important}html
     </div>
   </aside></template>
   <section style="min-width:0;display:flex;flex-direction:column">
-    <template data-sc="if" value="{{ iq.listOff }}"><div style="position:relative;padding:8px 22px;border-bottom:1px solid var(--color-divider);display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:14px">
+    <template data-sc="if" value="{{ iq.listOff }}"><div style="position:relative;padding:3px 22px;border-bottom:1px solid var(--color-divider);display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:14px">
       <button class="btn btn-ghost btn-icon" onClick="{{ iq.prev }}" aria-label="Site précédent" title="Site précédent (ordre de gravité)"><sa-i n="left" s="16"></sa-i></button>
-      <button onClick="{{ iq.togglePick }}" aria-haspopup="listbox" aria-expanded="{{ iq.pick }}" aria-label="Changer de site" style="all:unset;cursor:pointer;box-sizing:border-box;display:flex;align-items:center;gap:8px;padding:6px 10px;border:1px solid var(--color-divider);min-width:min(340px,100%);max-width:100%">
+      <button onClick="{{ iq.togglePick }}" aria-haspopup="listbox" aria-expanded="{{ iq.pick }}" aria-label="Changer de site" style="all:unset;cursor:pointer;box-sizing:border-box;display:flex;align-items:center;gap:8px;padding:4px 10px;border:1px solid var(--color-divider);min-width:min(340px,100%);max-width:100%">
         <sa-i n="search" s="15"></sa-i><span style="flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600">{{ iq.h.nom }}</span>
         <template data-sc="for" list="{{ iq.curPz }}" as="p"><i title="{{ p.t }}" style="{{ p.st }}"></i></template><sa-i n="down" s="15"></sa-i></button>
       <button class="btn btn-ghost btn-icon" onClick="{{ iq.next }}" aria-label="Site suivant" title="Site suivant (ordre de gravité)"><sa-i n="right" s="16"></sa-i></button>
@@ -586,39 +586,46 @@ html.nav-repli .sa-shell{grid-template-columns:72px minmax(0,1fr)!important}html
             <template data-sc="if" value="{{ iq.noSite }}"><div style="padding:12px">Aucun site ne correspond.</div></template>
           </div></div></template>
     </div></template>
-    <div style="padding:16px 22px 12px;border-bottom:2px solid var(--color-accent-500);display:flex;gap:16px;align-items:flex-end;flex-wrap:wrap">
-      <template data-sc="if" value="{{ iq.h.logo }}"><img src="{{ iq.h.logo }}" alt="Logo du client" style="width:56px;height:56px;object-fit:contain;border:1px solid var(--color-divider)"></template>
-      <div style="flex:1;min-width:240px;display:flex;flex-direction:column;gap:2px">
-        <span style="font-size:14px;color:var(--color-accent-700)">{{ iq.h.type }} · contrat {{ iq.h.contrat }}</span>
-        <h2 style="margin:0;font-size:32px;line-height:1.05">{{ iq.h.nom }}</h2>
-        <span style="font-size:14px">{{ iq.h.sub }}</span>
+    <!-- En-tête compact du site : nom, infos sur une ligne, actions en petits boutons (les moins fréquentes en icônes) -->
+    <div style="padding:10px 22px 8px;display:flex;gap:12px;align-items:center;flex-wrap:wrap">
+      <template data-sc="if" value="{{ iq.h.logo }}"><img src="{{ iq.h.logo }}" alt="Logo du client" style="width:40px;height:40px;object-fit:contain;border:1px solid var(--color-divider)"></template>
+      <div style="flex:1;min-width:260px;display:flex;flex-direction:column;gap:0">
+        <h2 style="margin:0;font-size:24px;line-height:1.15">{{ iq.h.nom }}</h2>
+        <span style="font-size:13px"><span style="color:var(--color-accent-700)">{{ iq.h.type }} · contrat {{ iq.h.contrat }}</span> · {{ iq.h.sub }}</span>
       </div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap">
-        <button class="btn btn-primary" onClick="{{ iq.nouveauBon }}"><sa-i n="plus" s="16"></sa-i>Nouveau bon de travail</button>
-        <button class="btn btn-primary" onClick="{{ iq.goRapport }}"><sa-i n="file" s="16"></sa-i>Rapport client</button>
-        <button class="btn btn-secondary" onClick="{{ iq.goTend }}"><sa-i n="chart" s="16"></sa-i>Tendances de l’eau</button>
-        <button class="btn btn-secondary" onClick="{{ iq.goSaisie }}"><sa-i n="plus" s="16"></sa-i>Nouvelle inspection</button>
-        <span role="group" aria-label="Inspection personnalisée" style="display:inline-flex;gap:4px;align-items:center"><select class="input" onChange="{{ iq.onModele }}" aria-label="Modèle d’inspection" style="max-width:230px;padding:6px 8px"><template data-sc="for" list="{{ iq.modeles }}" as="o"><option value="{{ o.v }}" selected="{{ o.sel }}">{{ o.l }}</option></template></select>
-          <button class="btn btn-secondary" onClick="{{ iq.goPerso }}"><sa-i n="clipboard" s="16"></sa-i>Inspection personnalisée</button><button class="btn btn-ghost" onClick="{{ iq.goModeles }}">Modèles</button></span>
-        <button class="btn btn-secondary" onClick="{{ iq.goHivNew }}"><sa-i n="snow" s="16"></sa-i>Nouvel hivernement</button>
-        <button class="btn btn-secondary" onClick="{{ iq.ficheSite }}"><sa-i n="building" s="16"></sa-i>Fiche du site</button><button class="btn btn-secondary" onClick="{{ iq.voirClient }}"><sa-i n="eye" s="16"></sa-i>Voir comme le client</button>
+      <div data-site-actions style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
+        <button class="btn btn-primary" onClick="{{ iq.nouveauBon }}" style="min-height:34px;padding:5px 10px;font-size:14px"><sa-i n="plus" s="15"></sa-i>Nouveau bon de travail</button>
+        <button class="btn btn-secondary" onClick="{{ iq.goRapport }}" style="min-height:34px;padding:5px 10px;font-size:14px"><sa-i n="file" s="15"></sa-i>Rapport client</button>
+        <button class="btn btn-secondary" onClick="{{ iq.goSaisie }}" style="min-height:34px;padding:5px 10px;font-size:14px"><sa-i n="plus" s="15"></sa-i>Nouvelle inspection</button>
+        <span role="group" aria-label="Inspection personnalisée" style="display:inline-flex;gap:0;align-items:center"><select class="input" onChange="{{ iq.onModele }}" aria-label="Modèle d’inspection" style="max-width:190px;min-height:34px;padding:4px 6px;font-size:14px"><template data-sc="for" list="{{ iq.modeles }}" as="o"><option value="{{ o.v }}" selected="{{ o.sel }}">{{ o.l }}</option></template></select>
+          <button class="btn btn-secondary" onClick="{{ iq.goPerso }}" style="min-height:34px;padding:5px 10px;font-size:14px"><sa-i n="clipboard" s="15"></sa-i><span style="white-space:nowrap">Inspection personnalisée</span></button></span>
+        <button class="btn btn-secondary" onClick="{{ iq.goHivNew }}" style="min-height:34px;padding:5px 10px;font-size:14px"><sa-i n="snow" s="15"></sa-i>Nouvel hivernement</button>
+        <button class="btn btn-ghost btn-icon" onClick="{{ iq.goModeles }}" aria-label="Modèles" title="Modèles d’inspection" style="min-height:34px"><sa-i n="settings" s="16"></sa-i></button>
+        <button class="btn btn-ghost btn-icon" onClick="{{ iq.ficheSite }}" aria-label="Fiche du site" title="Fiche du site" style="min-height:34px"><sa-i n="building" s="16"></sa-i></button>
+        <button class="btn btn-ghost btn-icon" onClick="{{ iq.voirClient }}" aria-label="Voir comme le client" title="Voir comme le client" style="min-height:34px"><sa-i n="eye" s="16"></sa-i></button>
       </div>
     </div>
-    <div style="display:flex;align-items:center;gap:8px;padding:0 22px;border-bottom:1px solid var(--color-divider)">
-      <div role="tablist" aria-label="Onglets du site" style="display:flex;flex-wrap:wrap;gap:2px;flex:1;min-width:0">
-        <template data-sc="for" list="{{ iq.tabs }}" as="t"><button role="tab" aria-selected="{{ t.on }}" onClick="{{ t.go }}" style="all:unset;cursor:pointer;white-space:nowrap;padding:10px 12px;font:600 16px var(--font-heading);border-bottom:3px solid {{ t.bd }}">{{ t.label }}</button></template>
+    <!-- Onglets du site sur une ligne, rangés par catégorie ; « Personnaliser » ouvre un petit menu flottant -->
+    <div style="position:relative;display:flex;align-items:flex-end;gap:6px;padding:0 22px;border-bottom:2px solid var(--color-accent-500)">
+      <div role="tablist" aria-label="Onglets du site" style="display:flex;flex-wrap:wrap;align-items:flex-end;gap:0;flex:1;min-width:0">
+        <template data-sc="for" list="{{ iq.tabGroups }}" as="g"><span style="display:inline-flex;align-items:flex-end;gap:0">
+          <template data-sc="if" value="{{ g.sep }}"><span aria-hidden="true" style="width:1px;align-self:stretch;margin:8px 6px 6px;background:var(--color-divider)"></span></template>
+          <span aria-hidden="true" style="font-size:11px;letter-spacing:.04em;text-transform:uppercase;color:var(--color-neutral-700);padding:0 4px 10px 0">{{ g.g }}</span>
+          <template data-sc="for" list="{{ g.tabs }}" as="t"><button role="tab" aria-selected="{{ t.on }}" onClick="{{ t.go }}" style="all:unset;cursor:pointer;white-space:nowrap;padding:7px 8px;font:600 14px var(--font-heading);border-bottom:3px solid {{ t.bd }};margin-bottom:-2px">{{ t.label }}</button></template>
+        </span></template>
       </div>
-      <button class="btn btn-ghost" onClick="{{ iq.togglePerso }}" aria-expanded="{{ iq.perso }}"><sa-i n="settings" s="16"></sa-i>{{ iq.persoLbl }}</button>
+      <button class="btn btn-ghost" onClick="{{ iq.togglePerso }}" aria-expanded="{{ iq.persoOn }}" style="min-height:30px;padding:3px 8px;font-size:13px;margin-bottom:4px"><sa-i n="settings" s="14"></sa-i>{{ iq.persoLbl }}</button>
+      <template data-sc="if" value="{{ iq.persoOn }}"><div onClick="{{ iq.closePerso }}" style="position:fixed;inset:0;z-index:30"></div>
+        <div role="dialog" aria-label="Onglets affichés" style="position:absolute;z-index:31;right:22px;top:calc(100% + 2px);width:300px;background:var(--color-bg);border:1px solid var(--color-text);box-shadow:0 8px 24px rgba(0,0,0,.18);padding:8px 10px;display:flex;flex-direction:column;gap:2px;font-size:14px">
+          <b style="font-size:14px">Onglets affichés</b><span style="font-size:12px;margin-bottom:4px">Gardé sur cet ordinateur.</span>
+          <template data-sc="for" list="{{ iq.persoRows }}" as="r"><div style="display:flex;align-items:center;gap:2px;border-top:1px solid var(--color-divider)">
+            <label style="flex:1;display:flex;gap:6px;align-items:center;padding:2px 0"><input type="checkbox" aria-label="{{ r.aria }}" checked="{{ r.on }}" onChange="{{ r.toggle }}">{{ r.label }}</label>
+            <button class="btn btn-ghost" aria-label="Monter {{ r.label }}" disabled="{{ r.upDis }}" onClick="{{ r.up }}" style="min-height:26px;padding:0 6px">↑</button>
+            <button class="btn btn-ghost" aria-label="Descendre {{ r.label }}" disabled="{{ r.downDis }}" onClick="{{ r.down }}" style="min-height:26px;padding:0 6px">↓</button>
+          </div></template>
+          <div style="display:flex;justify-content:space-between;margin-top:4px"><button class="btn btn-ghost" onClick="{{ iq.persoReset }}" style="min-height:28px;padding:2px 6px;font-size:13px">Réinitialiser</button><button class="btn btn-secondary" onClick="{{ iq.togglePerso }}" style="min-height:28px;padding:2px 8px;font-size:13px">Terminé</button></div>
+        </div></template>
     </div>
-    <template data-sc="if" value="{{ iq.perso }}"><div style="padding:12px 22px;border-bottom:1px solid var(--color-divider);display:flex;flex-direction:column;gap:6px;max-width:520px">
-      <b>Onglets affichés</b><span style="font-size:13px">Cochez les onglets à afficher et choisissez leur ordre. Le réglage est gardé sur cet ordinateur.</span>
-      <template data-sc="for" list="{{ iq.persoRows }}" as="r"><div style="display:flex;align-items:center;gap:8px;border-top:1px solid var(--color-divider);padding-top:6px">
-        <label style="flex:1;display:flex;gap:8px;align-items:center"><input type="checkbox" aria-label="{{ r.aria }}" checked="{{ r.on }}" onChange="{{ r.toggle }}">{{ r.label }}</label>
-        <button class="btn btn-ghost" aria-label="Monter {{ r.label }}" disabled="{{ r.upDis }}" onClick="{{ r.up }}">↑</button>
-        <button class="btn btn-ghost" aria-label="Descendre {{ r.label }}" disabled="{{ r.downDis }}" onClick="{{ r.down }}">↓</button>
-      </div></template>
-      <div><button class="btn btn-secondary" onClick="{{ iq.persoReset }}">Réinitialiser</button></div>
-    </div></template>
 
     <!-- ═ Bilan par système (2a) ═ -->
     <template data-sc="if" value="{{ iq.isBilan }}"><div style="padding:18px 22px;display:flex;flex-direction:column;gap:16px">
@@ -650,6 +657,42 @@ html.nav-repli .sa-shell{grid-template-columns:72px minmax(0,1fr)!important}html
       </template>
     </div></template>
 
+    <!-- ═ Visites et tendances : la tendance de l'eau en haut, l'historique des visites dessous (2b) ═ -->
+    <template data-sc="if" value="{{ iq.isVisite }}"><section data-tendance style="padding:12px 22px 14px;border-bottom:1px solid var(--color-divider);display:flex;flex-direction:column;gap:10px">
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+        <sa-i n="chart" s="18"></sa-i><h3 style="margin:0;font-size:20px">{{ iq.t.titre }}</h3><span style="font-size:13px">{{ iq.t.sub }}</span><span style="flex:1"></span>
+        <button class="btn btn-secondary" onClick="{{ iq.t.print }}" style="min-height:32px;padding:4px 10px;font-size:14px;white-space:nowrap"><sa-i n="file" s="15"></sa-i>Imprimer les relevés</button>
+        <button class="btn btn-secondary" onClick="{{ iq.t.xlsx }}" style="min-height:32px;padding:4px 10px;font-size:14px;white-space:nowrap"><sa-i n="download" s="15"></sa-i>Excel</button>
+        <button class="btn btn-ghost" onClick="{{ iq.t.reglages }}" style="min-height:32px;padding:4px 10px;font-size:14px;white-space:nowrap">Paramètres de relevé</button>
+      </div>
+      <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+        <template data-sc="if" value="{{ iq.t.hasB }}"><span style="display:inline-flex;align-items:center;gap:6px"><b style="font-size:13px">Bassin</b><span style="display:flex;border:1px solid var(--color-divider)"><template data-sc="for" list="{{ iq.t.bassins }}" as="b"><button onClick="{{ b.go }}" style="all:unset;cursor:pointer;white-space:nowrap;padding:5px 10px;font:600 14px var(--font-heading);border-right:1px solid var(--color-divider);background:{{ b.bg }};color:{{ b.fg }}">{{ b.label }}</button></template></span></span></template>
+        <span role="group" aria-label="Paramètre" style="display:flex;flex-wrap:wrap;border:1px solid var(--color-divider)"><template data-sc="for" list="{{ iq.t.params }}" as="p"><button onClick="{{ p.go }}" style="all:unset;cursor:pointer;white-space:nowrap;padding:5px 10px;font:600 14px var(--font-heading);border-right:1px solid var(--color-divider);background:{{ p.bg }};color:{{ p.fg }}">{{ p.label }}</button></template></span>
+      </div>
+      <template data-sc="if" value="{{ iq.t.none }}"><div style="border:1px dashed var(--color-text);padding:10px 12px;font-size:14px">{{ iq.t.vide }}</div></template>
+      <div style="display:grid;grid-template-columns:minmax(0,1fr) 190px;gap:16px;align-items:start">
+        <div style="display:grid;grid-template-columns:44px minmax(0,1fr);padding:8px 10px 0 0">
+          <div style="position:relative;height:200px;font-size:12px">
+            <span style="position:absolute;right:6px;top:-8px">{{ iq.t.maxTxt }}</span>
+            <span style="position:absolute;right:6px;top:{{ iq.t.hiTop }}%;transform:translateY(-50%);font-weight:600;color:var(--color-accent-800)">{{ iq.t.hiTxt }}</span>
+            <span style="position:absolute;right:6px;top:{{ iq.t.loTop }}%;transform:translateY(-50%);font-weight:600;color:var(--color-accent-800)">{{ iq.t.loTxt }}</span>
+            <span style="position:absolute;right:6px;bottom:-8px">{{ iq.t.minTxt }}</span>
+          </div>
+          <div data-graphe style="position:relative;height:200px;border-left:1px solid var(--color-text);border-bottom:1px solid var(--color-text)">
+            <div style="position:absolute;left:0;right:0;top:{{ iq.t.hiTop }}%;height:{{ iq.t.bandH }}%;background:repeating-linear-gradient(135deg,var(--color-accent-300) 0 1px,transparent 1px 7px),color-mix(in srgb,var(--color-accent-100) 70%,transparent);border-top:1px solid var(--color-accent-700);border-bottom:1px solid var(--color-accent-700)"></div>
+            <template data-sc="if" value="{{ iq.t.cur }}"><div aria-hidden="true" style="position:absolute;top:0;bottom:0;left:{{ iq.t.curX }}%;border-left:2px dashed var(--color-accent-700)"></div></template>
+            <svg viewBox="0 0 1000 200" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%;overflow:visible"><path d="{{ iq.t.path }}" fill="none" stroke="currentColor" stroke-width="2" vector-effect="non-scaling-stroke"></path></svg>
+            <template data-sc="for" list="{{ iq.t.dots }}" as="d"><button onClick="{{ d.go }}" title="{{ d.tip }}" aria-label="{{ d.tip }}" style="all:unset;cursor:pointer;position:absolute;left:{{ d.x }}%;top:{{ d.y }}%;width:{{ d.s }}px;height:{{ d.s }}px;transform:translate(-50%,-50%);box-sizing:border-box;border:1.5px solid var(--color-text);background:{{ d.bg }};box-shadow:{{ d.ring }}"></button></template>
+          </div>
+          <div></div>
+          <div style="position:relative;height:22px;font-size:12px"><template data-sc="for" list="{{ iq.t.xl }}" as="x"><span style="position:absolute;top:5px;left:{{ x.x }}%;transform:translateX(-50%);white-space:nowrap">{{ x.d }}</span></template></div>
+        </div>
+        <div style="display:flex;flex-direction:column;border:1px solid var(--color-divider)"><template data-sc="for" list="{{ iq.t.stats }}" as="k"><div style="padding:5px 10px;border-bottom:1px solid var(--color-divider);display:flex;flex-direction:column"><span style="font-size:12px">{{ k.l }}</span><span style="font:600 20px/1.15 var(--font-heading)">{{ k.v }}</span></div></template></div>
+      </div>
+      <div style="display:flex;align-items:center;gap:10px;font-size:13px"><button class="btn btn-ghost" onClick="{{ iq.t.toggleTbl }}" aria-expanded="{{ iq.t.tbl }}" style="min-height:30px;padding:3px 8px;font-size:14px">{{ iq.t.tblLbl }}</button><span>Cliquez un point du graphique ou une ligne pour ouvrir la visite.</span></div>
+      <template data-sc="if" value="{{ iq.t.tbl }}"><div style="overflow-x:auto"><table class="table" data-releves style="font-size:14px"><thead><tr><th style="text-transform:none;letter-spacing:0;font-size:12px">Date</th><template data-sc="for" list="{{ iq.t.cols }}" as="c"><th style="text-transform:none;letter-spacing:0;font-size:12px;white-space:nowrap">{{ c }}</th></template></tr></thead>
+        <tbody><template data-sc="for" list="{{ iq.t.rows }}" as="r"><tr onClick="{{ r.go }}" style="cursor:pointer;background:{{ r.bg }}"><td style="font-weight:500;white-space:nowrap">{{ r.d }}</td><template data-sc="for" list="{{ r.cells }}" as="c"><td><span style="display:inline-block;padding:1px 6px;font:600 14px var(--font-heading);background:{{ c.bg }};color:{{ c.fg }}">{{ c.v }}</span></td></template></tr></template></tbody></table></div></template>
+    </section></template>
     <!-- ═ Rapport de visite (2b) ═ -->
     <template data-sc="if" value="{{ iq.isVisite }}"><div style="display:grid;grid-template-columns:220px minmax(0,1fr) 250px;flex:1">
       <div style="border-right:1px solid var(--color-divider);overflow-y:auto">
@@ -733,7 +776,7 @@ html.nav-repli .sa-shell{grid-template-columns:72px minmax(0,1fr)!important}html
     <template data-sc="if" value="{{ iq.isPerso }}"><div data-perso style="padding:18px 22px;display:flex;flex-direction:column;gap:14px">
       <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><h3 style="margin:0;font-size:22px;flex:1">Inspections personnalisées</h3>
         <select class="input" onChange="{{ iq.onModele }}" aria-label="Modèle de la nouvelle inspection" style="max-width:240px;padding:6px 8px"><template data-sc="for" list="{{ iq.modeles }}" as="o"><option value="{{ o.v }}" selected="{{ o.sel }}">{{ o.l }}</option></template></select>
-        <button class="btn btn-primary" onClick="{{ iq.goPerso }}"><sa-i n="plus" s="16"></sa-i>Nouvelle inspection</button><button class="btn btn-ghost" onClick="{{ iq.goModeles }}">Modèles</button></div>
+        <button class="btn btn-primary" onClick="{{ iq.goPerso }}"><sa-i n="plus" s="16"></sa-i>Nouvelle inspection d’après ce modèle</button><button class="btn btn-ghost" onClick="{{ iq.goModeles }}">Modèles</button></div>
       <template data-sc="if" value="{{ iq.perso.loading }}"><div>Chargement…</div></template>
       <template data-sc="if" value="{{ iq.perso.none }}"><div style="font-size:15px;border:1px dashed var(--color-text);padding:12px">Aucune inspection personnalisée pour ce site. Choisissez un modèle puis « Nouvelle inspection » ; elle sera enregistrée ici.</div></template>
       <table class="table" style="font-size:14px"><tbody><template data-sc="for" list="{{ iq.perso.rows }}" as="r"><tr data-insp="{{ r.date }}">
@@ -744,13 +787,22 @@ html.nav-repli .sa-shell{grid-template-columns:72px minmax(0,1fr)!important}html
 
     <!-- ═ Hivernement du site : listes et configuration par ouvrage ═ -->
     <template data-sc="if" value="{{ iq.isHiver }}"><div style="padding:18px 22px;display:flex;flex-direction:column;gap:18px">
-      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><b style="font-size:15px;flex:1">{{ iq.hiv.resume }}</b>
+      <!-- Opérations saisonnières du site : ouverture au printemps (préventif) puis fermeture / hivernement à l'automne -->
+      <div data-ouverture style="display:flex;flex-direction:column;gap:6px">
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><sa-i n="sun" s="18"></sa-i><h3 style="margin:0;font-size:22px">Ouverture du bassin · printemps</h3><span style="font-size:14px;flex:1">{{ iq.hiv.ouvResume }}</span>
+          <button class="btn btn-primary" onClick="{{ iq.hiv.nouvelleOuverture }}">Nouvelle ouverture (printemps)</button></div>
+        <template data-sc="if" value="{{ iq.hiv.ouvNone }}"><div style="font-size:14px;border:1px dashed var(--color-text);padding:10px 12px">Aucune ouverture enregistrée pour ce site. Préparez-la ici en préventif : la liste suit les ouvrages du site, comme l’hivernement.</div></template>
+        <table class="table" style="font-size:14px"><tbody><template data-sc="for" list="{{ iq.hiv.ouvRows }}" as="r"><tr data-hiv-ouv="{{ r.date }}">
+          <td style="font-weight:600">{{ r.date }}</td><td>{{ r.type }}<br><span style="font-size:12px">{{ r.tech }}</span></td><td>{{ r.av }}</td><td style="font-weight:600">{{ r.etat }}</td>
+          <td style="text-align:right;white-space:nowrap"><button class="btn btn-ghost" onClick="{{ r.print }}">Imprimer</button><button class="btn btn-ghost" onClick="{{ r.send }}">Envoyer au client</button><button class="btn btn-secondary" onClick="{{ r.open }}">Ouvrir</button></td>
+        </tr></template></tbody></table></div>
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;border-top:1px solid var(--color-divider);padding-top:14px"><sa-i n="snow" s="18"></sa-i><h3 style="margin:0;font-size:22px">Fermeture · hivernement</h3><b style="font-size:14px;flex:1">{{ iq.hiv.resume }}</b>
         <button class="btn btn-primary" onClick="{{ iq.hiv.nouveau }}">Nouvel hivernement pour ce site</button></div>
-      <div style="display:flex;flex-direction:column;gap:6px"><h3 style="margin:0;font-size:22px">Listes de contrôle</h3>
+      <div style="display:flex;flex-direction:column;gap:6px"><h3 style="margin:0;font-size:18px">Listes de contrôle</h3>
         <template data-sc="if" value="{{ iq.hiv.loading }}"><div>Chargement…</div></template><template data-sc="if" value="{{ iq.hiv.err }}"><div role="alert" style="padding:10px 14px;border:2px solid var(--color-accent-900)">{{ iq.hiv.err }}</div></template>
         <template data-sc="if" value="{{ iq.hiv.none }}"><div style="font-size:15px;border:1px dashed var(--color-text);padding:12px">Aucune liste d’hivernement pour ce site. Le technicien la remplit dans sa-terrain, ou créez-la ici.</div></template>
         <table class="table" style="font-size:14px"><tbody><template data-sc="for" list="{{ iq.hiv.rows }}" as="r"><tr data-hiv="{{ r.date }}">
-          <td style="font-weight:600">{{ r.date }}</td><td>{{ r.tech }}</td><td>{{ r.av }}</td><td style="font-weight:600">{{ r.etat }}</td>
+          <td style="font-weight:600">{{ r.date }}</td><td>{{ r.type }}<br><span style="font-size:12px">{{ r.tech }}</span></td><td>{{ r.av }}</td><td style="font-weight:600">{{ r.etat }}</td>
           <td style="text-align:right;white-space:nowrap"><button class="btn btn-ghost" onClick="{{ r.print }}">Imprimer</button><button class="btn btn-ghost" onClick="{{ r.send }}">Envoyer au client</button><button class="btn btn-secondary" onClick="{{ r.open }}">Ouvrir</button></td>
         </tr></template></tbody></table></div>
       <div style="display:flex;flex-direction:column;gap:6px"><div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><h3 style="margin:0;font-size:22px;flex:1">Configuration par ouvrage</h3>
@@ -872,82 +924,7 @@ html.nav-repli .sa-shell{grid-template-columns:72px minmax(0,1fr)!important}html
     </div></template>
   </section>
 </div>
-</template><template data-sc="if" value="{{ isInspections }}"><div role="tablist" style="display:flex;gap:2px;margin:0 0 12px;border-bottom:1px solid var(--color-divider);overflow-x:auto"><template data-sc="for" list="{{ iqTabs }}" as="t"><button role="tab" aria-selected="{{ t.on }}" onClick="{{ t.go }}" style="all:unset;cursor:pointer;white-space:nowrap;padding:10px 12px;font:600 16px var(--font-heading);border-bottom:3px solid {{ t.bd }}">{{ t.label }}</button></template></div><template data-sc="if" value="{{ noHist }}"><div style="margin:12px 28px 0;padding:12px 14px;border:1px dashed var(--color-text);font-size:15px">{{ histMsg }}</div></template>
-        <div style="display:grid;grid-template-columns:280px minmax(0,1fr);gap:24px;align-items:start">
-          <div style="display:flex;flex-direction:column;border:1px solid var(--color-divider);position:sticky;top:0;max-height:calc(100vh - 140px);overflow:auto">
-            <div style="padding:10px;border-bottom:1px solid var(--color-divider)">
-              <select class="input" onChange="{{ onInspFilter }}" value="{{ inspFilter }}">
-                <template data-sc="for" list="{{ typeOptions }}" as="o"><option value="{{ o.v }}" selected="{{ o.sel }}">{{ o.l }}</option></template>
-              </select>
-            </div>
-            <template data-sc="for" list="{{ inspSites }}" as="s">
-              <button onClick="{{ s.go }}" style="all:unset;cursor:pointer;display:flex;align-items:center;gap:10px;padding:9px 12px;border-bottom:1px solid var(--color-divider);background:{{ s.bg }};color:{{ s.fg }}">
-                <div style="flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.25"><span style="font-weight:500">{{ s.nom }}</span><span style="font-size:12px">{{ s.ville }} · {{ s.court }}</span></div>
-                <template data-sc="if" value="{{ s.nOut }}"><span style="font:600 12px var(--font-heading);padding:1px 6px;border:1px solid currentColor">{{ s.nOut }}</span></template>
-              </button>
-            </template>
-          </div>
-
-          <div style="display:flex;flex-direction:column;gap:20px;min-width:0">
-            <div style="display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap">
-              <div style="display:flex;flex-direction:column;gap:2px">
-                <span style="font-size:13px">{{ insp.typeLabel }} · contrat {{ insp.contrat }} · {{ insp.norme }}</span>
-                <h2 style="margin:0;font-size:32px;line-height:1.05">{{ insp.nom }}</h2>
-                <span style="font-size:13px">{{ insp.client }} · {{ insp.bassin }} · technicien : {{ insp.tech }}</span>
-              </div>
-              <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-primary" onClick="{{ inspPrint }}" style="white-space:nowrap;gap:6px"><sa-i n="file" s="16"></sa-i>Rapport imprimable / PDF</button><button class="btn btn-secondary" onClick="{{ inspXlsx }}" style="white-space:nowrap;gap:6px"><sa-i n="download" s="16"></sa-i>Excel</button><button class="btn btn-secondary" onClick="{{ inspParamsEdit }}" style="white-space:nowrap">Paramètres de relevé</button></div>
-            </div>
-            <template data-sc="if" value="{{ inspHasB }}"><div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><b>Bassin</b><div style="display:flex;border:1px solid var(--color-divider);align-self:flex-start"><template data-sc="for" list="{{ inspBassins }}" as="t"><button onClick="{{ t.go }}" style="all:unset;cursor:pointer;white-space:nowrap;padding:7px 14px;font:600 15px var(--font-heading);border-right:1px solid var(--color-divider);background:{{ t.bg }};color:{{ t.fg }}">{{ t.label }}</button></template></div></div></template><div style="display:flex;flex-wrap:wrap;border:1px solid var(--color-divider);align-self:flex-start">
-              <template data-sc="for" list="{{ inspParams }}" as="p">
-                <button onClick="{{ p.go }}" style="all:unset;cursor:pointer;white-space:nowrap;padding:8px 14px;font:600 15px var(--font-heading);border-right:1px solid var(--color-divider);background:{{ p.bg }};color:{{ p.fg }}">{{ p.label }}</button>
-              </template>
-            </div>
-
-            <section class="blueprint" style="display:flex;flex-direction:column">
-              <i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i>
-              <div style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));border-bottom:1px solid var(--color-divider)">
-                <template data-sc="for" list="{{ chart.stats }}" as="k">
-                  <div style="padding:12px 18px;border-right:1px solid var(--color-divider);display:flex;flex-direction:column"><span style="font-size:12px">{{ k.l }}</span><span style="font:600 28px/1.1 var(--font-heading)">{{ k.v }}</span></div>
-                </template>
-              </div>
-              <div style="display:grid;grid-template-columns:56px minmax(0,1fr);padding:22px 24px 8px 8px">
-                <div style="position:relative;height:260px;font-size:12px">
-                  <span style="position:absolute;right:8px;top:-8px">{{ chart.maxTxt }}</span>
-                  <span style="position:absolute;right:8px;top:{{ chart.hiTop }}%;transform:translateY(-50%);font-weight:600;color:var(--color-accent-800)">{{ chart.hiTxt }}</span>
-                  <span style="position:absolute;right:8px;top:{{ chart.loTop }}%;transform:translateY(-50%);font-weight:600;color:var(--color-accent-800)">{{ chart.loTxt }}</span>
-                  <span style="position:absolute;right:8px;bottom:-8px">{{ chart.minTxt }}</span>
-                </div>
-                <div style="position:relative;height:260px;border-left:1px solid var(--color-text);border-bottom:1px solid var(--color-text);background-image:linear-gradient(90deg,var(--color-divider) 1px,transparent 1px);background-size:calc(100% / 29) 100%">
-                  <div style="position:absolute;left:0;right:0;top:{{ chart.hiTop }}%;height:{{ chart.bandH }}%;background:repeating-linear-gradient(135deg,var(--color-accent-300) 0 1px,transparent 1px 7px),color-mix(in srgb,var(--color-accent-100) 70%,transparent);border-top:1px solid var(--color-accent-700);border-bottom:1px solid var(--color-accent-700)"></div>
-                  <svg viewBox="0 0 1000 260" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%;overflow:visible"><path d="{{ chart.path }}" fill="none" stroke="currentColor" stroke-width="2" vector-effect="non-scaling-stroke"></path></svg>
-                  <template data-sc="for" list="{{ chart.dots }}" as="d">
-                    <div title="{{ d.tip }}" style="position:absolute;left:{{ d.x }}%;top:{{ d.y }}%;width:{{ d.s }}px;height:{{ d.s }}px;transform:translate(-50%,-50%);box-sizing:border-box;border:1.5px solid var(--color-text);background:{{ d.bg }}"></div>
-                  </template>
-                </div>
-                <div></div>
-                <div style="position:relative;height:26px;font-size:12px">
-                  <template data-sc="for" list="{{ chart.xl }}" as="x"><span style="position:absolute;top:8px;left:{{ x.x }}%;transform:translateX(-50%);white-space:nowrap">{{ x.d }}</span></template>
-                </div>
-              </div>
-            </section>
-
-            <section class="blueprint" style="display:flex;flex-direction:column;overflow-x:auto">
-              <i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i>
-              <div style="padding:14px 18px;border-bottom:1px solid var(--color-divider);display:flex;align-items:baseline;justify-content:space-between"><h3 style="margin:0;font-size:22px">Relevés saisis en tournée</h3><span style="font-size:13px">10 dernières visites · valeurs hors zone en plein</span></div>
-              <table class="table" style="font-size:14px">
-                <thead><tr><th style="text-transform:none;letter-spacing:0;font-size:12px;padding-left:18px">Date</th><template data-sc="for" list="{{ inspTable.cols }}" as="c"><th style="text-transform:none;letter-spacing:0;font-size:12px;white-space:nowrap">{{ c }}</th></template></tr></thead>
-                <tbody>
-                  <template data-sc="for" list="{{ inspTable.rows }}" as="r">
-                    <tr><td style="padding:var(--sa-row,8px) 8px var(--sa-row,8px) 18px;font-weight:500;white-space:nowrap">{{ r.d }}</td>
-                      <template data-sc="for" list="{{ r.cells }}" as="c"><td style="padding:var(--sa-row,8px) 8px"><span style="display:inline-block;padding:1px 6px;font:600 15px var(--font-heading);background:{{ c.bg }};color:{{ c.fg }}">{{ c.v }}</span></td></template>
-                    </tr>
-                  </template>
-                </tbody>
-              </table>
-            </section>
-          </div>
-        </div>
-      </template>
+</template><template data-sc="if" value="{{ isInspections }}"><div role="tablist" style="display:flex;gap:2px;margin:0 0 12px;border-bottom:1px solid var(--color-divider);overflow-x:auto"><template data-sc="for" list="{{ iqTabs }}" as="t"><button role="tab" aria-selected="{{ t.on }}" onClick="{{ t.go }}" style="all:unset;cursor:pointer;white-space:nowrap;padding:10px 12px;font:600 16px var(--font-heading);border-bottom:3px solid {{ t.bd }}">{{ t.label }}</button></template></div></template>
 
       <!-- ═════ OPÉRATIONS ═════ -->
       <template data-sc="if" value="{{ isOperations }}"><div style="margin:12px 28px 0"><template data-sc="if" value="{{ livOn }}"><section class="blueprint" data-livraisons style="display:flex;flex-direction:column"><i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i><div style="padding:10px 18px;border-bottom:1px solid var(--color-divider);display:flex;align-items:center;gap:10px;flex-wrap:wrap"><sa-i n="truck" s="18"></sa-i><span style="font:600 20px var(--font-heading)">Livraisons en cours (tous les clients)</span><span style="flex:1;font-size:13px">{{ livResume }}</span><button class="btn btn-ghost" onClick="{{ livGo }}">Logistique</button></div><div style="padding:12px 18px;display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:10px"><template data-sc="if" value="{{ livNone }}"><span style="font-size:14px">Aucun bon de livraison en cours.</span></template><template data-sc="for" list="{{ livRows }}" as="lv"><button onClick="{{ lv.open }}" data-livraison="{{ lv.no }}" style="all:unset;cursor:pointer;display:flex;flex-direction:column;gap:6px;padding:10px 12px;border:{{ lv.bd }};box-sizing:border-box;width:100%"><span style="display:flex;gap:8px;align-items:baseline;flex-wrap:wrap"><b style="font-size:15px">{{ lv.no }}</b><span style="flex:1;min-width:120px">{{ lv.client }}</span><span style="font-size:13px;font-weight:{{ lv.etFw }}">{{ lv.etape }}</span></span><span role="img" aria-label="Étape : {{ lv.etape }}" style="display:grid;grid-template-columns:repeat(4,1fr);gap:3px"><template data-sc="for" list="{{ lv.steps }}" as="st"><span style="display:flex;flex-direction:column;gap:3px"><i style="display:block;height:7px;background:{{ st.bg }}"></i><span style="font-size:11px;font-weight:{{ st.fw }}">{{ st.l }}</span></span></template></span><span style="font-size:12px">{{ lv.date }} · {{ lv.tech }} · {{ lv.art }}</span></button></template></div></section></template></div><template data-sc="if" value="{{ noDossier }}"><div style="margin:12px 28px 0;padding:12px 14px;border:1px dashed var(--color-text);font-size:15px">Aucun dossier pour ce filtre.</div></template>
@@ -3381,9 +3358,9 @@ svg.leaflet-image-layer.leaflet-interactive path {
         ['sites.insp', 'Inspections et rapports', P('menu.sites')], ['sites.hiv', 'Hivernage', P('menu.sites')], ['sites.clients', 'Clients et sites', P('menu.sites')],
         ['sites.lieux', 'Lieux à classer', P('menu.sites')], ['sites.rep', 'Répertoire', P('menu.sites')]]),
       G('fiche', 'Fiche d’un site · onglets', 'Les onglets d’un site dans Inspections et rapports.', [
-        ['fiche.bilan', 'Bilan par système', P('sites.insp')], ['fiche.visite', 'Visites', P('sites.insp')], ['fiche.perso', 'Inspections personnalisées', P('sites.insp')],
-        ['fiche.tendances', 'Tendances de l’eau', P('sites.insp')], ['fiche.saisie', 'Nouvelle inspection', P('sites.insp')], ['fiche.bassins', 'Bassins et plan', P('sites.insp')],
-        ['fiche.hiver', 'Hivernement', P('sites.insp')], ['fiche.acces', 'Accès client', P('sites.insp')], ['fiche.points', 'Points de contrôle', P('sites.insp')]]),
+        ['fiche.bilan', 'Bilan par système', P('sites.insp')], ['fiche.visite', 'Visites et tendances de l’eau', P('sites.insp')], ['fiche.perso', 'Inspections', P('sites.insp')],
+        ['fiche.saisie', 'Nouvelle inspection (saisie bureau)', P('sites.insp')], ['fiche.bassins', 'Bassins et plan', P('sites.insp')],
+        ['fiche.hiver', 'Hivernement et ouverture', P('sites.insp')], ['fiche.acces', 'Accès client', P('sites.insp')], ['fiche.points', 'Points de contrôle', P('sites.insp')]]),
       G('monitoring', 'Monitoring · sections', 'Les blocs de l’écran Monitoring.', [
         ['mon.mur', 'Bouton « Mur de contrôle »', P('menu.monitoring')], ['mon.livraisons', 'Livraisons en cours', P('menu.monitoring')], ['mon.equipe', 'Équipe en ce moment', P('menu.monitoring')],
         ['mon.flux', 'Flux terrain', P('menu.monitoring')], ['mon.salles', 'Salles mécaniques', P('menu.monitoring')], ['mon.horszone', 'Relevés hors zone', P('menu.monitoring')]]),
@@ -6620,11 +6597,12 @@ Comp.prototype.savePoint=function(p){var self=this;return rest('POST','inspectio
 Comp.prototype.inspVals=function(){
   var self=this,st=this.state,D=this.D,I=window.SAInsp;
   if(!D||st.mod!=='inspections'||!I)return{isInspNew:false,iq:{h:{},f:{},v:{},cp:{},nc:{},nb:{},pc:{}},iqTabs:[]};
-  var view=st.inspView||'bilan',sites=D.sites.filter(function(s){return!s.interne;});
+  var view=st.inspView||'bilan';if(view==='tendances')view='visite';/* « Tendances de l'eau » fait maintenant partie de « Visites et tendances » */
+  var sites=D.sites.filter(function(s){return!s.interne;});
   if(view==='acces'&&this.adm===undefined&&this.admTok()){this.adm=null;this.admLoad();}
   var sum={};sites.forEach(function(s){sum[s.id]=self.inspSummary(s);});
   var site=D.byId[st.inspSite]&&!D.byId[st.inspSite].interne?D.byId[st.inspSite]:sites[0];
-  if(!site)return{isInspNew:view!=='tendances',isInspections:view==='tendances',iq:{h:{},f:{},v:{},cp:{},nc:{},nb:{},pc:{},sites:[],tabs:[]},iqTabs:[]};
+  if(!site)return{isInspNew:true,isInspections:false,iq:{h:{},f:{},v:{},cp:{},nc:{},nb:{},pc:{},sites:[],tabs:[]},iqTabs:[]};
   var S=sum[site.id],T=this.T(site.type),qq=norm(st.iqQ||'');
   var PZT={eau:'Eau',meca:'Mécanique',secu:'Sécurité',struct:'Structure'};
   var byGrav=function(a,b){var x=sum[a.id],y=sum[b.id];return y.score-x.score||String(x.lastV?x.lastV.date:'0').localeCompare(String(y.lastV?y.lastV.date:'0'))||a.nom.localeCompare(b.nom,'fr');};
@@ -6634,16 +6612,19 @@ Comp.prototype.inspVals=function(){
   var list=sites.filter(function(s){return!qq||norm(s.nom+' '+s.ville).indexOf(qq)>=0;}).sort(byGrav)
     .map(function(s){var x=sum[s.id],on=s.id===site.id;return{on:on,pick:function(){choisir(s);},nom:s.nom,sub:[s.ville,self.T(s.type).court,x.lastV?fdate(x.lastV.date):'aucune visite'].filter(Boolean).join(' · '),bg:on?'var(--color-accent-100)':'transparent',bar:on?'inset 3px 0 0 var(--color-accent-700)':'none',
       pz:['eau','meca','secu','struct'].map(function(k){return{t:PZT[k]+' : '+I.LIB[x.pz[k]],st:pzSt(x.pz[k])};}),go:function(){self.setState({inspSite:s.id,inspVisite:null,isf:null,inspBassin:null});}};});
-  var TABS=[['bilan','Bilan par système'],['visite','Visites'],['perso','Inspections personnalisées'],['tendances','Tendances de l’eau'],['saisie','Nouvelle inspection'],['bassins','Bassins et plan'],['hiver','Hivernement'],['acces','Accès client'],['points','Points de contrôle']];
+  /* Onglets regroupés par catégorie (Suivi, Inspections, Opérations, Site). « Nouvelle inspection » (saisie bureau) s'ouvre par son bouton et reste rangée sous « Inspections ». */
+  var TABS=[['bilan','Bilan par système','Suivi'],['visite','Visites et tendances','Suivi'],['perso','Inspections','Inspections'],['points','Points de contrôle','Inspections'],['hiver','Hivernement et ouverture','Opérations'],['bassins','Bassins et plan','Site'],['acces','Accès client','Site']];
+  var GRP=['Suivi','Inspections','Opérations','Site'],GDE={};TABS.forEach(function(t){GDE[t[0]]=t[2];});var vTab=view==='saisie'?'perso':view;
   var go=function(v){return function(){var p={inspView:v};if(v==='saisie'&&!st.isf)p.isf=self.isfNew(site);self.setState(p);if(v==='acces'||v==='bassins'){if(self.admTok()&&!self.adm)self.admLoad();}};};
   // Onglets personnalisables (ordre et visibilité), mémorisés sur ce navigateur
   var pref=this.inspTabsPref(),LIBT={};TABS.forEach(function(t){LIBT[t[0]]=t[1];});
   var ordre=pref.ordre.filter(function(k){return LIBT[k];}).concat(TABS.map(function(t){return t[0];}).filter(function(k){return pref.ordre.indexOf(k)<0;}));
-  var vis=ordre.filter(function(k){return(pref.cache.indexOf(k)<0||k===view)&&self.affOk('fiche.'+k);});
-  var tabs=vis.map(function(k){return{label:LIBT[k],on:view===k,bd:view===k?'var(--color-accent-700)':'transparent',go:go(k)};});
+  var vis=ordre.filter(function(k){return(pref.cache.indexOf(k)<0||k===vTab)&&self.affOk('fiche.'+k);});
+  var tabs=vis.map(function(k){return{label:LIBT[k],on:vTab===k,bd:vTab===k?'var(--color-accent-700)':'transparent',go:go(k),_g:GDE[k]};});
+  var tabGroups=GRP.map(function(g,i){return{g:g,sep:i>0,tabs:tabs.filter(function(t){return t._g===g;})};}).filter(function(x){return x.tabs.length;});if(tabGroups.length)tabGroups[0].sep=false;
   var perso=!!st.inspPerso,savePref=function(o,c){self.inspTabsPref({ordre:o,cache:c});self.setState({inspPrefV:(st.inspPrefV||0)+1});};
   var cp=this.compteOf(site),lv=S.lastV,nb=(site.bassins||[]).length;
-  var iq={q:st.iqQ||'',onQ:function(e){self.setState({iqQ:e.target.value});},sites:list,tabs:tabs,
+  var iq={q:st.iqQ||'',onQ:function(e){self.setState({iqQ:e.target.value});},sites:list,tabs:tabs,tabGroups:tabGroups,
     listOn:listOn,listOff:!listOn,cols:listOn?'272px minmax(0,1fr)':'minmax(0,1fr)',toggleList:function(){self.inspListPref(!listOn);self.setState({iqPick:false});},
     pick:pick,togglePick:function(){self.setState({iqPick:!pick,iqQ:''});if(!pick)setTimeout(function(){var el=document.querySelector('input[aria-label="Chercher un site"]');if(el)el.focus();},0);},
     closePick:function(){self.setState({iqPick:false,iqQ:''});},noSite:!list.length,
@@ -6651,7 +6632,7 @@ Comp.prototype.inspVals=function(){
     onPickKey:function(e){if(e.key==='Escape')self.setState({iqPick:false,iqQ:''});else if(e.key==='Enter'&&list.length){e.preventDefault();list[0].pick();}},
     prev:function(){if(ordre_.length)choisir(ordre_[(pos-1+ordre_.length)%ordre_.length]);},next:function(){if(ordre_.length)choisir(ordre_[(pos+1)%ordre_.length]);},
     pos:(pos+1)+' / '+ordre_.length,curPz:['eau','meca','secu','struct'].map(function(k){return{t:PZT[k]+' : '+I.LIB[S.pz[k]],st:pzSt(S.pz[k])};}),
-    perso:perso,persoLbl:perso?'Terminé':'Personnaliser',togglePerso:function(){self.setState({inspPerso:!perso});},
+    persoOn:perso,persoLbl:'Personnaliser',togglePerso:function(){self.setState({inspPerso:!perso});},closePerso:function(){self.setState({inspPerso:false});},
     persoRows:ordre.map(function(k,i){var cache=pref.cache.indexOf(k)>=0;return{label:LIBT[k],on:!cache,aria:'Afficher l’onglet '+LIBT[k],
       toggle:function(e){var c=pref.cache.filter(function(x){return x!==k;});if(!e.target.checked){if(ordre.length-c.length<=1){self.flash('Gardez au moins un onglet');return;}c.push(k);}savePref(ordre,c);},
       up:function(){if(!i)return;var o=ordre.slice();o.splice(i-1,0,o.splice(i,1)[0]);savePref(o,pref.cache);},
@@ -6659,7 +6640,7 @@ Comp.prototype.inspVals=function(){
       upDis:i===0,downDis:i===ordre.length-1};}),
     persoReset:function(){savePref([],[]);self.flash('Onglets réinitialisés');},isBilan:view==='bilan',isVisite:view==='visite',isSaisie:view==='saisie',isBassins:view==='bassins',isHiver:view==='hiver',isAcces:view==='acces',isPoints:view==='points',
     h:{nom:site.nom,type:T.label,contrat:site.contrat||'—',logo:cp&&cp.logo_url?cp.logo_url:'',sub:[cp?cp.nom:site.ville,nb>1?nb+' bassins':(nb?site.bassins[0].nom:'1 bassin'),lv?'dernière visite le '+fdateL(lv.date)+' par '+(lv.r.tech_nom||lv.r.tech):'aucune visite publiée'].filter(Boolean).join(' · ')},
-    goRapport:go('visite'),goTend:go('tendances'),goSaisie:function(){self.setState({inspView:'saisie',isf:self.isfNew(site)});},
+    goRapport:go('visite'),goTend:function(){self.setState({inspView:'visite',iqTbl:true});setTimeout(function(){var el=document.querySelector('[data-tendance]');if(el&&el.scrollIntoView)el.scrollIntoView({block:'start',behavior:'smooth'});},0);},goSaisie:function(){self.setState({inspView:'saisie',isf:self.isfNew(site)});},
     modeles:window.SAHiv.modelesInsp(D.gab).map(function(m){return{v:m.code,l:m.nom,sel:(st.inspModele||'insp-apres-chantier')===m.code};}),onModele:function(e){self.setState({inspModele:e.target.value});},
     goPerso:function(){self.inspNouvelle(site,self.state.inspModele||'insp-apres-chantier');},goModeles:function(){self.gbOpen(self.state.inspModele||'insp-apres-chantier',true);},goHivNew:function(){self.hvNouveauSite(site);},voirClient:function(){self.voirClient(site);},ficheSite:function(){self.openSiteFiche(site.id);},nouveauBon:function(){self.openFE('wo',null,{site:site.id});},
     hasVisit:!!(view==='visite'?S.vis.length:lv),noVisit:!(view==='visite'?S.vis.length:lv)};
@@ -6686,11 +6667,11 @@ Comp.prototype.inspVals=function(){
     var idx=list.map(function(x){return x.nom;}),sl=sites.slice().sort(function(a,b){return a.nom.localeCompare(b.nom,'fr');}),si=sl.indexOf(site);
     iq.prevSite=function(){var s=sl[(si-1+sl.length)%sl.length];self.setState({inspSite:s.id,inspVisite:null});};iq.nextSite=function(){var s=sl[(si+1)%sl.length];self.setState({inspSite:s.id,inspVisite:null});};
     iq.visites=S.vis.map(function(v){var on=v===cur,c=I.compteurs(v.items);return{date:fdate(v.date)+' '+(v.r.heure||''),txt:testClient(v.r)?testTxt(v.r)+(nb>1&&v.bassin?' · '+v.bassin:''):((c.action||c.watch?[c.action?c.action+' action'+(c.action>1?'s':''):'',c.watch?c.watch+' à surveiller':''].filter(Boolean).join(' · '):'Tout conforme')+(nb>1?' · '+v.bassin:'')),
-      tech:(v.r.tech_nom||v.r.tech||'')+(v.r.source==='bureau'?' · saisie bureau':v.r.source==='client'?' · test saisi par le client':v.r.source==='carnet'?' · test sans connexion':''),brouillon:!v.pub&&!testClient(v.r),pz:pzSt(I.pire(v.items.map(function(i){return i.etat;}))),bg:on?'var(--color-accent-100)':'transparent',bar:on?'inset 3px 0 0 var(--color-accent-700)':'none',go:function(){self.setState({inspVisite:v.r.id});},_k:String(v.date||'')+(v.r.heure||'')};});
+      tech:(v.r.tech_nom||v.r.tech||'')+(v.r.source==='bureau'?' · saisie bureau':v.r.source==='client'?' · test saisi par le client':v.r.source==='carnet'?' · test sans connexion':''),brouillon:!v.pub&&!testClient(v.r),pz:pzSt(I.pire(v.items.map(function(i){return i.etat;}))),bg:on?'var(--color-accent-100)':'transparent',bar:on?'inset 3px 0 0 var(--color-accent-700)':'none',go:function(){self.inspOuvrirVisite(site,v.r);},_k:String(v.date||'')+(v.r.heure||'')};});
     /* Les hivernements du site entrent dans le même historique (ouverts dans la liste de contrôle) */
     if(this.docs.hv===undefined)this.loadDocs('hv');var H=window.SAHiv;
     iq.visites=iq.visites.concat(this.hvDuSite(site).concat(this.inspPersoDuSite(site)).map(function(r){var hv=H.isChecklist(r)?H.fromReport(r):null,pg=hv&&H.progress(hv),ip=inspRow(r),ac=ip?H.aCorriger(hv).length:0;
-      return{hiv:true,hivIco:ip?'clipboard':'snow',hivLbl:ip?H.typeDe(hv).nom:'Hivernement',date:fdate(r.date_inspection)||'—',txt:ip?(ac?ac+' point(s) à corriger':'Aucune déficience')+' · '+pg.done+' / '+pg.total+' points':hv?pg.done+' / '+pg.total+' cases ('+pg.pct+' %)':'Rapport de pré-hivernage',tech:r.technicien||'',brouillon:r.status!=='complete',pz:'display:none',bg:'transparent',bar:'none',
+      return{hiv:true,hivIco:ip?'clipboard':'snow',hivLbl:ip?H.typeDe(hv).nom:hv&&H.typeDe(hv).code==='remise'?'Ouverture (printemps)':'Hivernement',date:fdate(r.date_inspection)||'—',txt:ip?(ac?ac+' point(s) à corriger':'Aucune déficience')+' · '+pg.done+' / '+pg.total+' points':hv?pg.done+' / '+pg.total+' cases ('+pg.pct+' %)':'Rapport de pré-hivernage',tech:r.technicien||'',brouillon:r.status!=='complete',pz:'display:none',bg:'transparent',bar:'none',
         go:function(){self.openDoc('hv',r.id);},_k:String(r.date_inspection||'')+'~'};})).sort(function(a,b){return String(b._k).localeCompare(String(a._k));});
     iq.noVisit=!iq.visites.length;
     if(cur){var prev=S.vis.filter(function(v){return v.bassin===cur.bassin&&v.pub&&(v.date+(v.r.heure||''))<(cur.date+(cur.r.heure||''));}),se=I.etatsSystemes(cur.items),R2={action:3,watch:2,ok:1,na:0},r=cur.r;
@@ -6703,9 +6684,10 @@ Comp.prototype.inspVals=function(){
         sections:I.SYSTEMES.filter(function(s){return se[s.code]!=='na';}).sort(function(a,b){return R2[se[b.code]]-R2[se[a.code]];}).map(function(s){var its=cur.items.filter(function(i){return i.systeme===s.code;}),bad=its.filter(function(i){return i.etat!=='ok';}),e=se[s.code];
           var nOk=its.length-bad.length;
           return{nom:s.nom,icone:s.icone,lib:I.LIB[e],pz:pzSt(e),open:e!=='ok',closed:e==='ok',liste:its.map(function(i){return i.libelle;}).join(' · '),
-            more:s.code==='eau'&&nOk?nOk+' autre'+(nOk>1?'s':'')+' paramètre'+(nOk>1?'s':'')+' dans la zone · afficher le tableau complet et les tendances →':'',
+            more:s.code==='eau'&&nOk?nOk+' autre'+(nOk>1?'s':'')+' paramètre'+(nOk>1?'s':'')+' dans la zone · voir le tableau complet et la tendance ↑':'',
             rows:bad.map(function(i){return{libelle:i.libelle,valeur:i.valeur,detail:[i.detail!==i.note?i.detail:'',i.note].filter(Boolean).join(' — '),lib:I.LIB[i.etat],pz:pzSt(i.etat),tag:I.depuis(i.id,i.etat,prev,fdateL)+(i.wo_id?' · bon de travail':'')};})};})};}
-    else iq.v={sections:[],photos:[],prods:[]};}
+    else iq.v={sections:[],photos:[],prods:[]};
+    iq.t=this.tendVals(site,cur);}
   /* ----- 5a-2 Saisie bureau ----- */
   var f=st.isf;
   if(view==='saisie'&&f){var b=(site.bassins||[]).filter(function(x){return x.nom===f.bassin;})[0]||null,code=b&&b.type_code&&D.types[b.type_code]?b.type_code:site.type,TT=this.T(code),PTS=I.pointsDuType(code,D.cat||[],TT.checks,this.ouvInsp(site,b));
@@ -6843,8 +6825,45 @@ Comp.prototype.inspVals=function(){
       add:function(){var l=String(st.pcNew||'').trim();if(!l)return;var sy=I.systemeDe(l),np={id:tc+'-'+Date.now().toString(36),systeme_code:sy,type_code:tc,libelle:l,mode:sy==='securite'?'ouinon':'etat',obligatoire:false,ordre:rows.length+1,actif:true};
         (derive?Promise.all(rows.map(function(x){return self.savePoint(x);})):Promise.resolve()).then(function(){return self.savePoint(np);}).then(function(){self.setState({pcNew:''});self.flash('Point ajouté dans « '+I.NOM[sy]+' » — modifiable ci-dessus');});}};}
   else iq.pc={types:[],rows:[]};
-  return{isInspNew:view!=='tendances',isInspections:view==='tendances',iq:iq,iqTabs:tabs};
+  return{isInspNew:true,isInspections:false,iq:iq,iqTabs:tabs};
 };
+
+/* ═════ Sites et inspections › Visites et tendances : la tendance de l'eau au-dessus de l'historique des visites ═════
+   Même site, même bassin (inspBassin) et même paramètre (inspKey) que l'ancien onglet « Tendances de l'eau ».
+   Un point du graphique ouvre sa visite ; la visite ouverte est repérée sur le graphique. */
+Comp.prototype.inspOuvrirVisite=function(site,r){var bl=site.bassins||[],b=r&&r.bassin?bl.filter(function(x){return x.nom===r.bassin;})[0]:null,p={inspVisite:r.id};
+  if(b&&bl.length>1){var k=b.id||b.nom;if(k!==this.state.inspBassin){p.inspBassin=k;p.inspKey=null;}}this.setState(p);};
+Comp.prototype.tendVals=function(site,cur){var self=this,st=this.state,D=this.D,I=window.SAInsp||{},bl=site.bassins||[];
+  var ib=bl.filter(function(b){return(b.id||b.nom)===st.inspBassin;})[0]||bl[0]||null;
+  var inB=function(r){if(!ib||bl.length<2)return true;return r.bassin?r.bassin===ib.nom:ib===bl[0];};
+  var T=this.T(ib&&ib.type_code?ib.type_code:site.type),F=T.fields||[],f=F.filter(function(x){return x.key===st.inspKey;})[0]||F[0]||null;
+  var ch=function(x){return!!(I.estChoix&&I.estChoix(x));},vt=function(x,v){return ch(x)?((I.choixTxt&&I.choixTxt(x,v))||'—'):fr(v,x.step);},ut=function(x){return ch(x)?'':(x.unit||'');};
+  var has=function(r,x){return r.vals&&r.vals[x.key]!=null&&(!r.touched||r.touched[x.key]);},out=function(x,v){return v<x.lo||v>x.hi;};
+  var rel=D.rel.filter(function(r){return String(r.site_id)===String(site.id)&&inB(r);}),curId=cur&&cur.r?cur.r.id:null,tbl=!!st.iqTbl;
+  var t={hasB:bl.length>1,bassins:bl.length>1?bl.map(function(b){return Object.assign({label:b.nom,go:function(){self.setState({inspBassin:b.id||b.nom,inspKey:null});}},segS(b===ib));}):[],
+    titre:'Tendance de l’eau'+(bl.length>1&&ib?' · '+ib.nom:''),sub:[T.label,T.norme].filter(Boolean).join(' · '),
+    params:F.map(function(x){return Object.assign({label:x.label,go:function(){self.setState({inspKey:x.key});}},segS(f&&x.key===f.key));}),
+    print:function(){self.printInsp(site.id);},xlsx:function(){self.xlsxInsp(site.id);},reglages:function(){self.openTypes(ib&&ib.type_code?ib.type_code:site.type);},
+    tbl:tbl,tblLbl:tbl?'Masquer le tableau des relevés':'Tableau des 10 derniers relevés',toggleTbl:function(){self.setState({iqTbl:!tbl});},
+    cols:F.map(function(x){return x.label+(ut(x)?' ('+ut(x)+')':'');}),
+    rows:rel.slice(-10).reverse().map(function(r){var on=r.id===curId;return{d:fdate(r.date)+' '+(r.heure||''),go:function(){self.inspOuvrirVisite(site,r);},bg:on?'var(--color-accent-100)':'transparent',
+      cells:F.map(function(x){var h=has(r,x),o=h&&out(x,r.vals[x.key]);return{v:h?vt(x,r.vals[x.key]):'—',bg:o?'var(--color-accent-900)':'transparent',fg:o?'#ffffff':'var(--color-text)'};})};}),
+    stats:[],dots:[],xl:[],path:'',none:true,noField:!f,cur:false};
+  if(!f)return t;
+  var hist=rel.filter(function(r){return has(r,f);}).slice(-30),n=hist.length,rg=(f.max-f.min)||1;
+  var yp=function(v){return Math.max(0,Math.min(100,(1-(v-f.min)/rg)*100));},xp=function(i){return n>1?i/(n-1)*100:50;},vs=hist.map(function(h){return h.vals[f.key];}),nOut=vs.filter(function(v){return out(f,v);}).length;
+  t.none=!n;t.vide='Aucun relevé de « '+f.label+' » pour '+(bl.length>1&&ib?ib.nom:'ce site')+'. Les relevés apparaissent ici dès qu’un technicien valide une fiche dans sa-terrain.';
+  t.path=n>1?hist.map(function(h,i){return(i?'L':'M')+(xp(i)*10).toFixed(1)+' '+(yp(h.vals[f.key])*2).toFixed(1);}).join(' '):'';
+  t.dots=hist.map(function(h,i){var v=h.vals[f.key],o=out(f,v),on=h.id===curId;
+    return{x:xp(i),y:yp(v),s:on?16:o?12:9,bg:o?'var(--color-text)':'var(--color-bg)',ring:on?'0 0 0 3px var(--color-accent-500)':'none',
+      tip:fdate(h.date)+(h.heure?' '+h.heure:'')+' · '+vt(f,v)+(ut(f)?' '+ut(f):'')+' — ouvrir la visite',go:function(){self.inspOuvrirVisite(site,h);}};});
+  var ci=hist.map(function(h){return h.id;}).indexOf(curId);t.cur=ci>=0;t.curX=ci>=0?xp(ci):0;
+  t.xl=hist.map(function(h,i){return{x:xp(i),d:fdate(h.date)};}).filter(function(_,i){return n<8||i%5===0||i===n-1;});
+  t.hiTop=yp(f.hi);t.loTop=yp(f.lo);t.bandH=Math.max(0,yp(f.lo)-yp(f.hi));t.minTxt=vt(f,f.min);t.maxTxt=vt(f,f.max);t.loTxt=vt(f,f.lo);t.hiTxt=vt(f,f.hi);
+  var avg=n?vs.reduce(function(a,b){return a+b;},0)/n:0;
+  t.stats=[{l:'Dernier relevé',v:n?vt(f,vs[n-1])+(ut(f)?' '+ut(f):''):'—'},{l:'Moyenne',v:n&&!ch(f)?fr(avg,f.step):'—'},{l:'Min / max',v:n?vt(f,Math.min.apply(null,vs))+' / '+vt(f,Math.max.apply(null,vs)):'—'},
+    {l:'Dans la zone',v:n?Math.round((n-nOut)/n*100)+' %':'—'},{l:'Relevés hors zone',v:String(nOut)+' sur '+n}];
+  return t;};
 
 /* ═════ Sites et inspections › Hivernement : tout l'hivernement d'un site au même endroit ═════
    Listes « Hivernement » du site (table rapports_hivernage, mêmes que Hivernage et sa-terrain) et réglages par ouvrage
@@ -6871,14 +6890,16 @@ Comp.prototype.hvDuSite=function(site){var L=Array.isArray(this.docs.hv)?this.do
   var insp=arguments[1]===true;
   return L.filter(function(r){return(String(r.site_id||'')===String(site.id)||(!r.site_id&&norm(r.site_nom)===norm(site.nom)))&&inspRow(r)===insp;});};
 /* Nouvelle liste pour ce site : site, courriel et étapes selon ses ouvrages déjà choisis */
-Comp.prototype.hvNouveauSite=function(site){var self=this,H=window.SAHiv;this.openDoc('hv');
-  this.deHv(function(h,d){h.info.site=site.nom;d.f.site_nom=site.nom;d.f.site_id=site.id;if(!h.courriel&&site.email)h.courriel=site.email;h.plan=H.planPourSite(site,self.D.gab,self.adjDe(site.id));});};
+Comp.prototype.hvNouveauSite=function(site,type){var self=this,H=window.SAHiv;this.openDoc('hv');
+  this.deHv(function(h,d){if(type)h.type=type;h.info.site=site.nom;d.f.site_nom=site.nom;d.f.site_id=site.id;if(!h.courriel&&site.email)h.courriel=site.email;h.plan=H.planPourSite(site,self.D.gab,self.adjDe(site.id));});};
 /* Réglages d'un ouvrage : la fiche du site s'ouvre directement sur « Inspection et hivernage » de cet ouvrage */
 Comp.prototype.hvConfigOuvrage=function(site,i){this.openSiteFiche(site.id,{oc:i});};
 Comp.prototype.hivSiteVals=function(site){var self=this,H=window.SAHiv,D=this.D;if(this.docs.hv===undefined)this.loadDocs('hv');
   var L=this.hvDuSite(site).slice().sort(function(a,b){return String(b.date_inspection||'').localeCompare(String(a.date_inspection||''));}),adj=this.adjDe(site.id);
+  /* Opérations saisonnières : ouverture au printemps (type « remise en service ») et fermeture / hivernement (les autres types) */
+  var estOuv=function(r){return H.isChecklist(r)&&H.typeDe(H.fromReport(r)).code==='remise';};
   var rows=L.map(function(r){var hv=H.isChecklist(r)?H.fromReport(r):null,pg=hv&&H.progress(hv),env=hv&&hv.envois.length?hv.envois[hv.envois.length-1]:null;
-    return{date:r.date_inspection||'—',tech:r.technicien||'—',av:hv?pg.done+' / '+pg.total+' cases ('+pg.pct+' %)':'Ancien rapport de pré-hivernage',
+    return{_ouv:estOuv(r),type:hv?H.typeDe(hv).nom:'Pré-hivernage',date:r.date_inspection||'—',tech:r.technicien||'—',av:hv?pg.done+' / '+pg.total+' cases ('+pg.pct+' %)':'Ancien rapport de pré-hivernage',
       etat:(r.status==='complete'?'Complété':r.status==='planifie'?hvPrevuTxt(r):'Brouillon')+(env?' · envoyé le '+String(env.le).slice(0,10):''),
       open:function(){self.openDoc('hv',r.id);},print:function(){self.printHtml(self.hvDocHtml(r));},send:function(){self.hvEnvoyerLigne(r);}};});
   var bs=(site.bassins||[]).filter(function(b){return b&&String(b.nom||'').trim();});
@@ -6887,9 +6908,14 @@ Comp.prototype.hivSiteVals=function(site){var self=this,H=window.SAHiv,D=this.D;
     return{nom:b.nom,gab:g?g.nom:'Aucun hivernement',choix:b.hiv&&b.hiv.gabarit?'choisi dans la fiche':'selon le type',
       adj:(ret?ret+' étape(s) retirée(s)':'')+(ret&&aj?' · ':'')+(aj?aj+' ajoutée(s)':'')||'liste complète du gabarit',
       cfg:function(){self.hvConfigOuvrage(site,(site.bassins||[]).indexOf(b));}};});
+  var an=String(new Date().getFullYear()),ouvL=L.filter(estOuv),ouvFait=ouvL.filter(function(r){return r.status!=='planifie'&&String(r.date_inspection||'').slice(0,4)===an;})[0];
+  L=L.filter(function(r){return!estOuv(r);});
   var faits=L.filter(function(r){return r.status!=='planifie';}),prevu=L.filter(function(r){return r.status==='planifie';}).slice(-1)[0];
   var dernier=faits[0],faitAn=faits.some(function(r){return String(r.date_inspection||'').slice(0,4)===String(new Date().getFullYear());});
+  var ouvRows=rows.filter(function(x){return x._ouv;});rows=rows.filter(function(x){return!x._ouv;});
   return{loading:this.docs.hv===null,err:this.docs.hv==='err'?'Lecture impossible : '+(this.docErr||''):'',rows:rows,none:Array.isArray(this.docs.hv)&&!rows.length,
+    ouvRows:ouvRows,ouvNone:Array.isArray(this.docs.hv)&&!ouvRows.length,nouvelleOuverture:function(){self.hvNouveauSite(site,'remise');},
+    ouvResume:ouvFait?'Ouverture faite cette année (le '+(ouvFait.date_inspection||'—')+')':'Pas encore d’ouverture cette année',
     resume:(faitAn?'Hivernement fait cette année'+(dernier?' (dernier : '+(dernier.date_inspection||'—')+')':''):'Pas encore d’hivernement cette année')+(prevu?' · '+hvPrevuTxt(prevu):''),
     nouveau:function(){self.hvNouveauSite(site);},ouv:ouv,sansOuv:!ouv.length,ficheSite:function(){self.openSiteFiche(site.id);},gabarits:function(){self.gbOpen('piscine');},
     plan:H.planPourSite(site,D.gab,adj).sections.reduce(function(n,s){return n+s.items.length;},0)+' étapes dans la liste de ce site',
@@ -7311,7 +7337,7 @@ Comp.prototype.gbVals=function(){var self=this,gb=this.state.gb,D=this.D,H=windo
          (2) l'écran de configuration, (3) l'aperçu « voir sa-admin comme ce profil ». */
 var AFF_CACHE='sa_admin_affichage';
 var AFF_MODS=['monitoring','carte','sites','globale','planmatch','operations','planning','facturation','logistique','stock','flotte','outils','sondages','communication','temps','stats','comptes','affichage'];
-var AFF_TABS=[['inspView','fiche.',['bilan','visite','perso','tendances','saisie','bassins','hiver','acces','points'],'bilan'],['pView','planning.',['semaine','mois','gantt','series'],'semaine'],
+var AFF_TABS=[['inspView','fiche.',['bilan','visite','perso','saisie','bassins','hiver','acces','points'],'bilan'],['pView','planning.',['semaine','mois','gantt','series'],'semaine'],
   ['tempsTab','temps.',['semaine','employe','valider','paie','cumul'],'semaine'],['logTab','log.',['bl','so','ent'],'bl'],['outTab','outils.',['outils','emp','cfg'],'outils']];
 /* Modules activés / désactivés (table modules_etat ; catalogue SAAff.MODULES). Désactivé = pour tout le monde,
    administrateurs compris : menu, onglets et tuiles forcés masqués, lien direct refusé, et la base refuse les données du module. */

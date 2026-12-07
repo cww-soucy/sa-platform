@@ -1065,6 +1065,14 @@ ITPL=re.sub(r'<sc-(for|if)\b',r'<template data-sc="\1"',ITPL); ITPL=ITPL.replace
 _i=M.find('<template data-sc="if" value="{{ isInspections }}">')
 if _i<0: _i=M.find('<sc-if value="{{ isInspections }}">')
 assert _i>0, 'ancre isInspections'
+# L'ancien écran « Tendances de l'eau » (liste de sites à gauche + graphique) est remplacé par la section « Tendance de l'eau »
+# de l'onglet « Visites et tendances » (inspections.tpl.html) : on vide son bloc (l'ancre reste pour la barre d'onglets).
+_o0=M.index('>',_i)+1; _d=1; _k=_o0
+for _m in re.finditer(r'<template\b|</template>',M[_o0:]):
+    _d+=1 if _m.group(0)!='</template>' else -1
+    if _d==0: _k=_o0+_m.start(); break
+assert _d==0, 'fin du bloc isInspections'
+M=M[:_o0]+M[_k:]
 ITABS=('<div role="tablist" style="display:flex;gap:2px;margin:0 0 12px;border-bottom:1px solid var(--color-divider);overflow-x:auto"><template data-sc="for" list="{{ iqTabs }}" as="t"><button role="tab" aria-selected="{{ t.on }}" onClick="{{ t.go }}" style="all:unset;cursor:pointer;white-space:nowrap;padding:10px 12px;font:600 16px var(--font-heading);border-bottom:3px solid {{ t.bd }}">{{ t.label }}</button></template></div>')
 _o=M[_i:M.index('>',_i)+1]
 M=M[:_i]+ITPL+_o+ITABS+M[_i+len(_o):]
