@@ -115,3 +115,18 @@ test('affichage : la règle qui masquait « Visites » (tendance gardée) laisse
   assert.deepEqual(errors, []);
   await page.close();
 });
+
+test('personnaliser : un onglet masqué par Affichage des apps est grisé et expliqué (il paraissait coché)', async () => {
+  const t = tables();
+  t.affichage_regles = [{ id: 'admin|tous', app: 'admin', cible: 'tous', masques: { 'fiche.acces': true }, updated_by: 'x', updated_at: new Date().toISOString() }];
+  const { page, errors } = await openApp(browser, srv.url, { app: 'admin', user: USER, tables: t });
+  await page.waitForFunction(() => window.__admin && window.__admin.D);
+  await page.evaluate(() => window.__admin.go('inspections', { inspSite: '1', inspView: 'bilan' }));
+  await page.getByRole('button', { name: 'Personnaliser' }).click();
+  const cb = page.getByLabel('Afficher l’onglet Accès client');
+  assert.equal(await cb.isChecked(), false);
+  assert.equal(await cb.isDisabled(), true);
+  await page.locator('[data-perso-bloque]').waitFor();
+  assert.deepEqual(errors, []);
+  await page.close();
+});
