@@ -3758,33 +3758,52 @@ Comp.prototype.setState=function(p){this.state=Object.assign({},this.state,typeo
 Comp.prototype.flash=function(t){var s=this;/* enregistrement réussi : les champs hors fenêtre ne comptent plus comme saisie en cours */if(window.SAGarde&&/enregistr|créé|cré[ée]e|ajouté|envoy|mis à jour|mise à jour|sauvegard|supprim|publi/i.test(String(t||'')))SAGarde.propre();clearTimeout(this._tt);this.state.toast=t;this.update();this._tt=setTimeout(function(){s.state.toast=null;s.update();},2800);};
 Comp.prototype.go=function(m,x){if(this.modBloque&&this.modBloque(m)){this.flash('Module désactivé par l’administration');return;}this.setState(Object.assign({mod:m,q:''},x||{}));var el=this.rootRef.current&&this.rootRef.current.querySelector('main');if(el)el.scrollTop=0;};
 
-Comp.prototype.load=function(){
-  var self=this,now=new Date(),wk=iso(mondayOf(now)),wk0=iso(addDays(mondayOf(now),-7)),today=iso(now),since=iso(addDays(now,-120));
+/* Lenteur (2026-12-07) : le rafraîchissement automatique (chaque minute, 15-30 s au mur) ne relit plus tout.
+   - les tables de configuration (types, points, gabarits, modules, affichage, clients…) sont gardées 10 min ;
+   - les points de contrôle des relevés (qui contiennent les photos en base64, ~1 Mo) ne sont relus que pour les
+     visites nouvelles ou modifiées (updated_at), cache vidé toutes les 30 min ;
+   - deux rafraîchissements automatiques ne se chevauchent plus.
+   Un chargement après une action (load() sans option) relit toujours tout. */
+var LOAD_STATIQUE=['types','contrats','cat','gab','adj','aff','mods','proj','flotte','ali','cli','scl','ent','sond'],LOAD_STAT_MS=600000,REL_PTS_MS=1800000;
+Comp.prototype.loadAuto=function(){var self=this;if(this._loadAuto)return this._loadAuto;
+  this._loadAuto=this.load({auto:true}).then(function(){self._loadAuto=null;self.update();},function(){self._loadAuto=null;});return this._loadAuto;};
+/* Ajoute « points » aux relevés : depuis le cache si la visite n'a pas changé, sinon relu par lots (id=in.(…)). */
+Comp.prototype.relPoints=function(rows){var self=this,now=Date.now();
+  if(!this._relPts||now-this._relPtsAt>REL_PTS_MS){this._relPts={};this._relPtsAt=now;}var C=this._relPts,manq=[];
+  rows.forEach(function(r){var c=C[r.id];if(c&&c.u===(r.updated_at||''))r.points=c.p;else manq.push(r.id);});
+  if(!manq.length)return Promise.resolve(rows);var lots=[];for(var i=0;i<manq.length;i+=40)lots.push(manq.slice(i,i+40));
+  return Promise.all(lots.map(function(l){return get('releves?select=id,points,updated_at&id=in.('+l.map(function(id){return'"'+encodeURIComponent(id)+'"';}).join(',')+')');}))
+    .then(function(res){var P={};res.forEach(function(L){L.forEach(function(x){P[x.id]=x;});});
+      rows.forEach(function(r){var x=P[r.id];if(!x)return;r.points=x.points==null?null:x.points;C[r.id]={u:r.updated_at||'',p:r.points};});return rows;});};
+Comp.prototype.load=function(opt){
+  var self=this,auto=!!(opt&&opt.auto),statOk=auto&&this._stat&&Date.now()-this._statAt<LOAD_STAT_MS,now=new Date(),wk=iso(mondayOf(now)),wk0=iso(addDays(mondayOf(now),-7)),today=iso(now),since=iso(addDays(now,-120));
   SOFT_ERR=[];
   /* Requêtes nommées : chaque résultat est lu par son nom (plus par sa position), pour qu'ajouter ou retirer une
      requête ne décale plus jamais les autres en silence. */
   /* Lenteur (diagnostic 24/11/2026) : la photo d'un relevé (base64, ~10 Mo pour 120 jours) n'est PLUS chargée ici —
      ce chargement est relancé chaque minute. Elle est lue à la demande, à l'ouverture de la visite (photoReleve, inspections.js). */
-  var Q={sites:get('sites?select=id,nom,addr,type,notes,tel,email,bassins,gps'),contrats:get('contrats?select=site_id,type_code,code'),types:get('types_bassin?select=*'),
+  var S=function(k,f){return statOk&&(k in self._stat)?Promise.resolve(self._stat[k]):f();};
+  var Q={sites:get('sites?select=id,nom,addr,type,notes,tel,email,bassins,gps'),contrats:S('contrats',function(){return get('contrats?select=site_id,type_code,code');}),types:S('types',function(){return get('types_bassin?select=*');}),
     comptes:soft('comptes_publics?select=id,prenom,nom,role,dept,tel',[]),
     ft:soft('feuilles_temps?select=uid,emp,week,days,total_h&week=gte.'+iso(addDays(now,-56)),[]),
     wo:soft('workorders?select=id,client,site,type,priorite,status,date,heure_debut,heure_fin,ordre,assigne,descr,groupe_id,odt&order=date.asc',[]),
-    rel:get('releves?select=id,site_id,site_nom,tech,tech_nom,date,heure,type_code,vals,touched,checks,prods,note,hors_zone,bassin,points,actions,statut,source,saisi_par,source_detail,resume,publiee_le,envoyee_le,updated_at&date=gte.'+since+'&order=date.asc,heure.asc')
+    rel:get('releves?select=id,site_id,site_nom,tech,tech_nom,date,heure,type_code,vals,touched,checks,prods,note,hors_zone,bassin,actions,statut,source,saisi_par,source_detail,resume,publiee_le,envoyee_le,updated_at&date=gte.'+since+'&order=date.asc,heure.asc').then(function(rows){return self.relPoints(rows);})
       .catch(function(){return soft('releves?select=id,site_id,site_nom,tech,tech_nom,date,heure,type_code,vals,touched,checks,prods,note,hors_zone,bassin&date=gte.'+since+'&order=date.asc,heure.asc',[]);}),
-    cat:get('inspection_points?select=*').catch(function(){return[];}),gab:get('gabarits_hivernage?select=*').catch(function(){return[];}),adj:get('ouvrage_ajustements?select=*&actif=eq.true').catch(function(){return[];}),
+    cat:S('cat',function(){return get('inspection_points?select=*').catch(function(){return[];});}),gab:S('gab',function(){return get('gabarits_hivernage?select=*').catch(function(){return[];});}),adj:S('adj',function(){return get('ouvrage_ajustements?select=*&actif=eq.true').catch(function(){return[];});}),
     gps:soft('punch_gps_log?select=emp,heure,lieu,date&date=eq.'+today+'&order=heure.desc&limit=30',[]),
     plan:soft('plan?select=id,client,addr,emp&date=eq.'+today,[]),suites:soft('planning_tasks?select=wo_id,date_fin,statut&wo_id=not.is.null&date_fin=gte.'+iso(addDays(now,-120)),[]),pt:soft('planning_tasks?select=id,titre,site_nom,emp&date_debut=lte.'+today+'&date_fin=gte.'+today,[]),
     dem:soft('demandes?select=id,tech,tech_nom,site_nom,type,motif,texte,statut,created_at,has_photo&order=created_at.desc&limit=40',[]),
-    ftAll:soft('feuilles_temps?select=uid,week,total_h',[]),fact:soft('facturation?select=id,id_projet,client,ville,date,odt,po,statut_op,statut_facturation,priorite,technicien',[]),proj:soft('projets_excel?select=*',[]),
-    statut:soft('comptes?select=id,statut,email',[]),sond:soft('sondages?select=id,slug,titre,client,actif,created_at&order=created_at.desc',[]),
+    ftAll:soft('feuilles_temps?select=uid,week,total_h',[]),fact:soft('facturation?select=id,id_projet,client,ville,date,odt,po,statut_op,statut_facturation,priorite,technicien',[]),proj:S('proj',function(){return soft('projets_excel?select=*',[]);}),
+    statut:soft('comptes?select=id,statut,email',[]),sond:S('sond',function(){return soft('sondages?select=id,slug,titre,client,actif,created_at&order=created_at.desc',[]);}),
     geo:soft('punch_gps_log?select=site_id,emp,lat,lng,acc,date,heure,lieu&lat=not.is.null&order=date.desc,heure.desc&limit=800',[]),
-    inv:soft('inventaire?select=id,nom,qte,seuil',[]),flotte:soft('flotte?select=id,nom,plaque',[]),
+    inv:soft('inventaire?select=id,nom,qte,seuil',[]),flotte:S('flotte',function(){return soft('flotte?select=id,nom,plaque',[]);}),
     /* clients et lieux classés : absents tant que la migration 2026-10-05 n'est pas appliquée (null = pas encore disponible) */
     prefs:get('preferences_comptes?select=*&id=eq.'+encodeURIComponent(((self.user&&self.user.id)||'')+':monitoring')).catch(function(){return null;}),
-    cli:get('clients?select=id,nom,interne,notes&order=nom.asc').catch(function(){return null;}),aff:get('affichage_regles?select=*').catch(function(){return null;}),mods:get('modules_etat?select=*').catch(function(){return null;}),scl:get('sites?select=id,client_id').catch(function(){return[];}),ent:get('sites?select=id,entretien').catch(function(){return null;}),ali:get('lieux_alias?select=lieu,site_id').catch(function(){return[];})};
+    cli:S('cli',function(){return get('clients?select=id,nom,interne,notes&order=nom.asc').catch(function(){return null;});}),aff:S('aff',function(){return get('affichage_regles?select=*').catch(function(){return null;});}),mods:S('mods',function(){return get('modules_etat?select=*').catch(function(){return null;});}),scl:S('scl',function(){return get('sites?select=id,client_id').catch(function(){return[];});}),ent:S('ent',function(){return get('sites?select=id,entretien').catch(function(){return null;});}),ali:S('ali',function(){return get('lieux_alias?select=lieu,site_id').catch(function(){return[];});})};
   var K=Object.keys(Q);
   return Promise.all(K.map(function(k){return Q[k];})).then(function(arr){
     var r={};K.forEach(function(k,i){r[k]=arr[i];});
+    if(!statOk&&!SOFT_ERR.length){var st={};LOAD_STATIQUE.forEach(function(k){st[k]=r[k];});self._stat=st;self._statAt=Date.now();}
     var T={};r.types.forEach(function(t){T[t.code]=t;});var ct={};r.contrats.forEach(function(c){ct[c.site_id]=c;});
     var sites=r.sites.map(function(s){var c=ct[s.id],code=(c&&c.type_code&&T[c.type_code])?c.type_code:'GEN';return{id:String(s.id),interne:isInterne(s.type,s.nom),nom:s.nom||'(sans nom)',addr:s.addr||'',ville:villeOf(s.addr),type:code,contrat:(c&&c.code)||'',notes:s.notes||'',tel:s.tel||'',email:s.email||'',bassins:Array.isArray(s.bassins)?s.bassins:[],gps:s.gps&&s.gps.lat!=null?s.gps:null};})
       .sort(function(a,b){return a.nom.localeCompare(b.nom,'fr');});
@@ -5736,7 +5755,7 @@ Comp.prototype.monVals=function(){var self=this,st=this.state,D=this.D;if(!D)ret
     wallSalles:wallS.map(function(s){return Object.assign({},s,{tag2:s._ent?'':'Hors contrat — employé sur place',hasTag2:!s._ent,open:function(e){if(e&&e.preventDefault)e.preventDefault();var w=window.open(siteUrl(s.id),'sa_site_'+s.id,'popup,width=1280,height=900');if(w&&w.focus)w.focus();if(!w)self.flash('Fenêtre bloquée par le navigateur — autorisez les fenêtres pour sa-admin');},href:siteUrl(s.id),bd:s._lvl===3?'#e74c3c':s._lvl===2?'#f39c12':s._lvl===1?'#6b7c93':'#3ddc84',tag:s._lvl===3?'#e74c3c':s._lvl===2?'#f39c12':'transparent',
       rows:s.rows.map(function(r){return Object.assign({},r,{bg:!r.has?'transparent':(r.o?'#e74c3c':'#3ddc84'),fg:r.o?'#ff8a80':'#ffffff'});})});}),wallNoSalles:!wallS.length};};
 /* Mur de contrôle : relecture toutes les 30 s et horloge à la minute, tant qu'il est affiché */
-Comp.prototype.startWallTimer=function(){var self=this;if(this._wallT)return;this._wallT=setInterval(function(){if(!self.state.monWall){clearInterval(self._wallT);self._wallT=null;return;}self._wn=(self._wn||0)+1;if(self._wn%2===0)self.load().then(function(){self.update();});else self.update();},15000);};
+Comp.prototype.startWallTimer=function(){var self=this;if(this._wallT)return;this._wallT=setInterval(function(){if(!self.state.monWall){clearInterval(self._wallT);self._wallT=null;return;}self._wn=(self._wn||0)+1;if(self._wn%2===0)self.loadAuto();else self.update();},15000);};
 
 /* ═════════════ FICHE SITE COMPLÈTE (mêmes champs que SA Platform + bassins avec leurs paramètres de relevé) ═════════════
    sites : nom, addr, tel, email, siteweb, type, annee, equips[], files[], bassins[], gps, notes — contrats : type_code (relevé par défaut), code */
@@ -6509,8 +6528,8 @@ Comp.prototype.mount=function(host){var self=this;this._host=host;
   this.load().then(function(){self.update();
     /* Coffre : un snapshot local par session, pour l'admin/superadmin — filet de sécurité silencieux. */
     if(estAdmin(self.user.role)){try{if(!sessionStorage.getItem('sa_admin_vault_done')){sessionStorage.setItem('sa_admin_vault_done','1');if(vaultAFaire(self.vaultList()))setTimeout(function(){self.vaultSnapshot();},5000);}}catch(e){}}});
-  setInterval(function(){if(document.visibilityState==='visible')self.load().then(function(){self.update();});},60000);
-  document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')self.load().then(function(){self.update();});});};
+  setInterval(function(){if(document.visibilityState==='visible')self.loadAuto();},60000);
+  document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')self.loadAuto();});};
 
 /* Mot de passe temporaire (doit_changer_mdp) : la personne choisit son nouveau mot de passe ici même, puis la session s'ouvre.
    Le mot de passe temporaire reste dans cette fermeture le temps du changement : jamais enregistré sur l'appareil. */
