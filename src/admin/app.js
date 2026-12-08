@@ -138,8 +138,17 @@ Comp.prototype.loadPlan=function(mon){var self=this,a=iso(mon),b=iso(addDays(mon
     soft('planning_tasks?select=id,titre,emp,site_nom,date_debut,date_fin,heure_debut,heure_fin,ordre,statut,recurrence,wo_id,plan_id&date_debut=lte.'+b+'&date_fin=gte.'+a,[])]).then(function(r){self.pl[a]={wo:r[0],plan:r[1],pt:r[2]};});};
 function rest(method,path,body,pref){return fetch(SB+'/rest/v1/'+path,{method:method,headers:Object.assign({'Content-Type':'application/json',Prefer:pref||'return=representation'},H),body:body?JSON.stringify(body):undefined}).then(function(r){if(!r.ok)return r.text().then(function(t){throw new Error('HTTP '+r.status+' '+t.slice(0,140));});return r.text().then(function(t){return t?JSON.parse(t):[];});});}
 function postRows(table,rows){return fetch(SB+'/rest/v1/'+table,{method:'POST',headers:Object.assign({'Content-Type':'application/json',Prefer:'resolution=ignore-duplicates,return=representation'},H),body:JSON.stringify(rows)}).then(function(r){if(!r.ok)return r.text().then(function(t){throw new Error('HTTP '+r.status+' '+t.slice(0,120));});return r.json();});}
+/* Fréquences des séries. Mois : même date (mois court → dernier jour) ; « même jour » = ex. 1er lundi (5e → dernier) */
+var REC_FREQS=[['hebdo','Chaque semaine'],['bihebdo','Aux 2 semaines'],['mensuel','Chaque mois (même date)'],['mensuel_jour','Chaque mois (même jour, ex. 1er lundi)'],['trimestriel','Aux 3 mois'],['annuel','Chaque année']];
+var REC_MOIS={mensuel:1,mensuel_jour:1,trimestriel:3,annuel:12};
+function recLibelle(rec,d){if(rec!=='mensuel_jour'||!d)return'';var x=new Date(d+'T12:00:00'),n=Math.ceil(x.getDate()/7),der=new Date(x.getFullYear(),x.getMonth()+1,0,12).getDate();
+  return(x.getDate()+7>der?'le dernier ':['le 1er ','le 2e ','le 3e ','le 4e '][n-1])+['dimanche','lundi','mardi','mercredi','jeudi','vendredi','samedi'][x.getDay()]+' du mois';}
+function recFreqs(ref){return REC_FREQS.map(function(x){return x[0]==='mensuel_jour'&&ref?[x[0],'Chaque mois ('+recLibelle(x[0],ref)+')']:x;});}
 function occurrences(f){if(!f.debut)return[];var d0=new Date(f.debut+'T12:00:00');if(f.rec==='aucune')return[d0];var fin=f.fin?new Date(f.fin+'T12:00:00'):null;if(!fin||fin<d0)return[d0];
-  if(f.rec==='mensuel'){var jm=d0.getDate(),om=[];for(var m=0;om.length<104;m++){var dm=new Date(d0.getFullYear(),d0.getMonth()+m,1,12),der=new Date(dm.getFullYear(),dm.getMonth()+1,0,12).getDate();dm.setDate(Math.min(jm,der));if(dm>fin)break;om.push(dm);}return om;}
+  var mois=REC_MOIS[f.rec];if(mois){var jm=d0.getDate(),nth=Math.ceil(jm/7),dow=d0.getDay(),om=[];
+    for(var m=0;om.length<104;m+=mois){var dm=new Date(d0.getFullYear(),d0.getMonth()+m,1,12),der=new Date(dm.getFullYear(),dm.getMonth()+1,0,12).getDate();
+      if(f.rec==='mensuel_jour'){var j1=1+((dow-dm.getDay()+7)%7),jj=j1+7*(nth-1);if(nth>=5||jj>der)jj=j1+7*Math.floor((der-j1)/7);dm.setDate(jj);}else dm.setDate(Math.min(jm,der));
+      if(dm>fin)break;if(dm>=d0)om.push(dm);}return om;}
   var step=f.rec==='bihebdo'?2:1,days=Object.keys(f.jours).filter(function(k){return f.jours[k];}).map(Number);if(!days.length)days=[d0.getDay()];var out=[],m0=mondayOf(d0);
   for(var d=new Date(d0);d<=fin&&out.length<104;d.setDate(d.getDate()+1)){var w=Math.round((mondayOf(d)-m0)/604800000);if(w%step)continue;if(days.indexOf(d.getDay())>=0)out.push(new Date(d));}return out;}
 Comp.prototype.openDlg=function(p){var f=Object.assign({type:'Bon de travail',site:'',tech:'',debut:iso(new Date()),heure:'07:00',rec:'aucune',jours:{},fin:''},p||{});this.setState({dlg:true,f:f,busy:false});};
@@ -717,18 +726,24 @@ Comp.prototype.feSuiteLoad=function(id){var self=this;get('planning_tasks?wo_id=
 Comp.prototype.feSuiteJours=function(){var fe=this.state.fe,out=[];(fe&&fe.suite||[]).forEach(function(t){joursPT(t,fe.f.date).forEach(function(d){if(out.indexOf(d)<0)out.push(d);});});return out.sort();};
 Comp.prototype.feSuiteProchain=function(){var fe=this.state.fe,j=this.feSuiteJours(),last=[fe.f.date].concat(j).sort().pop()||iso(new Date());return jourOuvrableApres(last<iso(new Date())?iso(addDays(new Date(),-1)):last);};
 /* « Prolonger » : le même bon de travail, aussi prévu ce jour-là (planning, Plan de Match, tournée sa-terrain) — rien n'est dupliqué */
-Comp.prototype.feProlonger=function(){var self=this,fe=this.state.fe;if(!fe||fe.kind!=='wo'||!fe.id||fe.busy||!fe.suite)return;var f=fe.f,d=fe.suiteDate||this.feSuiteProchain();
+/* Journées à ajouter par « Prolonger » : une seule, ou répétée selon une fréquence jusqu'à une date (jours déjà prévus exclus) */
+Comp.prototype.feProlongerDates=function(){var fe=this.state.fe,f=fe.f,d=fe.suiteDate||this.feSuiteProchain(),deja=this.feSuiteJours().concat([f.date]);if(!d)return[];
+  var L=fe.suiteRec&&fe.suiteRec!=='aucune'?(fe.suiteFin&&fe.suiteFin>=d?occurrences({debut:d,fin:fe.suiteFin,rec:fe.suiteRec,jours:(function(){var j={};j[new Date(d+'T12:00:00').getDay()]=true;return j;})()}).map(iso):[]):[d];
+  return L.filter(function(x){return deja.indexOf(x)<0;});};
+Comp.prototype.feProlonger=function(){var self=this,fe=this.state.fe;if(!fe||fe.kind!=='wo'||!fe.id||fe.busy||!fe.suite)return;var f=fe.f,d=fe.suiteDate||this.feSuiteProchain(),rep=fe.suiteRec&&fe.suiteRec!=='aucune';
   if(!d){this.flash('Choisissez la journée à ajouter');return;}
-  if(d===f.date||this.feSuiteJours().indexOf(d)>=0){this.flash('Ce bon de travail est déjà prévu le '+jourTxt(d));return;}
-  var names=this.names(),now=nowIso(),site=this.siteDuWo(f),ids=f.assignes||[],client=String(f.client||'').trim();
-  var row={id:'adm-'+Date.now().toString(36)+Math.random().toString(36).slice(2,7),titre:client||'Bon de travail',descr:SUITE_DESCR,emp:ids.join(', '),emp_nom:ids.map(function(i){return names[i]||i;}).join(', '),
-    site_id:site?String(site.id):'',site_nom:site?site.nom:client,wo_id:fe.id,date_debut:d,date_fin:d,heure_debut:fe.suiteHD||'',heure_fin:fe.suiteHF||'',statut:'assigne',recurrence:null,created_by:this.user.id,created_at:now,updated_at:now};
-  if(row.heure_debut&&row.heure_fin&&row.heure_fin<=row.heure_debut){this.flash('L’heure de fin doit suivre l’heure de début');return;}
-  this.setState({fe:Object.assign({},fe,{busy:true})});
-  postRows('planning_tasks',[row]).then(function(ins){auditT(self,'CREATION','planning_tasks',row.id,{action:'bon_prolonge',wo_id:fe.id,date:d});
-    var cur=self.state.fe;if(cur&&cur.id===fe.id)self.setState({fe:Object.assign({},cur,{busy:false,suiteDate:'',suiteHD:'',suiteHF:'',suite:(cur.suite||[]).concat([ins[0]||row])})});
-    if(self.D.suiteFin&&!(self.D.suiteFin[fe.id]>=d))self.D.suiteFin[fe.id]=d;
-    self.pl={};self._pl={};self.rng={};self.flash('Bon de travail prolongé : aussi prévu '+jourTxt(d).toLowerCase());})
+  if(rep&&(!fe.suiteFin||fe.suiteFin<d)){this.flash('Choisissez jusqu’à quelle date répéter la journée');return;}
+  var dates=this.feProlongerDates();
+  if(!dates.length){this.flash(rep?'Aucune nouvelle journée dans cette période':'Ce bon de travail est déjà prévu le '+jourTxt(d));return;}
+  var names=this.names(),now=nowIso(),site=this.siteDuWo(f),ids=f.assignes||[],client=String(f.client||'').trim(),uid=this.user.id;
+  var rows=dates.map(function(x){return{id:'adm-'+Date.now().toString(36)+Math.random().toString(36).slice(2,7),titre:client||'Bon de travail',descr:SUITE_DESCR,emp:ids.join(', '),emp_nom:ids.map(function(i){return names[i]||i;}).join(', '),
+    site_id:site?String(site.id):'',site_nom:site?site.nom:client,wo_id:fe.id,date_debut:x,date_fin:x,heure_debut:fe.suiteHD||'',heure_fin:fe.suiteHF||'',statut:'assigne',recurrence:null,created_by:uid,created_at:now,updated_at:now};});
+  if(rows[0].heure_debut&&rows[0].heure_fin&&rows[0].heure_fin<=rows[0].heure_debut){this.flash('L’heure de fin doit suivre l’heure de début');return;}
+  this.setState({fe:Object.assign({},fe,{busy:true})});var last=dates[dates.length-1];
+  postRows('planning_tasks',rows).then(function(ins){rows.forEach(function(r){auditT(self,'CREATION','planning_tasks',r.id,{action:'bon_prolonge',wo_id:fe.id,date:r.date_debut,freq:rep?fe.suiteRec:null});});
+    var cur=self.state.fe;if(cur&&cur.id===fe.id)self.setState({fe:Object.assign({},cur,{busy:false,suiteDate:'',suiteHD:'',suiteHF:'',suiteRec:'aucune',suiteFin:'',suite:(cur.suite||[]).concat(ins.length?ins:rows)})});
+    if(self.D.suiteFin&&!(self.D.suiteFin[fe.id]>=last))self.D.suiteFin[fe.id]=last;
+    self.pl={};self._pl={};self.rng={};self.flash(dates.length>1?'Bon de travail prolongé : '+dates.length+' journées ajoutées jusqu’au '+fdate(last):'Bon de travail prolongé : aussi prévu '+jourTxt(d).toLowerCase());})
    .catch(function(e){var cur=self.state.fe;if(cur)self.setState({fe:Object.assign({},cur,{busy:false})});self.flash('Échec — rien n’a été ajouté : '+netMsg(e));});};
 /* Une journée de plus a SES techniciens et SES heures : les changer ne touche ni le bon ni ses autres journées */
 Comp.prototype.feSuiteMaj=function(t,patch,msg){var self=this,fe=this.state.fe;if(!fe||fe.busy)return;var names=this.names(),b=Object.assign({},patch,{updated_at:nowIso()});
@@ -784,8 +799,10 @@ Comp.prototype.feSerieLoad=function(gid){var self=this;get('workorders?groupe_id
 Comp.prototype.feSerieRegle=function(){var fe=this.state.fe,f=fe.f,L=(fe.serie||[]).filter(function(w){return w.date>=f.date;}),j={},d=L.map(function(w){return w.date;}).sort();
   L.forEach(function(w){j[new Date(w.date+'T12:00:00').getDay()]=true;});if(!Object.keys(j).length)j[new Date(f.date+'T12:00:00').getDay()]=true;
   var ecarts=[];for(var i=1;i<d.length;i++)ecarts.push(Math.round((new Date(d[i]+'T12:00:00')-new Date(d[i-1]+'T12:00:00'))/864e5));
-  var bi=ecarts.length&&ecarts.every(function(e){return e>=14&&e%14===0;}),mens=ecarts.length&&ecarts.every(function(e){return e>=28&&e<=31;});
-  return{fin:d[d.length-1]||f.date,rec:mens?'mensuel':bi?'bihebdo':'hebdo',jours:j,hd:f.heure_debut||'',hf:f.heure_fin||'',techs:(f.assignes||[]).slice()};};
+  var bi=ecarts.length&&ecarts.every(function(e){return e>=14&&e%14===0;}),tous=function(a,b){return ecarts.length&&ecarts.every(function(e){return e>=a&&e<=b;});};
+  var jmax=Math.max.apply(null,d.map(function(x){return+x.slice(8);}).concat([0])),memeDate=d.every(function(x){var t=new Date(x+'T12:00:00');return t.getDate()===Math.min(jmax,new Date(t.getFullYear(),t.getMonth()+1,0,12).getDate());}),memeJour=d.every(function(x){return new Date(x+'T12:00:00').getDay()===new Date(d[0]+'T12:00:00').getDay();});
+  var rec=tous(365,366)?'annuel':tous(89,92)?'trimestriel':tous(28,31)&&memeDate?'mensuel':tous(28,35)&&memeJour&&!tous(28,28)?'mensuel_jour':bi?'bihebdo':'hebdo';
+  return{fin:d[d.length-1]||f.date,rec:rec,jours:j,hd:f.heure_debut||'',hf:f.heure_fin||'',techs:(f.assignes||[]).slice()};};
 Comp.prototype.feSerieEdit=function(){var fe=this.state.fe;if(!fe||!fe.serie)return;this.setState({fe:Object.assign({},fe,{rec:fe.rec?null:this.feSerieRegle()})});};
 /* Nouvelles dates de la série à partir de cette visite (exclue), selon la règle choisie */
 Comp.prototype.feSerieDates=function(){var fe=this.state.fe,r=fe&&fe.rec,f=fe&&fe.f;if(!r||!r.fin||r.fin<f.date)return[];
@@ -993,8 +1010,8 @@ Comp.prototype.feVals=function(){var self=this,fe=this.state.fe,D=this.D;if(!fe)
     whenJour:isNew&&w.mode==='jour',whenPlage:isNew&&w.mode==='plage',whenRec:isNew&&w.mode==='rec',
     whenModes:isNew?[['jour','Un jour'],['plage','Du … au …'],['rec','Récurrence']].map(function(x){return Object.assign({label:x[1],go:function(){setW('mode',x[0]);}},segS(w.mode===x[0]));}):[],
     wDebut:w.debut||'',onWDebut:function(e){setW('debut',e.target.value);},wFin:w.fin||'',onWFin:function(e){setW('fin',e.target.value);},
-    recOpts:[['hebdo','Chaque semaine'],['bihebdo','Aux 2 semaines'],['mensuel','Chaque mois (même date)']].map(function(x){return Object.assign({label:x[1],go:function(){setW('rec',x[0]);}},segS(w.rec===x[0]));}),
-    dayToggles:w.rec==='mensuel'?[]:DLd.map(function(x){return Object.assign({l:x[0],go:function(){var j=Object.assign({},self.state.fe.when.jours);j[x[1]]=!j[x[1]];setW('jours',j);}},segS(!!(w.jours||{})[x[1]]));}),
+    recOpts:recFreqs(w.debut).map(function(x){return Object.assign({label:x[1],go:function(){setW('rec',x[0]);}},segS(w.rec===x[0]));}),
+    dayToggles:REC_MOIS[w.rec]?[]:DLd.map(function(x){return Object.assign({l:x[0],go:function(){var j=Object.assign({},self.state.fe.when.jours);j[x[1]]=!j[x[1]];setW('jours',j);}},segS(!!(w.jours||{})[x[1]]));}),
     woPlage:isNew&&k==='wo'&&w.mode==='plage',
     woPlageJours:isNew&&k==='wo'&&w.mode==='plage'?this.fePlageJours().map(function(j){return{l:jourTxt(j.d),on:j.on,box:j.on?'var(--color-text)':'transparent',op:j.on?1:0.5,
       toggle:function(){self.fePlageSet(j.d,{on:!j.on});},hd:j.hd,hf:j.hf,onHD:function(e){self.fePlageSet(j.d,{hd:e.target.value||''});},onHF:function(e){self.fePlageSet(j.d,{hf:e.target.value||''});},
@@ -1020,8 +1037,8 @@ Comp.prototype.feVals=function(){var self=this,fe=this.state.fe,D=this.D;if(!fe)
     serieDetacher:function(){self.feSerieDetacher();},
     rDebut:(fe.rec||{}).debut||'',onRDebut:function(e){self.feRecSet({debut:e.target.value});},rFin:(fe.rec||{}).fin||'',onRFin:function(e){self.feRecSet({fin:e.target.value});},
     rHD:(fe.rec||{}).hd||'',onRHD:function(e){self.feRecSet({hd:e.target.value});},rHF:(fe.rec||{}).hf||'',onRHF:function(e){self.feRecSet({hf:e.target.value});},
-    rFreq:[['hebdo','Chaque semaine'],['bihebdo','Aux 2 semaines'],['mensuel','Chaque mois (même date)']].map(function(x){return Object.assign({label:x[1],go:function(){var o={rec:x[0]},cur=self.state.fe;if(x[0]==='mensuel'&&cur&&cur.f&&cur.f.date&&!cur.f.groupe_id){var b=new Date(cur.f.date+'T12:00:00'),n=new Date(b.getFullYear(),b.getMonth()+1,1,12);n.setDate(Math.min(b.getDate(),new Date(n.getFullYear(),n.getMonth()+1,0,12).getDate()));o.debut=iso(n);}self.feRecSet(o);}},segS((fe.rec||{}).rec===x[0]));}),
-    rJours:(fe.rec||{}).rec==='mensuel'?[]:DLd.map(function(x){return Object.assign({l:x[0],go:function(){var j=Object.assign({},self.state.fe.rec.jours);j[x[1]]=!j[x[1]];self.feRecSet({jours:j});}},segS(!!((fe.rec||{}).jours||{})[x[1]]));}),
+    rFreq:recFreqs(fe.rec&&(fe.f.groupe_id?fe.f.date:fe.rec.debut)).map(function(x){return Object.assign({label:x[1],go:function(){var o={rec:x[0]},cur=self.state.fe;if(REC_MOIS[x[0]]&&cur&&cur.f&&cur.f.date&&!cur.f.groupe_id){var n=occurrences({debut:cur.f.date,fin:iso(addDays(new Date(cur.f.date+'T12:00:00'),400)),rec:x[0],jours:{}})[1];if(n)o.debut=iso(n);}self.feRecSet(o);}},segS((fe.rec||{}).rec===x[0]));}),
+    rJours:REC_MOIS[(fe.rec||{}).rec]?[]:DLd.map(function(x){return Object.assign({l:x[0],go:function(){var j=Object.assign({},self.state.fe.rec.jours);j[x[1]]=!j[x[1]];self.feRecSet({jours:j});}},segS(!!((fe.rec||{}).jours||{})[x[1]]));}),
     rTechs:fe.rec?techs.map(function(c){var on=fe.rec.techs.indexOf(c.id)>=0;return{l:(c.prenom+' '+c.nom).trim(),box:on?'var(--color-text)':'transparent',on:on,go:function(){var cur=self.state.fe.rec.techs.slice(),i=cur.indexOf(c.id);if(i>=0)cur.splice(i,1);else cur.push(c.id);self.feRecSet({techs:cur});}};}):[],
     rCount:fe.rec?(function(){var L=f.groupe_id?self.feSerieDates():self.feRecDates();if(f.groupe_id)return L.length?'Après cette visite : '+L.length+' visite'+(L.length>1?'s':'')+' ('+L.slice(0,6).map(fdate).join(', ')+(L.length>6?'…':'')+'). Les visites à venir non commencées sont refaites ; celles déjà commencées sont gardées.':'Aucune visite après celle-ci : la série s’arrêtera ici.';return L.length?L.length+' visite'+(L.length>1?'s':'')+' ser'+(L.length>1?'ont':'a')+' ajoutée'+(L.length>1?'s':'')+' : '+L.slice(0,6).map(fdate).join(', ')+(L.length>6?'…':''):'Choisissez la prochaine visite, la date de fin et les jours.';})():'',
     rNbTaches:(f.tasks||[]).length?(f.tasks.length+' tâche'+(f.tasks.length>1?'s':'')+' obligatoire'+(f.tasks.length>1?'s':'')+' à chaque visite (à cocher avant de dépuncher).'):'Aucune tâche sur ce bon : ajoutez-en plus bas pour les rendre obligatoires à chaque visite.',
@@ -1040,7 +1057,11 @@ Comp.prototype.feVals=function(){var self=this,fe=this.state.fe,D=this.D;if(!fe)
     woSuiteHD:fe.suiteHD||'',onWoSuiteHD:function(e){self.setState({fe:Object.assign({},self.state.fe,{suiteHD:e.target.value})});},woSuiteHF:fe.suiteHF||'',onWoSuiteHF:function(e){self.setState({fe:Object.assign({},self.state.fe,{suiteHF:e.target.value})});},
     woSuiteAide:woDone(f.status)?'Ce bon de travail est complété.':'Le travail n’est pas fini ? Ajoutez une journée : le même bon de travail (tâches, notes, photos) est aussi prévu ce jour-là, dans le planning et dans la tournée du technicien. Rien n’est dupliqué. Chaque journée a ses techniciens et ses heures.',
     woSuiteDate:fe.suite?(fe.suiteDate||this.feSuiteProchain()):'',onWoSuiteDate:function(e){self.setState({fe:Object.assign({},self.state.fe,{suiteDate:e.target.value})});},
-    woProlonger:function(){self.feProlonger();},woProlongerLbl:fe.busy?'Ajout…':'Prolonger à cette date',
+    woSuiteRecs:[['aucune','Une seule fois']].concat(recFreqs(fe.suite?(fe.suiteDate||this.feSuiteProchain()):'')).map(function(x){return{v:x[0],l:x[1],sel:(fe.suiteRec||'aucune')===x[0]};}),
+    onWoSuiteRec:function(e){self.setState({fe:Object.assign({},self.state.fe,{suiteRec:e.target.value})});},woSuiteRepete:!!fe.suite&&!!fe.suiteRec&&fe.suiteRec!=='aucune',
+    woSuiteFin:fe.suiteFin||'',onWoSuiteFin:function(e){self.setState({fe:Object.assign({},self.state.fe,{suiteFin:e.target.value})});},
+    woSuiteRecTxt:fe.suite&&fe.suiteRec&&fe.suiteRec!=='aucune'?(function(){var L=self.feProlongerDates();return L.length?L.length+' journée'+(L.length>1?'s':'')+' ajoutée'+(L.length>1?'s':'')+' : '+L.slice(0,6).map(fdate).join(', ')+(L.length>6?'…':''):'Choisissez la date de fin.';})():'',
+    woProlonger:function(){self.feProlonger();},woProlongerLbl:fe.busy?'Ajout…':(fe.suiteRec&&fe.suiteRec!=='aucune'?'Prolonger à ces dates':'Prolonger à cette date'),
     feClose:function(){self.setState({fe:null});},feCloseBg:function(e){if(e.target===e.currentTarget)self.setState({fe:null});}};};
 /* Les anciens dialogues simplifiés ouvrent désormais l'éditeur complet */
 Comp.prototype.openEdit=function(m){this.openFE(m.kind,m.id);};
@@ -2832,8 +2853,8 @@ Comp.prototype.vals=function(){
   var dlgV={dlgOpen:!!st.dlg,closeDlg:function(){self.setState({dlg:false});},closeDlgBg:function(e){if(e.target===e.currentTarget)self.setState({dlg:false});},stop:function(e){e.stopPropagation();},
     dlgTypes:['Bon de travail','Créneau','Tâche'].map(function(t){return Object.assign({label:t,go:function(){setF('type',t);}},segS(f.type===t));}),
     fv:f,onF:{site:function(e){setF('site',e.target.value);},tech:function(e){setF('tech',e.target.value);},debut:function(e){setF('debut',e.target.value);},heure:function(e){setF('heure',e.target.value);},fin:function(e){setF('fin',e.target.value);}},
-    siteOptions:siteOpts,techOptions:techOpts,recOpts:[['aucune','Une seule fois'],['hebdo','Chaque semaine'],['bihebdo','Aux 2 semaines'],['mensuel','Chaque mois (même date)']].map(function(x){return Object.assign({label:x[1],go:function(){setF('rec',x[0]);}},segS(f.rec===x[0]));}),hasRec:f.rec!=='aucune',
-    dayToggles:f.rec==='mensuel'?[]:DLd.map(function(x){return Object.assign({l:x[0],go:function(){var j=Object.assign({},f.jours);j[x[1]]=!j[x[1]];setF('jours',j);}},segS(!!f.jours[x[1]]));}),
+    siteOptions:siteOpts,techOptions:techOpts,recOpts:[['aucune','Une seule fois']].concat(recFreqs(f.debut)).map(function(x){return Object.assign({label:x[1],go:function(){setF('rec',x[0]);}},segS(f.rec===x[0]));}),hasRec:f.rec!=='aucune',
+    dayToggles:REC_MOIS[f.rec]?[]:DLd.map(function(x){return Object.assign({l:x[0],go:function(){var j=Object.assign({},f.jours);j[x[1]]=!j[x[1]];setF('jours',j);}},segS(!!f.jours[x[1]]));}),
     occCount:occ.length,occLabel:(occ.length>1?'occurrences · ':'occurrence · ')+((D.byId[f.site]||{}).nom||'site à choisir'),occList:occ.slice(0,14).map(fd).concat(occ.length>14?['+ '+(occ.length-14)+' autres']:[]),
     createLabel:st.busy?'Création…':(occ.length>1?'Créer la série ('+occ.length+')':'Créer'),createSeries:function(){self.createSeries();}};
 

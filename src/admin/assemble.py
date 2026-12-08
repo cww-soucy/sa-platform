@@ -318,7 +318,10 @@ FEDLG=('<template data-sc="if" value="{{ feOpen }}"><div class="dialog-backdrop"
           '<span style="width:14px;height:14px;border:1.5px solid var(--color-text);background:{{ c.box }};color:var(--color-bg);display:flex;align-items:center;justify-content:center"><sc-if value="{{ c.on }}"><sa-i n="check" s="10" w="3"></sa-i></sc-if></span>{{ c.l }}</button></sc-for></div></sc-if></div></sc-for></div>'
           '<div style="display:flex;gap:8px;flex-wrap:wrap"><input class="input" type="date" value="{{ woSuiteDate }}" onInput="{{ onWoSuiteDate }}" aria-label="Journée à ajouter" style="flex:1;min-width:150px">'
           '<input class="input" type="time" value="{{ woSuiteHD }}" onInput="{{ onWoSuiteHD }}" aria-label="Heure de début (optionnelle)" title="Heure de début (optionnelle)" style="width:120px"><input class="input" type="time" value="{{ woSuiteHF }}" onInput="{{ onWoSuiteHF }}" aria-label="Heure de fin (optionnelle)" title="Heure de fin (optionnelle)" style="width:120px">'
-          '<button class="btn btn-secondary" onClick="{{ woProlonger }}">{{ woProlongerLbl }}</button></div>')+'</div>'))
+          '<button class="btn btn-secondary" onClick="{{ woProlonger }}">{{ woProlongerLbl }}</button></div>'
+          '<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center"><span style="font-size:13px">Répéter</span><select class="input" onChange="{{ onWoSuiteRec }}" aria-label="Répéter la journée" style="width:auto"><sc-for list="{{ woSuiteRecs }}" as="o"><option value="{{ o.v }}" selected="{{ o.sel }}">{{ o.l }}</option></sc-for></select>'
+          '<sc-if value="{{ woSuiteRepete }}"><label style="display:flex;align-items:center;gap:6px;font-size:13px">jusqu’au<input class="input" type="date" value="{{ woSuiteFin }}" onInput="{{ onWoSuiteFin }}" style="width:160px"></label></sc-if></div>'
+          '<sc-if value="{{ woSuiteRepete }}"><div style="font-size:13px">{{ woSuiteRecTxt }}</div></sc-if>')+'</div>'))
     # Bon récurrent modifiable après sa création : visites de la série, portée de l'enregistrement, règle, ajout, arrêt, détacher
     +IF('woSerieShow',FL('Série récurrente','<div style="display:flex;flex-direction:column;gap:10px">'
         +IF('serieLoading','<div style="font-size:13px">Chargement…</div>')
