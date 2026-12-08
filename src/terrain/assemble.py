@@ -108,7 +108,8 @@ PUNCHF=('<sc-if value="{{ isPunchForm }}"><div style="padding:20px;display:flex;
  +FIELD('Chercher un site','<input class="input" value="{{ pf.q }}" onInput="{{ pf.onQ }}" placeholder="Nom du site…" style="min-height:52px;font-size:18px">')+
  '<div style="display:flex;flex-direction:column;border:1px solid var(--color-divider);max-height:260px;overflow-y:auto"><sc-for list="{{ pf.sites }}" as="s"><button onClick="{{ s.go }}" style="all:unset;cursor:pointer;padding:12px;border-bottom:1px solid var(--color-divider);background:{{ s.bg }};color:{{ s.fg }};display:flex;flex-direction:column"><span style="font-size:17px">{{ s.nom }}</span><span style="font-size:13px">{{ s.ville }}</span></button></sc-for></div>'
  +FIELD('Lieu (ou tapez un autre lieu)','<input class="input" value="{{ pf.lieu }}" onInput="{{ pf.onLieu }}" placeholder="Site ou lieu" style="min-height:52px;font-size:18px">')
- +FIELD('N° ODT (optionnel)','<input class="input" value="{{ pf.odt }}" onInput="{{ pf.onOdt }}" style="min-height:52px;font-size:18px">')
+ +FIELD('{{ pf.odtLbl }}','<input class="input" value="{{ pf.odt }}" onInput="{{ pf.onOdt }}" style="min-height:52px;font-size:18px">')
+ +'<sc-if value="{{ pf.odtReqTxt }}"><div role="note" style="font-size:15px;border-left:3px solid var(--color-text);padding:4px 10px">{{ pf.odtReqTxt }}</div></sc-if>'
  +FIELD('Détail (optionnel)','<textarea class="input" value="{{ pf.detail }}" onInput="{{ pf.onDetail }}" style="min-height:70px;font-size:17px"></textarea>')
  +FIELD('Km départ (optionnel)','<input class="input" inputmode="decimal" value="{{ pf.km }}" onInput="{{ pf.onKm }}" style="min-height:52px;font-size:18px">')
  +'<sc-if value="{{ pf.hasSource }}"><div style="font-size:15px">Lié à : {{ pf.sourceLabel }}</div></sc-if>'
