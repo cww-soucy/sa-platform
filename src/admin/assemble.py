@@ -961,6 +961,9 @@ if M.count(_pl)==1:
     sub=M[k:]
     sub=wrap_div(sub,'<div style="display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap">','pIsWeek')
     sub=wrap_div(sub,'<div style="overflow-x:auto"><div style="display:grid;grid-template-columns:180px repeat(5','pIsWeek')
+    _g='<div style="overflow-x:auto"><div style="display:grid;grid-template-columns:180px repeat(5,minmax(150px,1fr));min-width:960px;'
+    if sub.count(_g)==1: sub=sub.replace(_g,'<div style="overflow-x:auto"><div data-plan-grille style="display:grid;grid-template-columns:{{ pGrid }};min-width:{{ pMinW }};',1)
+    else: print('!! grille planning',sub.count(_g))
     M=M[:k]+sub
 else: print('!! ancre planning',M.count(_pl))
 P2NAV=('<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><button class="btn btn-secondary btn-icon" aria-label="Période précédente" onClick="{{ p2Prev }}"><sa-i n="left" s="18"></sa-i></button>'
@@ -988,7 +991,8 @@ if k2>=0:
       +CARD('<table class="table" style="font-size:14px"><thead><tr>'+TH%('padding-left:18px','Série')+TH%('','Type')+TH%('','Règle')+TH%('','Heure')+TH%('','Qui')+TH%('','État')+TH%('','')+'</tr></thead><tbody><sc-for list="{{ srRows }}" as="r"><tr style="opacity:{{ r.op }}">'
       '<td style="padding:var(--sa-row,10px) 8px var(--sa-row,10px) 18px;font-weight:600">{{ r.titre }}</td>'+TD%('','{{ r.type }}')+TD%('','{{ r.regle }}')+TD%('','{{ r.h }}')+TD%('','{{ r.qui }}')+TD%('','{{ r.etat }}')
       +'<td style="padding:4px 18px 4px 8px;text-align:right"><sc-if value="{{ r.canEdit }}"><button class="btn btn-secondary" onClick="{{ r.edit }}">Gérer</button></sc-if></td></tr></sc-for></tbody></table>','overflow-x:auto')+'</div></sc-if>')
-    M=M[:k3]+MONTH+GANTT+SERIES+M[k3:]
+    JOURS='<sc-if value="{{ pIsWeek }}"><div data-plan-jours style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><span style="font-size:14px">Jours affichés</span>'+SEG('pJoursSeg')+'</div></sc-if>'
+    M=M[:k3]+JOURS+MONTH+GANTT+SERIES+M[k3:]
 
 # ---------- VUE GLOBALE ----------
 _h=lambda t,extra='':'<div style="padding:10px 18px;border-bottom:1px solid var(--color-divider);display:flex;align-items:center;gap:10px"><span style="font:600 20px var(--font-heading);flex:1">%s</span>%s</div>'%(t,extra)
