@@ -35,7 +35,7 @@ function base() {
     ],
     feuilles_temps: [{ id: 'kael_' + wk, uid: 'kael', emp: 'Kaël Test', week: wk, days, total_h: 1, updated_at: '2026-01-01T00:00:00Z' }],
     workorders: [
-      { id: 'wo-mine', client: 'Piscine Alpha', site: '1 rue A, Québec', type: 'entretien', priorite: 'normal', status: 'ouvert', date: t, assigne: 'kael', descr: 'Entretien hebdo', groupe_id: null },
+      { id: 'wo-mine', client: 'Piscine Alpha', site: '1 rue A, Québec', type: 'entretien', priorite: 'normal', status: 'ouvert', date: t, assigne: 'kael', descr: 'Entretien hebdo', odt: '24-1000', groupe_id: null },
       { id: 'wo-other', client: 'Piscine Beta', site: '2 rue B, Lévis', type: 'entretien', priorite: 'urgent', status: 'ouvert', date: t, assigne: 'kael2', descr: 'Pas pour Kaël', groupe_id: null },
     ],
     plan: [], planning_tasks: [],

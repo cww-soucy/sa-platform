@@ -26,7 +26,7 @@ const vals = (page) => page.evaluate(() => { const v = window.__admin.vals(); re
 
 test('sa-admin : apport, retrait et nouvelle quantité depuis « Produits chez les clients »', async () => {
   const { page, db, errors } = await openApp(browser, srv.url, { app: 'admin', user: ADMIN, tables: tables() });
-  await page.getByRole('button', { name: 'Produits chez les clients' }).click();
+  await page.locator('button[data-hv][title="Produits chez les clients"]').click(); // menu (l'accueil a aussi un raccourci du même nom)
   await page.getByText('1 produit(s) à livrer chez 1 client(s)').waitFor();
   // la catégorie du produit est affichée (devinée d'après le nom tant qu'aucun catalogue n'est enregistré)
   assert.match(await page.locator('[data-niv="produits"] > div').first().innerText(), /Désinfection · 1 site/);
@@ -74,7 +74,7 @@ test('sa-admin : apport, retrait et nouvelle quantité depuis « Produits chez l
 
 test('sa-admin : catégories et produits — nouvelle catégorie, nouveau produit, catégorie changée, filtre', async () => {
   const { page, db, errors } = await openApp(browser, srv.url, { app: 'admin', user: ADMIN, tables: tables() });
-  await page.getByRole('button', { name: 'Produits chez les clients' }).click();
+  await page.locator('button[data-hv][title="Produits chez les clients"]').click(); // menu (l'accueil a aussi un raccourci du même nom)
   await page.getByRole('button', { name: 'Catégories et produits' }).click();
   await page.getByLabel('Nouvelle catégorie').fill('Sel et électrolyse');
   await page.getByRole('button', { name: '+ Ajouter la catégorie' }).click();

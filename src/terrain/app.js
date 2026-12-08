@@ -264,7 +264,7 @@ Comp.prototype.nivSonde=function(){var self=this;get('niveaux_produits?select=id
 Comp.prototype.nivOk=function(){if(this._nivOk==null)this._nivOk=!!jget('sa_terrain_niv_ok',false);return this._nivOk;};
 Comp.prototype.setNiv=function(sk,nom,patch){this.setState(function(s2){var o=Object.assign({},s2.niv||{}),x=Object.assign({},o[sk]||{});x[nom]=Object.assign({},x[nom]||{},patch);o[sk]=x;return{niv:o};});};
 Comp.prototype.loadJobs=function(){var self=this,uid=encodeURIComponent(this.user.id),d0=this.today,d6=iso(addDays(new Date(),6));
-  var q=[get('workorders?select=id,client,site,type,date,heure_debut,heure_fin,ordre,assigne,status,descr,notes,tasks,groupe_id,req_bassin,req_photo,req_notes&date=gte.'+d0+'&date=lte.'+d6+'&assigne=ilike.*'+uid+'*'),
+  var q=[get('workorders?select=id,client,site,type,date,heure_debut,heure_fin,ordre,assigne,status,descr,notes,odt,tasks,groupe_id,req_bassin,req_photo,req_notes&date=gte.'+d0+'&date=lte.'+d6+'&assigne=ilike.*'+uid+'*'),
     get('planning_tasks?select=id,titre,descr,emp,site_id,site_nom,date_debut,date_fin,heure_debut,heure_fin,ordre,statut,recurrence,wo_id,plan_id&date_debut=lte.'+d6+'&date_fin=gte.'+d0+'&emp=ilike.*'+uid+'*'),
     get('plan?select=id,client,addr,date,heure,heure_fin,ordre,emp,site_id,descr,notes,type,status&date=gte.'+d0+'&date=lte.'+d6+'&emp=ilike.*'+uid+'*')];
   var me=this.user.id,ck='sa_terrain_jobs_'+me,cached=jget(ck,null);
@@ -275,7 +275,7 @@ Comp.prototype.loadJobs=function(){var self=this,uid=encodeURIComponent(this.use
   return Promise.all(q).then(function(r){var have={},need=[];r[0].forEach(function(w){have[w.id]=1;});
     r[1].forEach(function(t){if(t.wo_id&&!have[t.wo_id]&&need.indexOf(t.wo_id)<0)need.push(t.wo_id);});
     if(!need.length)return r.concat([[]]);
-    return get('workorders?select=id,client,site,type,date,assigne,status,descr,notes,tasks,groupe_id,req_bassin,req_photo,req_notes&id=in.('+need.map(encodeURIComponent).join(',')+')')
+    return get('workorders?select=id,client,site,type,date,assigne,status,descr,notes,odt,tasks,groupe_id,req_bassin,req_photo,req_notes&id=in.('+need.map(encodeURIComponent).join(',')+')')
       .then(function(x){return r.concat([x.filter(function(w){return need.indexOf(w.id)>=0;})]);},function(){return r.concat([[]]);});})
   .then(function(r){jset(ck,{d:self.today,r:r});self.jobsFromRows(r);self.syncAt=new Date();self.okLoad('jobs');}).catch(function(e){self.failLoad('jobs','tournée du jour',e);});};
 /* Travaux à faire saisis au bureau (SA Platform / sa-admin) : description complète, notes et liste de tâches du bon de travail */
@@ -300,7 +300,7 @@ Comp.prototype.jobsFromRows=function(r){var self=this,me=this.user.id;
   r=[r[0].map(coche),r[1],r[2],(r[3]||[]).map(coche)];{var wo=r[0].filter(function(w){return hasId(w.assigne,me);}),pt=r[1].filter(function(t){return hasId(t.emp,me);}),pl=r[2].filter(function(p){return hasId(p.emp,me);});var all=[];
     var woIds={},plIds={};wo.forEach(function(w){woIds[w.id]=1;});pl.forEach(function(p){plIds[p.id]=1;});
     var woJob=function(w,date,rec,t){var s=matchSite(w.client,w.site)||pseudoSite(w.client,w.site),tache=titreTravail(w,90,'Bon de travail');
-      return{id:'wo:'+w.id,date:date,site:s.id,h:t?(t.heure_debut||''):(w.heure_debut||''),fin:t?(t.heure_fin||''):(w.heure_fin||''),o:t?t.ordre:w.ordre,statut:(w.status==='termine'||w.status==='complete'||w.status==='facture')?'fait':'à venir',tache:t?'Suite · '+tache:tache,rec:rec,req:{b:!!w.req_bassin,p:!!w.req_photo,n:!!w.req_notes},todo:todoOf('Bon de travail',typeLab(w.type)||'Bon de travail',w.descr,w.notes,w.tasks,w.id)};};
+      return{id:'wo:'+w.id,odt:String(w.odt||'').trim(),date:date,site:s.id,h:t?(t.heure_debut||''):(w.heure_debut||''),fin:t?(t.heure_fin||''):(w.heure_fin||''),o:t?t.ordre:w.ordre,statut:(w.status==='termine'||w.status==='complete'||w.status==='facture')?'fait':'à venir',tache:t?'Suite · '+tache:tache,rec:rec,req:{b:!!w.req_bassin,p:!!w.req_photo,n:!!w.req_notes},todo:todoOf('Bon de travail',typeLab(w.type)||'Bon de travail',w.descr,w.notes,w.tasks,w.id)};};
     wo.forEach(function(w){all.push(woJob(w,w.date,w.groupe_id?'Visite récurrente':''));});
     /* Journées de plus d'un bon prolongé : le bon lui-même ces jours-là, jamais deux fois le même jour */
     var woTous={};r[0].concat(r[3]).forEach(function(w){woTous[w.id]=w;});
@@ -377,7 +377,7 @@ Comp.prototype.autoClose=function(){var wk=this.weekKey(),d=this.viewDays(),now=
   d.forEach(function(x,i){var act=(x.tasks||[]).some(function(t){return t.active;});if(!act)return;if(i<ti||(i===ti&&nm>=1200)){self.enqueueOp({type:'autoclose',id:'ac-'+self.user.id+'-'+wk+'-'+i,week:wk,dayIdx:i});n++;}});
   if(n)this.flash('Un punch resté actif a été fermé à 20 h — repunchez si vous travaillez encore');};
 Comp.prototype.openPunchForm=function(job){var pf={q:'',lieu:'',siteId:null,odt:'',detail:'',km:'',src:null};
-  if(job){var s=siteById(job.site);if(s){pf.siteId=s.id;pf.lieu=s.nom;}var m=String(job.id).split(':');if(m[0]==='wo')pf.src={type:'wo',id:m[1],label:job.tache};else if(m[0]==='pl')pf.src={type:'plan',id:m[1],label:job.tache};}
+  if(job){var s=siteById(job.site);if(s){pf.siteId=s.id;pf.lieu=s.nom;}var m=String(job.id).split(':');if(m[0]==='wo'){pf.src={type:'wo',id:m[1],label:job.tache};pf.odt=job.odt||'';pf.odtReq=!job.odt;}else if(m[0]==='pl')pf.src={type:'plan',id:m[1],label:job.tache};}
   this.setState({pf:pf,screen:'punchform'});};
 Comp.prototype.openStopForm=function(){this.setState({sf:{km:''},screen:'stopform'});};
 /* Tâches demandées (ouvrage/bon) non encore cochées pour un site, aujourd'hui — sert à l'auto-validation
@@ -423,6 +423,9 @@ Comp.prototype.depunchVals=function(act){var self=this,e=act?this.etatDepunch(ac
     voir:function(){self.go('fiche');},demander:function(){self.demanderDeblocage();},demLbl:e.demande?'Vérifier la réponse du superviseur':'Demander un OK au superviseur'};};
 Comp.prototype.submitPunch=function(){var st=this.state,pf=st.pf,s=pf.siteId?siteById(pf.siteId):null,lieu=String(pf.lieu||'').trim()||(s?s.nom:'');
   if(!lieu){this.flash('Choisissez un site ou tapez un lieu');return;}
+  /* Bon de travail sans ODT (ex. visite récurrente) : le numéro de bon ou d'ODT est demandé au punch (Charles, 08/12/2026),
+     puis inscrit sur le bon. Un ODT n'est jamais inventé : c'est l'employé qui le tape. */
+  var odtSaisi=String(pf.odt||'').trim();if(pf.odtReq&&pf.src&&pf.src.type==='wo'&&!odtSaisi){this.flash('Entrez le numéro de bon ou d’ODT de ce bon de travail');return;}
   var km=String(pf.km||'').trim().replace(',','.');if(km&&(isNaN(parseFloat(km))||parseFloat(km)<0)){this.flash('Km départ invalide');return;}
   var now=new Date(),op={type:'start',id:'p'+now.getTime().toString(36)+Math.random().toString(36).slice(2,5),week:this.weekKey(),dayIdx:(now.getDay()+6)%7,date:iso(now),hhmm:hhmm(now),ts:now.getTime(),
     lieu:lieu,addr:s?s.addr:'',siteId:s?s.id:null,odt:String(pf.odt||'').trim(),detail:String(pf.detail||'').trim(),kmDep:km,pendingReason:isBureau(lieu)?'entrepot_bureau':null,
@@ -433,6 +436,8 @@ Comp.prototype.submitPunch=function(){var st=this.state,pf=st.pf,s=pf.siteId?sit
   var act=this.activeTask(this.viewDays());
   if(act&&this.fermerPunch(act,op))return;
   this.setState({screen:'today'});this.enqueueOp(op);this.captureGps(op);
+  if(pf.odtReq&&pf.src&&pf.src.type==='wo'&&odtSaisi){var wid=pf.src.id;this.enqueue({_t:'workorders',_m:'PATCH',_q:'id=eq.'+encodeURIComponent(wid),id:'odt-'+wid,body:{odt:odtSaisi,updated_at:new Date().toISOString()}});
+    (this.jobs||[]).forEach(function(j){if(j.id==='wo:'+wid)j.odt=odtSaisi;});}
   if(s)this.loadLast(s.id);this.flash('Punch démarré : '+lieu+' à '+op.hhmm);};
 Comp.prototype.submitStop=function(){var st=this.state,km=String(st.sf.km||'').trim().replace(',','.');if(km&&(isNaN(parseFloat(km))||parseFloat(km)<0)){this.flash('Km arrivée invalide');return;}
   var now=new Date(),op={type:'stop',id:'s'+now.getTime().toString(36)+Math.random().toString(36).slice(2,5),week:this.weekKey(),dayIdx:(now.getDay()+6)%7,hhmm:hhmm(now),kmArr:km};
@@ -791,7 +796,7 @@ Comp.prototype.vals=function(){
   var pfJobs=jobs.filter(function(j){return!j.isDone;}).map(function(j){var on=st.pf.src&&String(j.id).split(':')[1]===st.pf.src.id;return{nom:j.nom,h:j.h||'',bg:on?'var(--color-text)':'transparent',fg:on?'var(--color-bg)':'var(--color-text)',go:function(){self.openPunchForm(j);}};});
   var dpv=this.depunchVals(act);
   var pf={q:st.pf.q,onQ:function(e){self.setState({pf:Object.assign({},st.pf,{q:e.target.value})});},lieu:st.pf.lieu,onLieu:function(e){self.setState({pf:Object.assign({},st.pf,{lieu:e.target.value,siteId:null})});},
-    odt:st.pf.odt,onOdt:function(e){self.setState({pf:Object.assign({},st.pf,{odt:e.target.value})});},detail:st.pf.detail,onDetail:function(e){self.setState({pf:Object.assign({},st.pf,{detail:e.target.value})});},
+    odt:st.pf.odt,odtLbl:st.pf.odtReq?'N° de bon ou d’ODT (obligatoire)':'N° ODT (optionnel)',odtReqTxt:st.pf.odtReq?'Ce bon de travail n’a pas encore de numéro : entrez le numéro de bon ou d’ODT, il sera inscrit sur le bon.':'',onOdt:function(e){self.setState({pf:Object.assign({},st.pf,{odt:e.target.value})});},detail:st.pf.detail,onDetail:function(e){self.setState({pf:Object.assign({},st.pf,{detail:e.target.value})});},
     km:st.pf.km,onKm:function(e){self.setState({pf:Object.assign({},st.pf,{km:e.target.value})});},sites:pfSites,hasJobs:pfJobs.length>0,jobs:pfJobs,hasSource:!!st.pf.src,sourceLabel:st.pf.src?st.pf.src.label:'',
     willClose:!!act,closeTxt:act?(dpv.bloque?dpv.txt:'Le punch en cours « '+act.lieu+' » (depuis '+act.start+') sera terminé à '+hhmm(nw)+'.'+(dpv.txt?' '+dpv.txt:'')):'',
     bloque:dpv.bloque,voirTaches:dpv.voir,demanderOk:dpv.demander,demOkLbl:dpv.demLbl,hasSite:!!st.pf.siteId,siteNom:st.pf.siteId?(siteById(st.pf.siteId)||{}).nom:'',
