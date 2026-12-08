@@ -41,6 +41,7 @@ Comp.prototype.reglagesVals=function(){var self=this,admin=estAdmin(this.user.ro
     ['qr','Outils · QR : configuration','Emplacements, étiquettes et réglages des codes QR.','wrench',function(){self.go('outils',{outTab:'cfg'});},'outils.cfg'],
     ['points','Points de contrôle des inspections','Ce que le technicien vérifie à chaque visite, par type de bassin.','clipboard',function(){self.go('inspections',{inspView:'points'});},'fiche.points'],
     ['portail','Accès des clients au portail','Contacts clients, niveaux d’accès et codes QR des installations.','building',function(){self.go('inspections',{inspView:'acces'});},'fiche.acces'],
+    ['paie','Semaine des feuilles de temps','Du lundi au dimanche ou du dimanche au samedi : totaux, heures supplémentaires et export de la paie.','timer',function(){self.go('temps',{tempsTab:'paie'});},'temps.paie'],
     ['sauvegarde','Sauvegarde complète','Télécharger une copie de toutes les données (sans mot de passe ni prix).','download',function(){self.exportAll();},'menu.comptes']];
   var items=R.filter(function(r){return self.affOk(r[5]);}).map(function(r){return{id:r[0],nom:r[1],aide:r[2],ic:r[3],go:r[4]};});
   return{isReglages:true,reglages:items,reglagesVide:items.length?'':'Aucun autre réglage disponible pour ce profil.',reglagesNote:admin?'':'Certains réglages sont réservés aux administrateurs.'};};

@@ -375,22 +375,58 @@ function decTxt(h){return dec(h).toFixed(2).replace('.',',');}
 /* ═════════════ TEMPS : feuilles de temps de l'équipe (lecture ET gestion, comme SA Platform) ═════════════ */
 var DLF=['Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi','Dimanche'];
 function emptyDayFT(){return{status:'idle',tasks:[],saved:false,kmArr:'',stopFiles:[],del:[]};}
+/* ── Semaine de paie configurable (Temps · Paie › Paie, ou Configuration › Autres réglages) ──
+   Les feuilles restent rangées comme avant : feuilles_temps.week = le LUNDI, days[0..6] = lundi → dimanche (sa-terrain et
+   SA Platform inchangés). sa-admin assemble une « semaine de paie » de 7 jours à partir de n'importe quelle date :
+   this.ftw[clé] = lignes virtuelles (une par employé), days[i] = le jour clé+i, pris dans la bonne feuille stockée.
+   Avec une semaine du lundi, la clé est un lundi et tout est identique à avant. Réglage : ligne affichage_regles
+   « admin|reglage:paie », masques.debut_semaine = 0 (dimanche) ou 1 (lundi, par défaut). Aucune migration. */
+var PAIE_REG_ID='admin|reglage:paie';
+function paieJours(wk){var m=new Date(wk+'T12:00:00'),o=[];for(var i=0;i<7;i++){var d=addDays(m,i);o.push({date:iso(d),wk:iso(mondayOf(d)),idx:(d.getDay()+6)%7});}return o;}
+/* Index (0 = lundi … 6 = dimanche) du jour clé+i, pour DJ / DLF */
+function jw(wk,i){return(new Date(wk+'T12:00:00').getDay()+6+i)%7;}
+function paieLignes(J,raw){var by={},ordre=[];(raw||[]).forEach(function(r){if(!by[r.uid]){by[r.uid]={};ordre.push(r.uid);}by[r.uid][r.week]=r;});
+  if(J.every(function(j){return j.wk===J[0].wk;}))return(raw||[]).filter(function(r){return r.week===J[0].wk;});
+  return ordre.map(function(uid){var u=by[uid],un=u[J[J.length-1].wk]||u[J[0].wk],tot=0;
+    var days=J.map(function(j){var r=u[j.wk],d=r&&r.days&&r.days[j.idx];((d&&d.tasks)||[]).forEach(function(t){tot+=Number(t.hrs)||0;});return d||null;});
+    return Object.assign({},un,{id:uid+'_'+J[0].date,week:J[0].date,days:days,total_h:tot,virtuelle:true});});}
+function wkLabelP(m){if(m.getDay()===1)return wkLabel(m);var f=addDays(m,6);return 'Semaine '+isoWeek(addDays(m,(8-m.getDay())%7))+' · '+m.getDate()+' '+MOIS[m.getMonth()].slice(0,4)+'. au '+f.getDate()+' '+MOIS[f.getMonth()].slice(0,4)+'.';}
+Comp.prototype.paieDebut=function(){var r=(this.affRows?this.affRows():[]).filter(function(x){return x.id===PAIE_REG_ID;})[0],v=r&&r.masques&&r.masques.debut_semaine;return v===0?0:1;};
+Comp.prototype.paieWeekOf=function(d){var x=new Date(d);x.setHours(12,0,0,0);x.setDate(x.getDate()-((x.getDay()-this.paieDebut()+7)%7));return x;};
+/* Clé de la semaine de paie affichée (décalage tOff par défaut) */
+Comp.prototype.tWk=function(off){return iso(addDays(this.paieWeekOf(new Date()),7*(off==null?this.state.tOff:off)));};
+/* Index du jour d'aujourd'hui dans la semaine de paie */
+Comp.prototype.paieIdx=function(d){return((d||new Date()).getDay()-this.paieDebut()+7)%7;};
+Comp.prototype.setPaieDebut=function(v){var self=this;if(v===this.paieDebut()||this._paieBusy)return;var now=new Date().toISOString();
+  var row={id:PAIE_REG_ID,app:'admin',cible:'reglage:paie',masques:{debut_semaine:v},updated_by:this.user.id,updated_at:now};this._paieBusy=true;this.update();
+  rest('POST','affichage_regles',row,'resolution=merge-duplicates,return=minimal').then(function(){self._paieBusy=false;
+    self.affSet(self.affRows().filter(function(r){return r.id!==PAIE_REG_ID;}).concat([row]));self.ftw={};self._ftwL={};self.envois={};
+    auditT(self,'MODIFICATION','affichage_regles',PAIE_REG_ID,{debut_semaine:v});
+    self.setState({tOff:0,sOff:0,paieSel:{},eDay:null});self.flash('Semaine de paie : '+(v===0?'du dimanche au samedi':'du lundi au dimanche')+' — pour toute l’équipe');})
+  .catch(function(e){self._paieBusy=false;self.update();self.flash('Échec — rien n’a été modifié : '+netMsg(e));});};
 function sigT(t){return(t.start||'')+'|'+(t.lieu||'');}
 /* Journal d'audit (Loi 25) : même table et même forme que SA Platform ; l'échec n'empêche jamais la correction. */
 Comp.prototype.audit=function(action,rid,details){fetch(SB+'/rest/v1/audit_log',{method:'POST',headers:Object.assign({'Content-Type':'application/json',Prefer:'return=minimal'},H),
   body:JSON.stringify({acteur:this.user.id,acteur_nom:(this.user.prenom+' '+this.user.nom).trim(),action:action,ressource:'feuilles_temps',ressource_id:rid,details:details||null,appareil:'sa-admin'})}).catch(function(){});};
 /* Feuilles d'une semaine, chargées à la demande (toutes les semaines sont accessibles, pas seulement les 8 dernières). */
 Comp.prototype.loadWeekFT=function(wk,force){var self=this;if(!force&&this.ftw[wk]&&this.ftw[wk]!=='err')return Promise.resolve();if(this._ftwL[wk])return this._ftwL[wk];
-  var p=Promise.all([get('feuilles_temps?week=eq.'+wk+'&select=*'),soft('feuilles_temps_envois?semaine=eq.'+wk+'&select=*',[])]).then(function(r){self.ftw[wk]=r[0];self.envois[wk]=r[1];delete self._ftwL[wk];self.update();})
+  var J=paieJours(wk),ws=[];J.forEach(function(j){if(ws.indexOf(j.wk)<0)ws.push(j.wk);});
+  var p=Promise.all([get('feuilles_temps?week='+(ws.length>1?'in.('+ws.join(',')+')':'eq.'+ws[0])+'&select=*'),soft('feuilles_temps_envois?semaine=eq.'+wk+'&select=*',[])]).then(function(r){self.ftw[wk]=paieLignes(J,r[0]);self.envois[wk]=r[1];delete self._ftwL[wk];self.update();})
     .catch(function(e){self.ftw[wk]='err';self.ftwErr=netMsg(e);delete self._ftwL[wk];self.update();});
   this._ftwL[wk]=p;return p;};
 Comp.prototype.names=function(){var n={};(this.D?this.D.comptes:[]).forEach(function(c){n[c.id]=(c.prenom+' '+c.nom).trim();});return n;};
 /* Écrit une feuille (création si l'employé n'en a pas encore cette semaine), puis rafraîchit la semaine et le tableau de bord. */
-Comp.prototype.editFT=function(uid,wk,fn,okMsg,audit){var self=this;
+/* Écrit la semaine de paie « wk » d'un employé : fn reçoit les 7 jours de la semaine de paie. Chaque feuille stockée (semaine du lundi)
+   touchée est écrite à part (création si absente) ; di = un seul jour → une seule feuille. */
+Comp.prototype.editFT=function(uid,wk,fn,okMsg,audit,di){var self=this,J=paieJours(wk),ws=[];J.forEach(function(j,i){if((di==null||i===di)&&ws.indexOf(j.wk)<0)ws.push(j.wk);});
   var nm=this.names()[uid]||uid,cp=(this.D.comptes||[]).filter(function(c){return c.id===uid;})[0]||{};
-  return get('feuilles_temps?id=eq.'+encodeURIComponent(uid+'_'+wk)+'&select=id').then(function(r){if(r.length)return;var d=[];for(var i=0;i<7;i++)d.push(emptyDayFT());var now=new Date().toISOString();
-      return rest('POST','feuilles_temps',{id:uid+'_'+wk,uid:uid,emp:nm,email:cp.email||'',week:wk,days:d,total_h:0,saved_at:now,updated_at:now},'resolution=ignore-duplicates,return=minimal');})
-    .then(function(){return self.writeFT(uid,wk,function(days){while(days.length<7)days.push(emptyDayFT());return fn(days);});})
+  var cur=(Array.isArray(this.ftw[wk])?this.ftw[wk]:[]).filter(function(r){return r.uid===uid;})[0];
+  var creer=function(w){return get('feuilles_temps?id=eq.'+encodeURIComponent(uid+'_'+w)+'&select=id').then(function(r){if(r.length)return;var d=[];for(var i=0;i<7;i++)d.push(emptyDayFT());var now=new Date().toISOString();
+      return rest('POST','feuilles_temps',{id:uid+'_'+w,uid:uid,emp:nm,email:cp.email||'',week:w,days:d,total_h:0,saved_at:now,updated_at:now},'resolution=ignore-duplicates,return=minimal');});};
+  var ecrire=function(w){return self.writeFT(uid,w,function(days){while(days.length<7)days.push(emptyDayFT());
+      var v=J.map(function(j,i){return j.wk===w?days[j.idx]:JSON.parse(JSON.stringify((cur&&cur.days&&cur.days[i])||emptyDayFT()));});
+      v=fn(v)||v;J.forEach(function(j,i){if(j.wk===w)days[j.idx]=v[i];});return days;});};
+  return ws.reduce(function(p,w){return p.then(function(){return creer(w);}).then(function(){return ecrire(w);});},Promise.resolve())
     .then(function(){if(audit)self.audit(audit[0],uid+'_'+wk,audit[1]);self.flash(okMsg);return Promise.all([self.loadWeekFT(wk,true),self.load()]);}).then(function(){self.update();})
     .catch(function(e){self.flash('Échec — rien n’a été modifié : '+netMsg(e));});};
 function dayStatus(d){d.status=(d.tasks||[]).some(function(t){return t.active;})?'running':((d.tasks||[]).length?'done':'idle');}
@@ -410,14 +446,14 @@ Comp.prototype.savePunch=function(){var self=this,h=this.state.hj,p=this.state.h
       t.k=Date.now().toString(36)+Math.random().toString(36).slice(2,6);t.k0=sigT(t);t.mod=Date.now();d.tasks.push(t);d.tasks.sort(function(a,b){return(a.start||'').localeCompare(b.start||'');});}
     else{t=findT(d,p);if(!t)throw new Error('punch introuvable — la feuille a changé');marquerModif(t);t.lieu=lieu;t.start=st;t.detail=String(p.detail||'').trim();t.odt=String(p.odt||'').trim();
       if(en){t.end=en;t.active=false;}if(t.end&&!t.active)t.hrs=hrsFrom(t.start,t.end);t.pendingValidation=false;t.autoClosed=false;t.correctedBy=who;t.correctedAt=now;}
-    dayStatus(d);return days;},p.i<0?'Punch ajouté':'Punch corrigé',['MODIFICATION',{action:p.i<0?'ajout_punch':'correction_punch',jour:h.di,lieu:lieu,debut:st,fin:en}]);};
+    dayStatus(d);return days;},p.i<0?'Punch ajouté':'Punch corrigé',['MODIFICATION',{action:p.i<0?'ajout_punch':'correction_punch',jour:h.di,lieu:lieu,debut:st,fin:en}],h.di);};
 Comp.prototype.delPunch=function(){var h=this.state.hj,p=this.state.hp;if(!h||!p||p.i<0)return;if(!p.confirm){this.setState({hp:Object.assign({},p,{confirm:true})});return;}
   this.setState({hp:null});
   this.editFT(h.uid,h.wk,function(days){var d=days[h.di];var t=d&&findT(d,p);if(!t)throw new Error('punch introuvable — la feuille a changé');
-    d.del=d.del||[];d.del.push({k:t.k||'',sig:sigT(t),at:Date.now()});d.tasks=d.tasks.filter(function(x){return x!==t;});dayStatus(d);return days;},'Punch supprimé',['SUPPRESSION',{action:'suppression_punch',jour:h.di,lieu:p.lieu,debut:p.start}]);};
+    d.del=d.del||[];d.del.push({k:t.k||'',sig:sigT(t),at:Date.now()});d.tasks=d.tasks.filter(function(x){return x!==t;});dayStatus(d);return days;},'Punch supprimé',['SUPPRESSION',{action:'suppression_punch',jour:h.di,lieu:p.lieu,debut:p.start}],h.di);};
 Comp.prototype.approve=function(uid,wk,di){var who=this.user.id,now=new Date().toISOString(),n=0;
   this.editFT(uid,wk,function(days){days.forEach(function(d,i){if(di!=null&&i!==di)return;(d.tasks||[]).forEach(function(t){if(t.active)return;marquerModif(t);t.approuve=true;t.approuvePar=who;t.approuveLe=now;n++;});});return days;},
-    di==null?'Semaine approuvée':'Journée approuvée',['MODIFICATION',{action:di==null?'approbation_semaine':'approbation',jour:di}]);};
+    di==null?'Semaine approuvée':'Journée approuvée',['MODIFICATION',{action:di==null?'approbation_semaine':'approbation',jour:di}],di);};
 
 /* Agrégation d'une semaine — mêmes règles que SA Platform : heures des punchs terminés ; 40 h régulières, le reste en supplémentaire ;
    feuille « synthèse » = punchs d'un même jour sur un même job (lieu + ODT) regroupés en une ligne. */
@@ -439,7 +475,7 @@ Comp.prototype.paieSel=function(wk,data){var s=this.state.paieSel[wk];if(!s){s={
    La feuille Projets fait la correspondance lieu saisi → projet (le site reconnu dans sa-admin, sinon le lieu tel quel) ;
    la modifier dans Excel regroupe autrement toutes les autres feuilles (formules). Les valeurs déjà calculées sont écrites
    avec les formules, pour un aperçu juste même sans recalcul. */
-Comp.prototype.exportPaie=function(only){var self=this,wk=iso(addDays(mondayOf(new Date()),7*this.state.tOff)),data=this.weekData(wk),sel=this.paieSel(wk,data),emps=data.filter(function(e){return(only?e.id===only:sel[e.id])&&e.any;});
+Comp.prototype.exportPaie=function(only){var self=this,wk=this.tWk(),data=this.weekData(wk),sel=this.paieSel(wk,data),emps=data.filter(function(e){return(only?e.id===only:sel[e.id])&&e.any;});
   if(!emps.length){this.flash('Sélectionnez au moins un employé qui a des heures');return;}
   var S=XLS.ix,c=function(v,s){return{v:v,s:S[s]};},mon=new Date(wk+'T12:00:00'),fin=addDays(mon,6),titre='Feuilles de temps — semaine du '+fdate(wk)+' au '+fdate(iso(fin)),sem='semaine du '+fdate(wk)+' au '+fdate(iso(fin));
   var nE=emps.length,nm=xlSheetNames(['Sommaire','Heures par projet'].concat(emps.map(function(e){return e.nom;}),['Journal des punchs','Projets'])),eN=nm.slice(2,2+nE);
@@ -451,12 +487,12 @@ Comp.prototype.exportPaie=function(only){var self=this,wk=iso(addDays(mondayOf(n
   var put=function(rows,ri,ci,cell){(rows[ri]=rows[ri]||[])[ci]=cell;};
   // ---- une feuille par employé
   var perE=emps.map(function(e,ei){var r=[[c(e.nom+' — '+titre,'titreC')],[],['Jour','Date','Lieu / site','ODT','Détail','Début','Fin','Heures','Punchs','Note','Projet'].map(function(h){return c(h,'th');})],lines=[];
-    for(var i=0;i<7;i++){var ls=grouperJour(e.punchs.filter(function(p){return p.di===i;}));if(!ls.length)continue;var d=iso(addDays(mon,i)),hr=[c(DLF[i]+' — '+d,'jourH')];for(var k=1;k<11;k++)hr.push(c('','jourH'));r.push(hr);var first=r.length+1;
+    for(var i=0;i<7;i++){var ls=grouperJour(e.punchs.filter(function(p){return p.di===i;}));if(!ls.length)continue;var d=iso(addDays(mon,i)),hr=[c(DLF[jw(wk,i)]+' — '+d,'jourH')];for(var k=1;k<11;k++)hr.push(c('','jourH'));r.push(hr);var first=r.length+1;
       ls.forEach(function(l){var rn=r.length+1,pj=projet(l.lieu,l.site),h=dec(l.h);lines.push({lieu:l.lieu,projet:pj,h:h});
-        r.push([c(DLF[i],'txt'),c(d,'txt'),c(l.lieu,'txt'),c(l.odt,'txt'),c(l.detail,'txt'),c(l.debut,'txt'),c(l.act?'en cours':l.fin,'txt'),c(h,'num'),c(l.nb,'int'),c([l.av?'à valider':'',l.act?'punch en cours':''].filter(Boolean).join(', '),'txt'),
+        r.push([c(DLF[jw(wk,i)],'txt'),c(d,'txt'),c(l.lieu,'txt'),c(l.odt,'txt'),c(l.detail,'txt'),c(l.debut,'txt'),c(l.act?'en cours':l.fin,'txt'),c(h,'num'),c(l.nb,'int'),c([l.av?'à valider':'',l.act?'punch en cours':''].filter(Boolean).join(', '),'txt'),
           {f:'IFERROR(INDEX(Projets!$B:$B,MATCH(C'+rn+',Projets!$A:$A,0)),C'+rn+')',v:pj}]);});
       var last=r.length,sh=dec(ls.reduce(function(t,l){return t+dec(l.h);},0)),sn=ls.reduce(function(t,l){return t+l.nb;},0);
-      r.push([c('Sous-total '+DLF[i],'stA'),c('','st'),c('','st'),c('','st'),c('','st'),c('','st'),c('','st'),{f:'SUM(H'+first+':H'+last+')',v:sh,s:S.stH},{f:'SUM(I'+first+':I'+last+')',v:sn,s:S.stI},c('','st'),c('','st')]);r.push([]);}
+      r.push([c('Sous-total '+DLF[jw(wk,i)],'stA'),c('','st'),c('','st'),c('','st'),c('','st'),c('','st'),c('','st'),{f:'SUM(H'+first+':H'+last+')',v:sh,s:S.stH},{f:'SUM(I'+first+':I'+last+')',v:sn,s:S.stI},c('','st'),c('','st')]);r.push([]);}
     var T=r.length+1,E=T-1,somL=dec(lines.reduce(function(t,l){return t+l.h;},0)),k5=function(a,h,sa,sh,sr){var x=[c(a,sa)];for(var q=1;q<11;q++)x.push(c('',q>=8?(sr||sa):sa));x[7]=h;return x;};
     r.push(k5('Total (officiel, export)',c(dec(e.total),'kH'),'kA'));r[T-1][8]={f:'SUMIFS($I$4:$I$'+E+',$A$4:$A$'+E+',"Sous-total*")',v:e.nbPunchs,s:S.kI};
     r.push(k5('Régulières',c(dec(e.reg),'kHb'),'k'));r.push(k5('Supplémentaires',c(dec(e.supp),'kHb'),'k'));
@@ -475,7 +511,7 @@ Comp.prototype.exportPaie=function(only){var self=this,wk=iso(addDays(mondayOf(n
   var j=[[c('Journal des punchs — '+sem,'titre')],['Employé','Jour','Date','Début','Fin','Heures','Lieu','ODT','Détail','Approuvé','Projet'].map(function(h){return c(h,'th');})];
   emps.forEach(function(e,ei){var band=-1,prevD=-1;e.punchs.forEach(function(p,pi){var newD=p.di!==prevD;if(newD){band=(band+1)%2;prevD=p.di;}
     var edge=!ei&&!pi?0:(!pi?2:(newD?1:0)),st=function(k){return S['j'+band+edge+k];},rn=j.length+1,pj=projet(p.lieu,p.site);
-    j.push([{v:e.nom,s:st('t')},{v:DLF[p.di],s:st(newD?'b':'t')},{v:iso(addDays(mon,p.di)),s:st(newD?'b':'t')},{v:p.start,s:st('t')},{v:p.act?'en cours':p.end,s:st('t')},{v:dec(p.hrs),s:st('n')},{v:p.lieu,s:st('t')},{v:p.odt,s:st('t')},{v:p.detail,s:st('t')},{v:p.ap?'oui':'',s:st('t')},
+    j.push([{v:e.nom,s:st('t')},{v:DLF[jw(wk,p.di)],s:st(newD?'b':'t')},{v:iso(addDays(mon,p.di)),s:st(newD?'b':'t')},{v:p.start,s:st('t')},{v:p.act?'en cours':p.end,s:st('t')},{v:dec(p.hrs),s:st('n')},{v:p.lieu,s:st('t')},{v:p.odt,s:st('t')},{v:p.detail,s:st('t')},{v:p.ap?'oui':'',s:st('t')},
       {f:'IFERROR(INDEX(Projets!$B:$B,MATCH(G'+rn+',Projets!$A:$A,0)),G'+rn+')',v:pj,s:st('t')}]);});});
   // ---- Projets : correspondance modifiable (colonne B en bleu = à ajuster au besoin)
   var lv=lOrd.map(function(k){return lieux[k];}).sort(function(a,b){return byFr(a.projet,b.projet)||byFr(a.lieu,b.lieu);}),nL=lv.length;
@@ -509,7 +545,7 @@ Comp.prototype.exportPaie=function(only){var self=this,wk=iso(addDays(mondayOf(n
     .concat(perE,[{name:nm[2+nE],widths:[24,10,11,7,9,8,32,10,30,9,30.91],rows:j,freeze:2,heights:{1:43.5},logo:true},{name:nm[3+nE],widths:[47.27,36.36],rows:pr,freeze:4,heights:{1:43.5},logo:true}]);
   saveBlob(xlsxBlob(sheets),'SoucyAquatik_Feuilles_de_temps_'+wk+'.xlsx');this.audit('EXPORT',wk,{action:'sortie_feuilles_temps',format:'xlsx',employes:emps.map(function(e){return e.id;})});
   this.flash('Fichier Excel téléchargé — '+emps.length+' employé(s)');};
-Comp.prototype.markSent=function(methode,only){var self=this,wk=iso(addDays(mondayOf(new Date()),7*this.state.tOff)),data=this.weekData(wk),sel=this.paieSel(wk,data),emps=data.filter(function(e){return(only?e.id===only:sel[e.id])&&e.any;}),now=new Date().toISOString();
+Comp.prototype.markSent=function(methode,only){var self=this,wk=this.tWk(),data=this.weekData(wk),sel=this.paieSel(wk,data),emps=data.filter(function(e){return(only?e.id===only:sel[e.id])&&e.any;}),now=new Date().toISOString();
   if(!emps.length){this.flash('Sélectionnez au moins un employé');return;}
   rest('POST','feuilles_temps_envois',emps.map(function(e){return{id:e.id+'_'+wk,uid:e.id,emp:e.nom,semaine:wk,email:e.email,methode:methode||'sa-admin',punchs:e.nbPunchs,heures:dec(e.total),par:self.user.id,le:now,updated_at:now};}),'resolution=merge-duplicates,return=minimal')
     .then(function(){self.flash(emps.length+' feuille(s) marquée(s) envoyée(s) à la paie');return self.loadWeekFT(wk,true);}).catch(function(e){self.flash('Échec : '+netMsg(e));});};
@@ -517,25 +553,25 @@ Comp.prototype.markSent=function(methode,only){var self=this,wk=iso(addDays(mond
    (Outlook, Mail…) avec un message prêt ; le fichier Excel vient d'être téléchargé, il reste à le joindre. */
 function mailto(to,sujet,corps){var u='mailto:'+encodeURIComponent(to||'').replace(/%40/g,'@')+'?subject='+encodeURIComponent(sujet)+'&body='+encodeURIComponent(corps);if(window.__openMail)return window.__openMail(u);/* point d'observation pour les tests */if(window.SAGarde)SAGarde.ignorer();try{window.location.href=u;}catch(e){window.open(u,'_blank');}}
 function emailPaie(){try{return localStorage.getItem('sa_admin_email_paie')||'';}catch(e){return '';}}
-Comp.prototype.mailPaie=function(only){var wk=iso(addDays(mondayOf(new Date()),7*this.state.tOff)),data=this.weekData(wk),sel=this.paieSel(wk,data),emps=data.filter(function(e){return(only?e.id===only:sel[e.id])&&e.any;});
+Comp.prototype.mailPaie=function(only){var wk=this.tWk(),data=this.weekData(wk),sel=this.paieSel(wk,data),emps=data.filter(function(e){return(only?e.id===only:sel[e.id])&&e.any;});
   if(!emps.length){this.flash('Sélectionnez au moins un employé');return;}var fin=iso(addDays(new Date(wk+'T12:00:00'),6)),tt=0;
   var b='Bonjour,\n\nVoici les feuilles de temps de la semaine du '+wk+' au '+fin+'.\n\n';
   emps.forEach(function(e){tt+=e.total;b+='• '+e.nom+' : '+decTxt(e.total)+' h (régulières '+decTxt(e.reg)+(e.supp>0?', supplémentaires '+decTxt(e.supp):'')+')'+(e.enCours?' — punch encore en cours':'')+(e.nbAV?' — '+e.nbAV+' punch(s) à valider':'')+'\n';});
   b+='\nTotal de l’équipe : '+decTxt(tt)+' h\n\nLe détail complet est dans le fichier Excel joint.\n\nMerci.';
   this.exportPaie(only);mailto(this.state.emailPaie!=null?this.state.emailPaie:emailPaie(),(only?'Feuille de temps — '+emps[0].nom+' — ':'Feuilles de temps — ')+'semaine du '+wk,b);this.markSent('courriel',only);};
-Comp.prototype.mailEmp=function(id){var wk=iso(addDays(mondayOf(new Date()),7*this.state.tOff)),e=this.weekData(wk).filter(function(x){return x.id===id;})[0];if(!e)return;
+Comp.prototype.mailEmp=function(id){var wk=this.tWk(),e=this.weekData(wk).filter(function(x){return x.id===id;})[0];if(!e)return;
   if(!e.email)this.flash('Aucun courriel dans le compte de '+e.nom+' — ajoutez-le dans Comptes (le message s’ouvre quand même)');var mon=new Date(wk+'T12:00:00');
   var b='Bonjour '+e.nom.split(' ')[0]+',\n\nVoici ta feuille de temps pour la semaine du '+wk+' au '+iso(addDays(mon,6))+'.\n\nTotal : '+decTxt(e.total)+' h (régulières '+decTxt(e.reg)+(e.supp>0?', supplémentaires '+decTxt(e.supp):'')+')\n';
-  for(var i=0;i<7;i++){var ps=e.punchs.filter(function(p){return p.di===i;});if(!ps.length)continue;b+='\n'+DLF[i]+' '+iso(addDays(mon,i))+'\n';
+  for(var i=0;i<7;i++){var ps=e.punchs.filter(function(p){return p.di===i;});if(!ps.length)continue;b+='\n'+DLF[jw(wk,i)]+' '+iso(addDays(mon,i))+'\n';
     grouperJour(ps).forEach(function(l){b+='   • '+l.lieu+(l.odt?' ['+l.odt+']':'')+' : '+l.debut+' → '+(l.act?'en cours':l.fin)+' = '+decTxt(l.h)+' h\n';});}
   b+='\nSi quelque chose ne correspond pas, dis-le-moi avant l’envoi à la paie.\n\nMerci.';
   mailto(e.email,'Ta feuille de temps — semaine du '+wk,b);auditT(this,'EXPORT','feuilles_temps',e.id+'_'+wk,{action:'courriel_employe'});};
-Comp.prototype.printPaie=function(only){var wk=iso(addDays(mondayOf(new Date()),7*this.state.tOff)),data=this.weekData(wk),sel=this.paieSel(wk,data),emps=data.filter(function(e){return(only?e.id===only:sel[e.id])&&e.any;}),mon=new Date(wk+'T12:00:00');
+Comp.prototype.printPaie=function(only){var wk=this.tWk(),data=this.weekData(wk),sel=this.paieSel(wk,data),emps=data.filter(function(e){return(only?e.id===only:sel[e.id])&&e.any;}),mon=new Date(wk+'T12:00:00');
   if(!emps.length){this.flash('Sélectionnez au moins un employé');return;}
   var E=function(s){return String(s==null?'':s).replace(/[&<>]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;'}[c];});};
   var h='<!doctype html><meta charset="utf-8"><title>Feuilles de temps '+wk+'</title><style>body{font:12px Arial,sans-serif;margin:18px}h2{margin:0 0 4px;font-size:17px}table{border-collapse:collapse;width:100%;margin:6px 0 4px}td,th{border:1px solid #bbb;padding:3px 6px;text-align:left}th{background:#e8f2fb}.n{text-align:right}section{page-break-after:always}.s{margin-top:26px;display:flex;gap:40px}.s div{border-top:1px solid #555;flex:1;padding-top:3px;font-size:10px}</style>';
   emps.forEach(function(e){h+='<section><h2>'+E(e.nom)+'</h2><div>Semaine du '+fdate(wk)+' au '+fdate(iso(addDays(mon,6)))+' · Total '+decTxt(e.total)+' h (régulières '+decTxt(e.reg)+' · supplémentaires '+decTxt(e.supp)+')</div><table><tr><th>Jour</th><th>Lieu</th><th>ODT</th><th>Début</th><th>Fin</th><th class="n">Heures</th></tr>';
-    for(var i=0;i<7;i++)grouperJour(e.punchs.filter(function(p){return p.di===i;})).forEach(function(l){h+='<tr><td>'+DLF[i]+' '+addDays(mon,i).getDate()+'</td><td>'+E(l.lieu)+'</td><td>'+E(l.odt)+'</td><td>'+E(l.debut)+'</td><td>'+(l.act?'en cours':E(l.fin))+'</td><td class="n">'+decTxt(l.h)+'</td></tr>';});
+    for(var i=0;i<7;i++)grouperJour(e.punchs.filter(function(p){return p.di===i;})).forEach(function(l){h+='<tr><td>'+DLF[jw(wk,i)]+' '+addDays(mon,i).getDate()+'</td><td>'+E(l.lieu)+'</td><td>'+E(l.odt)+'</td><td>'+E(l.debut)+'</td><td>'+(l.act?'en cours':E(l.fin))+'</td><td class="n">'+decTxt(l.h)+'</td></tr>';});
     h+='</table><div class="s"><div>Signature de l’employé</div><div>Signature du superviseur</div></div></section>';});
   var w=window.open('','_blank');if(!w){this.flash('Fenêtre bloquée — autorisez les fenêtres pour imprimer');return;}w.document.write(h+'<script>(function(){var go=function(){setTimeout(function(){print();},300);},F=document.fonts,im=[].slice.call(document.images).map(function(i){return i.complete?0:new Promise(function(r){i.onload=i.onerror=r;});});Promise.race([Promise.all([F?Promise.all([].slice.call(F).map(function(f){return f.load().catch(function(){});})):0].concat(im)),new Promise(function(r){setTimeout(r,4000);})]).then(go,go);})()<\/script>');w.document.close();};
 /* Rapport d'équipe — même format que SA Platform (« Copier pour Claude ») : une ligne par punch, données brutes, totaux,
@@ -555,7 +591,7 @@ Comp.prototype.teamReport=function(wk,prompt){var self=this,D=this.D,data=this.w
     'Note: aucune interprétation faite ici — lieu/adresse/durée/km bruts, tels que saisis par les employés. Notes et photos de chantier exclues.','','── PUNCHS (une ligne par tâche) ──','Employé | Jour | Début | Fin | Durée | Lieu | Adresse | ODT | Détail | Km');
   data.forEach(function(e){var row=by[e.id];for(var i=0;i<7;i++){((row&&row.days&&row.days[i]&&row.days[i].tasks)||[]).forEach(function(t){var act=!!(t.active||!t.end);
     var km=(t.kmDep&&t.kmArr)?Math.round(Math.abs(parseFloat(t.kmArr)-parseFloat(t.kmDep))):'';
-    L.push([e.nom,DLF[i],t.start||'',act?'(en cours)':(t.end||''),fmtH(act?0:(Number(t.hrs)||0)),t.lieu||'—',t.addr||'',t.odt||'',t.detail||'',km].join(' | '));});}});
+    L.push([e.nom,DLF[jw(wk,i)],t.start||'',act?'(en cours)':(t.end||''),fmtH(act?0:(Number(t.hrs)||0)),t.lieu||'—',t.addr||'',t.odt||'',t.detail||'',km].join(' | '));});}});
   L.push('','── TOTAUX PAR EMPLOYÉ ──');var tt=0,tr=0,ts=0,tp=0;
   data.forEach(function(e){var ph=prevTot(e.id);tt+=e.total;tr+=e.reg;ts+=e.supp;tp+=ph;L.push(e.nom+' | Total: '+fmtH(e.total)+' | Régulier: '+fmtH(e.reg)+' | Supp: '+fmtH(e.supp)+' | Punchs: '+e.nbPunchs+(e.nbAV?' | À valider: '+e.nbAV:'')+' | Sem. préc. ('+fdate(prev)+'): '+(prevRows?fmtH(ph):'non chargée'));});
   L.push('','── TOTAL ÉQUIPE ──','Total: '+fmtH(tt)+' | Régulier: '+fmtH(tr)+' | Supplémentaire: '+fmtH(ts)+' (ratio '+(tt>0?(ts/tt*100).toFixed(1):'0')+'%)');
@@ -1915,14 +1951,14 @@ Comp.prototype.portalVals=function(){var self=this,st=this.state,D=this.D,now=ne
 /* Temps · « Par employé » : la feuille d'UN employé, avec tout le détail des punchs (notes, mesures, pièces, GPS, lien au travail)
    et toutes les actions de publication pour lui seul (imprimer, Excel, courriel, envoyée à la paie, approuver). */
 var BP=[['cl','Chlore libre','ppm'],['ph','pH',''],['alc','Alcalinité','ppm'],['temp','Temp.','°C']];
-Comp.prototype.empVals=function(){var self=this,st=this.state,D=this.D;if(!D)return{};var tMon=addDays(mondayOf(new Date()),7*st.tOff),wk=iso(tMon),today=iso(new Date()),yest=iso(addDays(new Date(),-1));
+Comp.prototype.empVals=function(){var self=this,st=this.state,D=this.D;if(!D)return{};var tMon=addDays(this.paieWeekOf(new Date()),7*st.tOff),wk=iso(tMon),today=iso(new Date()),yest=iso(addDays(new Date(),-1));
   var emps=D.comptes.filter(function(c){return (estTravailleur(c.role)||(D.actifsPunch||{})[c.id])&&D.statut[c.id]!=='inactif';}).sort(triPersonne);
   var uid=st.eUid&&emps.some(function(c){return c.id===st.eUid;})?st.eUid:(emps[0]&&emps[0].id);
   var rows=Array.isArray(this.ftw[wk])?this.ftw[wk]:null,row=rows&&rows.filter(function(r){return r.uid===uid;})[0],e=rows?this.weekData(wk).filter(function(x){return x.id===uid;})[0]:null;
   var nm=this.names(),eDay=st.eDay==null?null:st.eDay,siteBy=function(l){return D.sites.filter(function(s){return norm(s.nom)===norm(l);})[0];};
   var days=[];for(var i=0;i<7;i++){(function(i){if(eDay!=null&&eDay!==i)return;var d=row&&row.days&&row.days[i],ts=(d&&d.tasks)||[],dd=addDays(tMon,i),date=iso(dd);
     var tot=ts.reduce(function(s,t){return s+(t.active||!t.end?0:(Number(t.hrs)||0));},0);
-    days.push({jour:DLF[i]+' '+dd.getDate()+' '+MOIS[dd.getMonth()]+(date===today?' — aujourd’hui':(date===yest?' — hier':'')),tot:ts.length?fmtH(tot):'',none:!ts.length,
+    days.push({jour:DLF[jw(wk,i)]+' '+dd.getDate()+' '+MOIS[dd.getMonth()]+(date===today?' — aujourd’hui':(date===yest?' — hier':'')),tot:ts.length?fmtH(tot):'',none:!ts.length,
       add:function(){self.openDay(uid,wk,i);self.newPunch();},canApprove:ts.some(function(t){return!t.approuve&&!(t.active||!t.end);}),approve:function(){self.approve(uid,wk,i);},
       punchs:ts.map(function(t,ti){var act=!!(t.active||!t.end),b=(t.bassins||[]).filter(function(x){return x;}),s=siteBy(t.lieu);
         var mes=b.map(function(x){var v=BP.filter(function(p){return x[p[0]]!=null&&x[p[0]]!=='';}).map(function(p){return p[1]+' '+x[p[0]]+(p[2]?' '+p[2]:'');});return v.length?(x.bassin||'Bassin')+' : '+v.join(' · '):'';}).filter(Boolean);
@@ -1937,8 +1973,8 @@ Comp.prototype.empVals=function(){var self=this,st=this.state,D=this.D;if(!D)ret
           edit:function(){self.openDay(uid,wk,i);self.editPunch(ti);},
           odtNew:function(){self.openFE('wo',null,{site:s?s.id:null,client:s?null:t.lieu,tech:uid,debut:today});}};})});})(i);}
   var chips=[{l:'Toute la semaine',on:eDay==null,go:function(){self.setState({eDay:null});}}];
-  for(var j=0;j<7;j++)(function(j){chips.push({l:DJ[j]+' '+addDays(tMon,j).getDate(),on:eDay===j,go:function(){self.setState({eDay:j});}});})(j);
-  var jump=function(dt){var off=Math.round((mondayOf(dt)-mondayOf(new Date()))/(7*864e5));self.setState({tOff:off,eDay:(dt.getDay()+6)%7});};
+  for(var j=0;j<7;j++)(function(j){chips.push({l:DJ[jw(wk,j)]+' '+addDays(tMon,j).getDate(),on:eDay===j,go:function(){self.setState({eDay:j});}});})(j);
+  var jump=function(dt){var off=Math.round((self.paieWeekOf(dt)-self.paieWeekOf(new Date()))/(7*864e5));self.setState({tOff:off,eDay:self.paieIdx(dt)});};
   var env=e&&e.envoi;
   return{isEmpTab:st.tempsTab==='employe',eEmps:emps.map(function(c){return{v:c.id,l:(c.prenom+' '+c.nom).trim(),sel:c.id===uid};}),onEUid:function(ev){self.setState({eUid:ev.target.value});},
     eChips:chips.map(function(c){return Object.assign({label:c.l,go:c.go},segS(c.on));}),eToday:function(){jump(new Date());},eYest:function(){jump(addDays(new Date(),-1));},
@@ -1946,7 +1982,7 @@ Comp.prototype.empVals=function(){var self=this,st=this.state,D=this.D;if(!D)ret
     eSum:e?[{l:'Total',v:fmtH(e.total)},{l:'Régulières',v:fmtH(e.reg)},{l:'Supplémentaires',v:e.supp>0?fmtH(e.supp):'—'},{l:'Punchs',v:String(e.nbPunchs)},{l:'À valider',v:e.nbAV?String(e.nbAV):'—'}]:[],
     eEtat:e?(e.enCours?'Punch en cours — semaine pas terminée':(env?'Envoyée à la paie le '+fdate(env.le)+(env.methode?' ('+env.methode+')':''):(e.approuvee?'Semaine approuvée':(e.any?'Pas encore approuvée':'Aucun punch cette semaine')))):'',
     ePrint:function(){self.printPaie(uid);},eXlsx:function(){self.exportPaie(uid);},eMailEmp:function(){self.mailEmp(uid);},eMailPaie:function(){self.mailPaie(uid);},eSent:function(){self.markSent('sa-admin',uid);},
-    eCanApprove:!!(e&&e.any&&!e.approuvee&&!e.enCours),eApprove:function(){self.approve(uid,wk,null);},eAdd:function(){self.openDay(uid,wk,eDay!=null?eDay:(new Date().getDay()+6)%7);self.newPunch();},
+    eCanApprove:!!(e&&e.any&&!e.approuvee&&!e.enCours),eApprove:function(){self.approve(uid,wk,null);},eAdd:function(){self.openDay(uid,wk,eDay!=null?eDay:self.paieIdx());self.newPunch();},
     eOdt:function(){self.openFE('wo',null,{tech:uid,debut:today});},eHas:!!(e&&e.any)};};
 
 /* ═════════════ MONITORING : période (aujourd'hui / hier / 7 jours), salles mécaniques, mur de contrôle grand écran ═════════════ */
@@ -2598,10 +2634,10 @@ Comp.prototype.commVals=function(){var self=this,st=this.state,D=this.D;if(!D||s
   return out;};
 
 /* Valeurs d'écran : Temps (Semaine · À valider · Paie · Cumul) et Stats */
-Comp.prototype.tempsVals=function(punchRows){var self=this,st=this.state,D=this.D,mod=st.mod,tMon=addDays(mondayOf(new Date()),7*st.tOff),wk=iso(tMon),today=iso(new Date());
+Comp.prototype.tempsVals=function(punchRows){var self=this,st=this.state,D=this.D,mod=st.mod,tMon=addDays(this.paieWeekOf(new Date()),7*st.tOff),wk=iso(tMon),today=iso(new Date());
   if((mod==='temps'||mod==='stats'||st.hj)&&this.ftw[wk]===undefined)this.loadWeekFT(wk);
   var loaded=Array.isArray(this.ftw[wk]),data=loaded?this.weekData(wk):[],tt=st.tempsTab;
-  var days=[];for(var i=0;i<7;i++){var d=addDays(tMon,i);days.push({label:DJ[i]+' '+d.getDate(),bg:iso(d)===today?'var(--color-accent-100)':'transparent'});}
+  var days=[];for(var i=0;i<7;i++){var d=addDays(tMon,i);days.push({label:DJ[jw(wk,i)]+' '+d.getDate(),bg:iso(d)===today?'var(--color-accent-100)':'transparent'});}
   var rows=data.map(function(e){return{nom:e.nom,total:e.any?fmtH(e.total):'—',reg:e.any?fmtH(e.reg):'—',supp:e.supp>0?'+'+fmtH(e.supp):'—',suppFg:e.supp>0?'var(--color-accent-900)':'var(--color-text)',
     etat:e.enCours?'● en cours':(e.approuvee?'Approuvée':(e.nbAV?e.nbAV+' à valider':'')),canApprove:e.any&&!e.approuvee&&!e.enCours,approve:function(){self.approve(e.id,wk,null);},fiche:function(){self.setState({tempsTab:'employe',eUid:e.id,eDay:null});},
     jours:e.jours.map(function(j,i){return{txt:j.nb?(j.h>0?fmtH(j.h):'')+(j.live?' ●':''):'—',ok:j.ap?'✓':'',bg:j.ap?'var(--color-accent-100)':'transparent',open:function(){self.openDay(e.id,wk,i);}};})};});
@@ -2612,7 +2648,7 @@ Comp.prototype.tempsVals=function(punchRows){var self=this,st=this.state,D=this.
     var detail=[];if(open){for(var i=0;i<7;i++){var ps=e.punchs.filter(function(p){return p.di===i;});if(!ps.length)continue;
       var lines=mode==='journal'?ps.map(function(p){return{lieu:p.lieu,odt:p.odt,debut:p.start,fin:p.act?'en cours':p.end,h:p.act?'—':decTxt(p.hrs),note:[p.av?'à valider':'',p.ap?'approuvé':''].filter(Boolean).join(' · ')};})
         :grouperJour(ps).map(function(l){return{lieu:l.lieu,odt:l.odt,debut:l.debut,fin:l.act?'en cours':l.fin,h:decTxt(l.h),note:[l.nb>1?l.nb+' punchs regroupés':'',l.av?'à valider':''].filter(Boolean).join(' · ')};});
-      detail.push({jour:DLF[i]+' '+addDays(tMon,i).getDate(),lines:lines});}}
+      detail.push({jour:DLF[jw(wk,i)]+' '+addDays(tMon,i).getDate(),lines:lines});}}
     return{nom:e.nom,total:decTxt(e.total),reg:decTxt(e.reg),supp:decTxt(e.supp),punchs:e.nbPunchs+(e.nbPunchs>1?' punchs':' punch'),box:on?'var(--color-text)':'transparent',on:on,
       statut:e.enCours?'Punch en cours — semaine pas finie':(e.envoi?'Envoyée à la paie le '+fdate(e.envoi.le):(e.nbAV?e.nbAV+' punch(s) à valider':(e.approuvee?'Approuvée':'Prête'))),
       toggle:function(){var s=Object.assign({},sel);s[e.id]=!on;var o={};o[wk]=s;self.setState({paieSel:Object.assign({},st.paieSel,o)});},
@@ -2621,7 +2657,7 @@ Comp.prototype.tempsVals=function(punchRows){var self=this,st=this.state,D=this.
   // Journée d'un employé (dialogue)
   var hj=st.hj,hp=st.hp,hjRows=hj&&Array.isArray(this.ftw[hj.wk])?this.ftw[hj.wk]:null,tasks=this.dayTasks(),nm=this.names();
   var setP=function(k){return function(e){var o={};o[k]=e.target.value;self.setState({hp:Object.assign({},st.hp,o,{confirm:false})});};};
-  var hjV={hjOpen:!!hj,hjLoading:!!hj&&!hjRows,hjTitle:hj?(nm[hj.uid]||hj.uid)+' — '+DLF[hj.di]+' '+fdate(iso(addDays(new Date(hj.wk+'T12:00:00'),hj.di))):'',
+  var hjV={hjOpen:!!hj,hjLoading:!!hj&&!hjRows,hjTitle:hj?(nm[hj.uid]||hj.uid)+' — '+DLF[jw(hj.wk,hj.di)]+' '+fdate(iso(addDays(new Date(hj.wk+'T12:00:00'),hj.di))):'',
     hjTotal:fmtH(tasks.reduce(function(s,t){return s+(t.active||!t.end?0:(Number(t.hrs)||0));},0)),hjCount:tasks.length+' punch'+(tasks.length>1?'s':''),hjEmpty:!!hjRows&&!tasks.length,
     hjTasks:tasks.map(function(t,i){var act=!!(t.active||!t.end);return{lieu:t.lieu||'—',h:(t.start||'?')+' → '+(act?'en cours':(t.end||'?')),dur:act?'en cours':fmtH(Number(t.hrs)||0),
       detail:[t.odt?'ODT '+t.odt:'',t.detail||''].filter(Boolean).join(' · '),tags:[t.pendingValidation?'À valider':'',t.approuve?'Approuvé':'',t.correctedBy?'Corrigé':'',t.ajoutePar?'Ajouté au bureau':''].filter(Boolean).join(' · '),
@@ -2634,13 +2670,15 @@ Comp.prototype.tempsVals=function(punchRows){var self=this,st=this.state,D=this.
   var TT=this.affTabs('temps.',[['semaine','Semaine',''],['employe','Par employé',''],['valider','À valider',punchRows.length||''],['paie','Paie',''],['cumul','Cumul','']]);
   return Object.assign(hjV,{tempsTabs:TT.map(function(x){var on=tt===x[0];return{label:x[1],n:x[2],bg:on?'var(--color-text)':'transparent',fg:on?'var(--color-bg)':'var(--color-text)',go:function(){self.setState({tempsTab:x[0]});}};}),
     isTempsTab:tt==='semaine',isSuiviTab:tt==='valider',isPaieTab:tt==='paie',isCumulTab:tt==='cumul',tWeekLoading:!loaded&&this.ftw[wk]!=='err',tWeekErr:this.ftw[wk]==='err'?'Feuilles de temps illisibles : '+(this.ftwErr||''):'',
-    tLabel:wkLabel(tMon),tPrev:function(){self.setState({tOff:st.tOff-1});},tNext:function(){self.setState({tOff:Math.min(0,st.tOff+1)});},tToday:function(){self.setState({tOff:0});},
+    tLabel:wkLabelP(tMon),tPrev:function(){self.setState({tOff:st.tOff-1});},tNext:function(){self.setState({tOff:Math.min(0,st.tOff+1)});},tToday:function(){self.setState({tOff:0});},
     tDays:days,tRows:rows,tTeam:fmtH(teamT),tTeamSupp:teamS>0?'dont +'+fmtH(teamS)+' supplémentaires':'',noTRows:loaded&&!rows.length,
     paie:paie,paieNone:loaded&&!paie.length,paieCount:nSel+' sélectionné(s) sur '+paie.length,paieAll:function(){var s={};data.forEach(function(e){s[e.id]=e.any;});var o={};o[wk]=s;self.setState({paieSel:Object.assign({},st.paieSel,o)});},
     paieNoneSel:function(){var o={};o[wk]={};self.setState({paieSel:Object.assign({},st.paieSel,o)});},paieXlsx:function(){self.exportPaie();},paiePrint:function(){self.printPaie();},paieSent:function(){self.markSent();},paieMail:function(){self.mailPaie();},emailPaie:st.emailPaie!=null?st.emailPaie:emailPaie(),onEmailPaie:function(ev){var v=ev.target.value;try{localStorage.setItem('sa_admin_email_paie',v.trim());}catch(x){}self.setState({emailPaie:v});},
+    paieDebuts:[[1,'Du lundi au dimanche'],[0,'Du dimanche au samedi']].map(function(x){return Object.assign({label:x[1],go:function(){self.setPaieDebut(x[0]);}},segS(self.paieDebut()===x[0]));}),
+    paieDebutTxt:this._paieBusy?'Enregistrement…':'Les totaux, les heures supplémentaires (au-delà de 40 h), l’Excel, l’impression et les courriels suivent cette semaine. Réglage commun à toute l’équipe.',
     paieModes:[['synthese','Feuille (regroupée)'],['journal','Journal des punchs']].map(function(x){return Object.assign({label:x[1],go:function(){self.setState({paieMode:x[0]});}},segS(mode===x[0]));})});};
 
-Comp.prototype.statsVals=function(){var self=this,st=this.state,D=this.D,sMon=addDays(mondayOf(new Date()),7*st.sOff),wk=iso(sMon);
+Comp.prototype.statsVals=function(){var self=this,st=this.state,D=this.D,sMon=addDays(this.paieWeekOf(new Date()),7*st.sOff),wk=iso(sMon);
   if(st.mod==='stats'&&this.ftw[wk]===undefined)this.loadWeekFT(wk);
   var loaded=Array.isArray(this.ftw[wk]),data=loaded?this.weekData(wk):[],max=Math.max(40,data.reduce(function(m,e){return Math.max(m,e.total);},0));
   var tot=data.reduce(function(s,e){return s+e.total;},0),supp=data.reduce(function(s,e){return s+e.supp;},0);
@@ -2654,7 +2692,7 @@ Comp.prototype.statsVals=function(){var self=this,st=this.state,D=this.D,sMon=ad
     (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(function(){self.flash(thenOpen?(w?'Copié — collez-le dans Claude (Ctrl+V / ⌘V) dans l’onglet qui vient de s’ouvrir':'Copié — ouvrez claude.ai et collez-le'):(prompt?'Copié avec la demande d’analyse — collez-le dans Claude':'Rapport copié — collez-le directement dans Claude'));})
       .catch(function(){self.flash('Copie impossible — utilisez Télécharger');});};
   var copy=function(){copyT(false,false);};
-  return{isStats:st.mod==='stats',sLabel:wkLabel(sMon),sPrev:function(){self.setState({sOff:st.sOff-1});},sNext:function(){self.setState({sOff:Math.min(0,st.sOff+1)});},sToday:function(){self.setState({sOff:0});},sLoading:!loaded,
+  return{isStats:st.mod==='stats',sLabel:wkLabelP(sMon),sPrev:function(){self.setState({sOff:st.sOff-1});},sNext:function(){self.setState({sOff:Math.min(0,st.sOff+1)});},sToday:function(){self.setState({sOff:0});},sLoading:!loaded,
     sKpis:[{l:'Heures de l’équipe',v:fmtH(tot),s:supp>0?'dont '+fmtH(supp)+' supplémentaires':'aucune heure supplémentaire'},{l:'Punchs à valider',v:String(av),s:'cette semaine'},
       {l:'Bons de travail ouverts',v:String(woOuv),s:woUrg?woUrg+' urgent(s)':'aucun urgent'},{l:'Stock sous le seuil',v:String(bas.length),s:bas.slice(0,3).map(function(i){return i.nom;}).join(', ')||'—'}],
     sBars:data.filter(function(e){return e.any||e.total>0;}).sort(function(a,b){return b.total-a.total;}).map(function(e){return{nom:e.nom,h:fmtH(e.total),w:Math.round(e.total/max*100),bg:e.total>40?'var(--color-accent-900)':'var(--color-accent-700)',
@@ -2750,17 +2788,17 @@ Comp.prototype.vals=function(){
     var cli_=self.clientById(s.client_id);return{nom:s.nom,client:cli_?cli_.nom:'—',ville:(s.ville||'—')+' · '+(nb?nb+' bassin'+(nb>1?'s':''):'1 bassin'),court:self.T(s.type).court,freq:r?fdate(r.date):'—',tech:wo?wo+' ouvert(s)':'—',gps:s.gps?'Défini':(s.addr?'Adresse':'—'),bassin:s.addr||'sans adresse',contrat:s.contrat||'—',go:function(){self.openSiteEdit(s.id);}};});
 
   // ---- TEMPS · SUIVI · CUMUL (lecture seule des feuilles de temps existantes)
-  var tMon=addDays(mondayOf(now),7*st.tOff),tWk=iso(tMon),allTeam=D.comptes.filter(function(c){return estTravailleur(c.role)||(D.actifsPunch||{})[c.id];}),actif=function(id){return D.statut[id]!=='inactif';},team=allTeam.filter(function(c){return actif(c.id);}),cn={};D.comptes.forEach(function(c){cn[c.id]=(c.prenom+' '+c.nom).trim();});
-  var tempsRows=allTeam.map(function(c){var row=D.ft.filter(function(f){return f.uid===c.id&&f.week===tWk;})[0],tot=0,live=false,jours=[];
+  var tMon=addDays(this.paieWeekOf(now),7*st.tOff),tWk=iso(tMon),ftT=Array.isArray(this.ftw[tWk])?this.ftw[tWk]:D.ft.filter(function(f){return f.week===tWk;}),allTeam=D.comptes.filter(function(c){return estTravailleur(c.role)||(D.actifsPunch||{})[c.id];}),actif=function(id){return D.statut[id]!=='inactif';},team=allTeam.filter(function(c){return actif(c.id);}),cn={};D.comptes.forEach(function(c){cn[c.id]=(c.prenom+' '+c.nom).trim();});
+  var tempsRows=allTeam.map(function(c){var row=ftT.filter(function(f){return f.uid===c.id;})[0],tot=0,live=false,jours=[];
     for(var i=0;i<7;i++){var d=row&&row.days&&row.days[i],h=0,lv=false;((d&&d.tasks)||[]).forEach(function(t){h+=Number(t.hrs)||0;if(t.active)lv=true;});tot+=h;if(lv)live=true;jours.push((h>0?fmtH(h):'—')+(lv?' ●':''));}
     var cum=D.ftAll.filter(function(f){return f.uid===c.id;}).reduce(function(s,f){return s+(Number(f.total_h)||0);},0);
     return{_keep:actif(c.id)||tot>0||live,nom:(c.prenom+' '+c.nom).trim()+(actif(c.id)?'':' (inactif)'),op:(tot>0||live)?1:0.5,jours:jours,semaine:tot>0?fmtH(tot):'—',cumul:fmtH(cum),banque:'—',sup:'—'};}).filter(function(r){return r._keep||st.tempsTab==='cumul';});
-  var punchRows=[];(Array.isArray(this.ftw[tWk])?this.ftw[tWk]:D.ft.filter(function(f){return f.week===tWk;})).forEach(function(f){(f.days||[]).forEach(function(d,i){var di=iso(addDays(tMon,i));((d&&d.tasks)||[]).forEach(function(t){
+  var punchRows=[],JT=paieJours(tWk);ftT.forEach(function(f){(f.days||[]).forEach(function(d,i){var di=iso(addDays(tMon,i));((d&&d.tasks)||[]).forEach(function(t){
     var flag=t.pendingValidation?(t.pendingReason==='nouveau_site'?'Nouveau site à valider':t.pendingReason==='correction_employe'?'Corrigé par l’employé — à valider':'Entrepôt / bureau à confirmer'):(t.autoClosed?'Fermé automatiquement à 20 h':((t.active&&di<D.today)?'Punch resté ouvert':''));if(!flag)return;
-    var nomE=cn[f.uid]||f.emp||f.uid,pRow={uid:f.uid,week:tWk,dayIdx:i,_start:t.start||'',_lieu:t.lieu||'',nom:nomE,jour:DJ[i]+' '+addDays(tMon,i).getDate(),entree:t.start||'—',sortie:t.end||'—',site:t.lieu||'—',flag:flag,pending:true,done:false,etat:'',bg:'var(--color-accent-100)'};
+    var nomE=cn[f.uid]||f.emp||f.uid,pRow={uid:f.uid,week:JT[i].wk,dayIdx:JT[i].idx,_start:t.start||'',_lieu:t.lieu||'',nom:nomE,jour:DJ[jw(tWk,i)]+' '+addDays(tMon,i).getDate(),entree:t.start||'—',sortie:t.end||'—',site:t.lieu||'—',flag:flag,pending:true,done:false,etat:'',bg:'var(--color-accent-100)'};
     pRow.fix=function(){self.openFix(pRow);};pRow.ok=function(){self.validerPunch(pRow);};punchRows.push(pRow);});});});
   var tt=st.tempsTab,tempsTabs=[['temps','Temps',''],['suivi','Suivi',punchRows.length||''],['cumul','Cumul','']].map(function(x){var on=tt===x[0];return{label:x[1],n:x[2],bg:on?'var(--color-text)':'transparent',fg:on?'var(--color-bg)':'var(--color-text)',go:function(){self.setState({tempsTab:x[0]});}};});
-  var tDays=[];for(var ti=0;ti<7;ti++)tDays.push({label:DJ[ti]+' '+addDays(tMon,ti).getDate()});
+  var tDays=[];for(var ti=0;ti<7;ti++)tDays.push({label:DJ[jw(tWk,ti)]+' '+addDays(tMon,ti).getDate()});
   // ---- PLANNING ÉQUIPE (5 jours, lecture seule)
   var pMon=addDays(mondayOf(now),7*st.pOff),pk=iso(pMon),PL=this.pl[pk];
   if(mod==='planning'&&!PL&&!this._pl[pk]){this._pl[pk]=1;this.loadPlan(pMon).then(function(){self.update();});}
@@ -2871,7 +2909,7 @@ Comp.prototype.vals=function(){
     hasWarn:!!(this.err||(this.softErr&&this.softErr.length)),retry:function(){self.flash('Rechargement…');self.reloadAll();},
     warnTxt:this.err?(this.err+' — données affichées : dernière lecture réussie à '+pad(this.loadedAt.getHours())+':'+pad(this.loadedAt.getMinutes())+'.'):('Données incomplètes — lecture impossible : '+(this.softErr||[]).join(', ')+'. Les écrans qui en dépendent peuvent paraître vides à tort.'),
     liveTxt:(this.err?'Hors ligne · ':'En direct · ')+JS[now.getDay()]+' '+now.getDate()+' '+MOIS[now.getMonth()].slice(0,4)+'. · '+pad(now.getHours())+':'+pad(now.getMinutes()),isLoading:false,loadErr:this.err,
-    isTemps:mod==='temps',isTempsTab:tt==='temps',isSuiviTab:tt==='suivi',isCumulTab:tt==='cumul',tempsTabs:tempsTabs,weekDays:mod==='planning'?pDays:tDays,tempsRows:tempsRows,punchRows:punchRows,tLabel:wkLabel(tMon),tPrev:function(){self.setState({tOff:Math.max(-7,st.tOff-1)});},tNext:function(){self.setState({tOff:Math.min(0,st.tOff+1)});},
+    isTemps:mod==='temps',isTempsTab:tt==='temps',isSuiviTab:tt==='suivi',isCumulTab:tt==='cumul',tempsTabs:tempsTabs,weekDays:mod==='planning'?pDays:tDays,tempsRows:tempsRows,punchRows:punchRows,tLabel:wkLabelP(tMon),tPrev:function(){self.setState({tOff:Math.max(-7,st.tOff-1)});},tNext:function(){self.setState({tOff:Math.min(0,st.tOff+1)});},
     isPlanning:mod==='planning',planRows:planRows,pPrint:function(){self.printPlanning(planRows,pDays,wkLabel(pMon));},pLabel:wkLabel(pMon),pPrev:function(){self.setState({pOff:st.pOff-1});},pNext:function(){self.setState({pOff:st.pOff+1});},openDlg:function(){self.openDlg({});},pLoading:!PL,
     isMonitoring:mod==='monitoring',isInspections:mod==='inspections',isOperations:mod==='operations',isSites:mod==='sites',isSoon:LIVE.indexOf(mod)<0,soonTitle:soonName[mod]||'',
     kpis:kpis,techRows:techRows,monTeamRows:monTeam.rows,flux:flux,salles:[],sallesSummary:'Aucune salle mécanique suivie pour l’instant — les fiches de salle arrivent avec la prochaine version de sa-terrain.',horsZone:horsZone,horsZoneCount:horsZone.length,
