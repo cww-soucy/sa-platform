@@ -182,4 +182,4 @@ Comp.prototype.reapproVals=function(){var self=this,st=this.state;if(st.mod!=='m
   return{reapOn:true,reapRows:rows,reapNone:!rows.length,reapResume:rows.length?nP+' produit'+(nP>1?'s':'')+' à livrer chez '+rows.length+' client'+(rows.length>1?'s':'')+' · '+nC+' livraison'+(nC>1?'s':'')+' cédulée'+(nC>1?'s':''):'Rien à réapprovisionner pour l’instant',
     reapGo:function(){self.go('niveaux',{nivBas:true,nivVue:'site',nivQ:'',nivCat:''});},
     reapKpi:{l:'Produits à livrer',v:String(nP),s:rows.length?rows.length+' client(s) · '+nC+' livraison(s) cédulée(s)':'chez les clients',hot:rows.length>nC},
-    wallReap:rows.map(function(r){return Object.assign({},r,{bg:r.hasCed?'rgba(255,255,255,.05)':'#c0392b'});}),wallReapNone:!rows.length,reapBySite:by};};
+    wallReap:rows.map(function(r){var id=Object.keys(by).filter(function(k){return by[k].nom===r.nom;})[0];return Object.assign({},r,{bd2:r.hasCed?'rgba(255,255,255,.2)':'#e74c3c',cedFg:r.hasCed?'rgba(255,255,255,.85)':'#ff8a80',ouvrir:function(){if(id)popLien(self,'site='+encodeURIComponent(id));}});}),wallReapNone:!rows.length,reapBySite:by};};

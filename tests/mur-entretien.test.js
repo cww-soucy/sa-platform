@@ -23,7 +23,7 @@ function tables(avecColonne = true) {
 }
 const wall = (page) => page.evaluate(() => window.__admin.vals().wallSalles.map((x) => x.nom + (x.hasTag2 ? ' *' : '')));
 
-test('mur de contrôle : contrats d’entretien + sites en punch seulement, clic = site dans une autre fenêtre', async () => {
+test('mur de contrôle : contrats d’entretien + sites en punch seulement, clic = fiche de la salle puis site dans une autre fenêtre', async () => {
   const { page, errors } = await openApp(browser, srv.url, { app: 'admin', user: USER, tables: tables() });
   await page.waitForFunction(() => window.__admin && window.__admin.D);
   assert.deepEqual(await wall(page), ['Piscine Alpha *', 'Piscine Beta', 'Piscine Delta']);
@@ -33,6 +33,10 @@ test('mur de contrôle : contrats d’entretien + sites en punch seulement, clic
   await mur.getByText('Hors contrat — employé sur place').waitFor();
   assert.equal(await mur.getByText('Piscine Gamma').count(), 0);
   await mur.locator('[data-mur-salle="2"]').click();
+  // la salle s'ouvre d'abord en fiche par-dessus le mur, puis « Ouvrir le site » ouvre l'autre fenêtre
+  const fiche = page.locator('[data-mur-fiche]');
+  await fiche.getByText('Piscine Beta').first().waitFor();
+  await fiche.getByRole('button', { name: 'Ouvrir le site dans une autre fenêtre' }).click();
   const ouv = await page.evaluate(() => window.__ouv);
   assert.equal(ouv.length, 1);
   assert.match(ouv[0][0], /admin\.html#site=2$/); assert.match(ouv[0][2], /popup/);
