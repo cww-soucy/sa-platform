@@ -278,10 +278,12 @@ Comp.prototype.loadJobs=function(){var self=this,uid=encodeURIComponent(this.use
     return get('workorders?select=id,client,site,type,date,assigne,status,descr,notes,odt,tasks,groupe_id,req_bassin,req_photo,req_notes&id=in.('+need.map(encodeURIComponent).join(',')+')')
       .then(function(x){return r.concat([x.filter(function(w){return need.indexOf(w.id)>=0;})]);},function(){return r.concat([[]]);});})
   .then(function(r){jset(ck,{d:self.today,r:r});self.jobsFromRows(r);self.syncAt=new Date();self.okLoad('jobs');}).catch(function(e){self.failLoad('jobs','tournée du jour',e);});};
+/* Numérotation des tâches d'un bon : réglage de l'équipe dans sa-admin (affichage_regles « admin|reglage:bons », numérotées par défaut) */
+function numTaches(self){var L=(self&&self.affRegles)||jget('sa_terrain_affichage',[]),r=(Array.isArray(L)?L:[]).filter(function(x){return x&&x.id==='admin|reglage:bons';})[0];return!(r&&r.masques&&r.masques.numeroter===false);}
 /* Travaux à faire saisis au bureau (SA Platform / sa-admin) : description complète, notes et liste de tâches du bon de travail */
 function todoView(t,h,self){var n=t.tasks.length,nd=t.tasks.filter(function(x){return x.done;}).length;
   return{quoi:t.quoi,titre:t.titre,h:h||'',descr:t.descr,hasDescr:!!t.descr,notes:t.notes,hasNotes:!!t.notes,hasTasks:n>0,nTxt:n?nd+'/'+n+' fait'+(nd>1?'s':''):'',
-    tasks:t.tasks.map(function(x){return{label:x.label,mark:x.done?'✓':'',box:x.done?'☑':'☐',deco:x.done?'line-through':'none',op:x.done?0.6:1,on:x.done?'true':'false',
+    tasks:t.tasks.map(function(x,i){return{num:numTaches(self)?(i+1)+'.':'',label:x.label,mark:x.done?'✓':'',box:x.done?'☑':'☐',deco:x.done?'line-through':'none',op:x.done?0.6:1,on:x.done?'true':'false',
       aria:(x.done?'Décocher : ':'Cocher : ')+x.label,go:function(){if(self&&t.wo)self.toggleTask(t,x);}};})};}
 /* Clé d'une tâche dans workorders.tasks : son id (SA Platform en donne un), sinon son libellé */
 /* Ordre d'exécution (1, 2, 3…) saisi par le superviseur : les arrêts numérotés d'abord, puis l'heure de début */

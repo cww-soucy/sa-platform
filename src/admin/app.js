@@ -409,6 +409,63 @@ Comp.prototype.setPlanJours=function(n){var self=this;if(n===this.planJours()||t
   rest('POST','affichage_regles',row,'resolution=merge-duplicates,return=minimal').then(function(){self._planBusy=false;self.affSet(self.affRows().filter(function(r){return r.id!==PLAN_REG_ID;}).concat([row]));
     auditT(self,'MODIFICATION','affichage_regles',PLAN_REG_ID,{jours:n});self.flash('Planning : '+(n===7?'du lundi au dimanche':'du lundi au vendredi')+' — pour toute l’équipe');})
   .catch(function(e){self._planBusy=false;self.update();self.flash('Échec — rien n’a été modifié : '+netMsg(e));});};
+/* Bons de travail — rédaction des tâches : numérotation, correcteur orthographique (réglages de toute l'équipe).
+   Ligne affichage_regles « admin|reglage:bons », masques = {numeroter, correcteur, langue:'auto'|'fr'|'en', verif}. Aucune migration.
+   correcteur : soulignement du navigateur pendant la frappe (hors ligne, gratuit).
+   verif : bouton « Vérifier l'orthographe » qui passe la description et les tâches au service public gratuit LanguageTool
+   (orthographe + grammaire, français et anglais) ; le texte vérifié est envoyé à ce service seulement sur clic. */
+var BONS_REG_ID='admin|reglage:bons',LT_URL='https://api.languagetool.org/v2/check';
+var BONS_LANGUES=[['auto','Français et anglais (auto)'],['fr','Français'],['en','Anglais']];
+Comp.prototype.bonsReg=function(){var r=(this.affRows?this.affRows():[]).filter(function(x){return x.id===BONS_REG_ID;})[0],m=(r&&r.masques)||{};
+  return{numeroter:m.numeroter!==false,correcteur:m.correcteur!==false,verif:m.verif!==false,langue:['fr','en'].indexOf(m.langue)>=0?m.langue:'auto'};};
+Comp.prototype.setBonsReg=function(patch){var self=this;if(this._bonsBusy)return;var m=Object.assign({},this.bonsReg(),patch);
+  var row={id:BONS_REG_ID,app:'admin',cible:'reglage:bons',masques:m,updated_by:this.user.id,updated_at:new Date().toISOString()};this._bonsBusy=true;this.update();
+  rest('POST','affichage_regles',row,'resolution=merge-duplicates,return=minimal').then(function(){self._bonsBusy=false;self.affSet(self.affRows().filter(function(r){return r.id!==BONS_REG_ID;}).concat([row]));
+    auditT(self,'MODIFICATION','affichage_regles',BONS_REG_ID,patch);self.flash('Réglage des bons enregistré — pour toute l’équipe');})
+  .catch(function(e){self._bonsBusy=false;self.update();self.flash('Échec — rien n’a été modifié : '+netMsg(e));});};
+/* Numéro ou puce tapés au début d'une tâche : retirés, la numérotation est automatique */
+function tacheTexte(s){return String(s==null?'':s).replace(/^\s*(?:\(?\d{1,3}\s*[.)\-–:]|[-–•*·▪○●□☐])\s*/,'').replace(/\s+/g,' ').trim();}
+function tacheNouvelle(label){return{id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),label:label,done:false};}
+/* À l'enregistrement : textes nettoyés, tâches vides retirées */
+function tachesPropres(a){return(Array.isArray(a)?a:[]).map(function(t){if(!t||typeof t!=='object')return t;return Object.assign({},t,{label:String(t.label||'').replace(/\s+/g,' ').trim()});})
+  .filter(function(t){return t&&(typeof t!=='object'||t.label);});}
+function tacheDeplacer(a,de,vers){a=a.slice();if(de<0||de>=a.length||vers<0||vers>=a.length||de===vers)return a;var x=a.splice(de,1)[0];a.splice(vers,0,x);return a;}
+Comp.prototype.feTaches=function(a){var fe=this.state.fe;this.setState({fe:Object.assign({},fe,{f:Object.assign({},fe.f,{tasks:a}),confirm:0,ortho:fe.ortho&&fe.ortho.issues?Object.assign({},fe.ortho,{perime:true}):fe.ortho})});};
+Comp.prototype.feAjoutTaches=function(lignes){var a=(this.state.fe.f.tasks||[]).slice();lignes.map(tacheTexte).filter(Boolean).forEach(function(l){a.push(tacheNouvelle(l));});
+  this.setState({fe:Object.assign({},this.state.fe,{taskIn:'',f:Object.assign({},this.state.fe.f,{tasks:a}),confirm:0})});};
+/* Textes vérifiés : description puis chaque tâche (une seule requête, ~20 requêtes/min permises par le service gratuit) */
+Comp.prototype.feOrthoTextes=function(){var f=this.state.fe.f,out=[];if(String(f.descr||'').trim())out.push({cle:'descr',nom:'Description',txt:String(f.descr)});
+  (f.tasks||[]).forEach(function(t,i){if(t&&typeof t==='object'&&String(t.label||'').trim())out.push({cle:'t:'+(t.id||i),nom:'Tâche '+(i+1),txt:String(t.label)});});return out;};
+/* Français et anglais (auto) : le texte part 2 fois (fr-CA et en-US) ; pour chaque texte (description, tâche), on garde
+   la langue qui y trouve le moins de fautes (égalité → français). Plus fiable que la détection automatique sur des phrases courtes. */
+Comp.prototype.feOrtho=function(){var self=this,fe=this.state.fe;if(!fe||(fe.ortho&&fe.ortho.busy))return;var segs=this.feOrthoTextes();
+  if(!segs.length){this.flash('Rien à vérifier : ajoutez une description ou des tâches');return;}
+  var txt='',pos=[];segs.forEach(function(s,i){if(i)txt+='\n\n';pos.push(txt.length);txt+=s.txt;});
+  var lg=this.bonsReg().langue,langs=lg==='fr'?['fr-CA']:lg==='en'?['en-US']:['fr-CA','en-US'];
+  var setO=function(o){self.setState({fe:Object.assign({},self.state.fe,{ortho:o})});};setO({busy:true});
+  var appel=function(l){var p=new URLSearchParams();p.set('text',txt);p.set('language',l);
+    return fetch(LT_URL,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:p.toString()}).then(function(r){if(!r.ok)throw new Error('service '+r.status);return r.json();});};
+  var parSeg=function(j){var o=segs.map(function(){return[];});((j&&j.matches)||[]).forEach(function(m){var k=-1;for(var i=pos.length-1;i>=0;i--)if(m.offset>=pos[i]){k=i;break;}if(k<0)return;
+    var s=segs[k],off=m.offset-pos[k];if(off+m.length>s.txt.length)return;o[k].push({off:off,len:m.length,mot:s.txt.substr(off,m.length),msg:m.shortMessage||m.message||'',reps:(m.replacements||[]).slice(0,4).map(function(x){return x.value;})});});return o;};
+  Promise.all(langs.map(appel)).then(function(res){var R=res.map(parSeg),issues=[],n=0;
+    segs.forEach(function(s,k){var best=0;R.forEach(function(r,li){if(r[k].length<R[best][k].length)best=li;});
+      R[best][k].forEach(function(x){issues.push(Object.assign({n:n++,cle:s.cle,nom:s.nom},x));});});
+    setO({busy:false,fait:true,issues:issues});})
+  .catch(function(e){setO({busy:false,err:'Vérification impossible pour l’instant ('+(e&&e.message||'réseau')+'). Le soulignement du navigateur reste actif.'});});};
+/* « Tout corriger » : la suggestion la plus proche du mot tapé (Netoyer → Nettoyer, pas N'étayer) */
+function ecart(a,b){a=a.toLowerCase();b=b.toLowerCase();var d=[],i,j;for(i=0;i<=a.length;i++){d[i]=[i];}for(j=1;j<=b.length;j++)d[0][j]=j;
+  for(i=1;i<=a.length;i++)for(j=1;j<=b.length;j++)d[i][j]=Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+(a[i-1]===b[j-1]?0:1));return d[a.length][b.length];}
+function plusProche(mot,reps){var b=null,bd=1e9;(reps||[]).forEach(function(r){var e=ecart(mot,r);if(e<bd){bd=e;b=r;}});return b;}
+/* Appliquer une correction : remplace le mot à sa place (ou au 1er endroit trouvé si le texte a bougé) */
+Comp.prototype.feOrthoAppliquer=function(n,rep){var fe=this.state.fe,o=fe.ortho;if(!o||!o.issues)return;var is=o.issues.filter(function(x){return x.n===n;})[0];if(!is)return;
+  var f=fe.f,get,put;if(is.cle==='descr'){get=function(){return String(f.descr||'');};put=function(v){return{descr:v};};}
+  else{var idx=-1;(f.tasks||[]).forEach(function(t,i){if(t&&typeof t==='object'&&'t:'+(t.id||i)===is.cle)idx=i;});if(idx<0)return;
+    get=function(){return String(f.tasks[idx].label||'');};put=function(v){var a=f.tasks.slice();a[idx]=Object.assign({},a[idx],{label:v});return{tasks:a};};}
+  var s=get(),at=s.substr(is.off,is.len)===is.mot?is.off:s.indexOf(is.mot);var reste=o.issues.filter(function(x){return x.n!==n;});
+  if(at<0||rep==null){this.setState({fe:Object.assign({},fe,{ortho:Object.assign({},o,{issues:reste})})});return;}
+  var d=rep.length-is.len;reste=reste.map(function(x){return x.cle===is.cle&&x.off>at?Object.assign({},x,{off:x.off+d}):x;});
+  this.setState({fe:Object.assign({},fe,{f:Object.assign({},f,put(s.slice(0,at)+rep+s.slice(at+is.len))),confirm:0,ortho:Object.assign({},o,{issues:reste})})});};
+Comp.prototype.feOrthoTout=function(){var self=this,o=this.state.fe.ortho;if(!o||!o.issues)return;o.issues.slice().sort(function(a,b){return b.off-a.off;}).forEach(function(x){if(x.reps.length)self.feOrthoAppliquer(x.n,plusProche(x.mot,x.reps));});};
 Comp.prototype.paieWeekOf=function(d){var x=new Date(d);x.setHours(12,0,0,0);x.setDate(x.getDate()-((x.getDay()-this.paieDebut()+7)%7));return x;};
 /* Clé de la semaine de paie affichée (décalage tOff par défaut) */
 Comp.prototype.tWk=function(off){return iso(addDays(this.paieWeekOf(new Date()),7*(off==null?this.state.tOff:off)));};
@@ -900,6 +957,7 @@ Comp.prototype.fePlageSet=function(d,o){var fe=this.state.fe,cfg=Object.assign({
 Comp.prototype.feSave=function(){var self=this,fe=this.state.fe;if(!fe||fe.busy||fe.loading)return;var f=fe.f,k=fe.kind,tb=FE_KIND[k][0],now=new Date().toISOString(),D=this.D,names=this.names();
   var nm=function(ids){return ids.map(function(i){return names[i]||i;}).join(', ');};
   if(k==='wo'&&!String(f.client).trim()){this.flash('Le client est requis');return;}
+  if(k==='wo'&&Array.isArray(f.tasks)){f=Object.assign({},f,{tasks:tachesPropres(f.tasks)});fe=Object.assign({},fe,{f:f});this.state.fe=fe;}
   var hivWo=k==='wo'&&f.type==='hivernement',hivSite=hivWo?this.siteDuWo(f):null;
   if(hivWo&&!String(f.odt||'').trim()){this.flash('Le numéro d’ODT est requis pour un hivernement');return;}
   if(hivWo&&!hivSite){this.flash('Hivernement : choisissez le client dans la liste des sites, pour créer la cédule du site');return;}
@@ -1008,10 +1066,32 @@ Comp.prototype.feVals=function(){var self=this,fe=this.state.fe,D=this.D;if(!fe)
     fReqB:!!f.req_bassin,fReqP:!!f.req_photo,fReqN:!!f.req_notes,onReqB:set('req_bassin'),onReqP:set('req_photo'),onReqN:set('req_notes'),
     fTechs:techs.map(function(c){var on=ids.indexOf(c.id)>=0;return{l:(c.prenom+' '+c.nom).trim(),box:on?'var(--color-text)':'transparent',on:on,go:function(){var cur=(k==='wo'?self.state.fe.f.assignes:self.state.fe.f.emps).slice(),i=cur.indexOf(c.id);if(i>=0)cur.splice(i,1);else cur.push(c.id);self.feSet(k==='wo'?'assignes':'emps',cur);}};}),
     showIndep:k==='pt'&&isNew&&ids.length>1,indepLbl:fe.indep?'Une copie indépendante par technicien':'Tâche partagée par les techniciens',toggleIndep:function(){self.setState({fe:Object.assign({},self.state.fe,{indep:!self.state.fe.indep})});},
-    fTasks:(f.tasks||[]).map(function(t,i){return{label:t.label,box:t.done?'var(--color-text)':'transparent',on:!!t.done,toggle:function(){var a=self.state.fe.f.tasks.slice();a[i]=Object.assign({},a[i],{done:!a[i].done});self.feSet('tasks',a);},
-      del:function(){var a=self.state.fe.f.tasks.slice();a.splice(i,1);self.feSet('tasks',a);}};}),
+    fTasks:(function(){var L=f.tasks||[],n=L.length,bR=self.bonsReg();return L.map(function(t,i){return{label:t.label,num:bR.numeroter?(i+1)+'.':'',box:t.done?'var(--color-text)':'transparent',on:!!t.done,toggle:function(){var a=self.state.fe.f.tasks.slice();a[i]=Object.assign({},a[i],{done:!a[i].done});self.feSet('tasks',a);},
+      del:function(){var a=self.state.fe.f.tasks.slice();a.splice(i,1);self.feTaches(a);},
+      onLabel:function(e){var a=self.state.fe.f.tasks.slice();a[i]=Object.assign({},a[i],{label:e.target.value});self.feTaches(a);},
+      aria:'Tâche '+(i+1),upDis:i===0,downDis:i===n-1,up:function(){self.feTaches(tacheDeplacer(self.state.fe.f.tasks,i,i-1));},down:function(){self.feTaches(tacheDeplacer(self.state.fe.f.tasks,i,i+1));},
+      bg:self._tDrag===i?'var(--color-accent-100)':'transparent',
+      dragStart:function(e){self._tDrag=i;try{e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',String(i));}catch(x){}},
+      dragOver:function(e){if(self._tDrag==null)return;e.preventDefault();try{e.dataTransfer.dropEffect='move';}catch(x){}},
+      drop:function(e){e.preventDefault();var de=self._tDrag;self._tDrag=null;if(de==null||de===i){self.update();return;}self.feTaches(tacheDeplacer(self.state.fe.f.tasks,de,i));},
+      dragEnd:function(){if(self._tDrag!=null){self._tDrag=null;self.update();}}};});})(),
     taskIn:fe.taskIn||'',onTaskIn:function(e){self.setState({fe:Object.assign({},self.state.fe,{taskIn:e.target.value})});},
-    addTask:function(){var v=String(self.state.fe.taskIn||'').trim();if(!v)return;var a=(self.state.fe.f.tasks||[]).concat([{id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),label:v,done:false}]);self.setState({fe:Object.assign({},self.state.fe,{taskIn:'',f:Object.assign({},self.state.fe.f,{tasks:a})})});},
+    addTask:function(){var v=tacheTexte(self.state.fe.taskIn);if(!v)return;self.feAjoutTaches([v]);},
+    onTaskKey:function(e){if(e.key==='Enter'){e.preventDefault();var v=tacheTexte(self.state.fe.taskIn);if(v)self.feAjoutTaches([v]);}},
+    onTaskPaste:function(e){var t='';try{t=(e.clipboardData||window.clipboardData).getData('text');}catch(x){}var l=String(t||'').split(/\r?\n/).filter(function(x){return x.trim();});if(l.length<2)return;e.preventDefault();self.feAjoutTaches(l);self.flash(l.length+' tâches ajoutées');},
+    fSpell:self.bonsReg().correcteur?'true':'false',fLang:{fr:'fr-CA',en:'en-CA',auto:null}[self.bonsReg().langue],
+    orthoOn:self.bonsReg().verif,orthoGo:function(){self.feOrtho();},orthoBusy:!!(fe.ortho&&fe.ortho.busy),orthoLbl:fe.ortho&&fe.ortho.busy?'Vérification…':'Vérifier l’orthographe',
+    orthoErr:(fe.ortho&&fe.ortho.err)||'',orthoOk:!!(fe.ortho&&fe.ortho.fait&&!(fe.ortho.issues||[]).length),orthoOkTxt:fe.ortho&&fe.ortho.perime?'Plus de faute dans la dernière vérification (le texte a changé depuis : revérifiez au besoin).':'Aucune faute trouvée.',
+    orthoHas:!!(fe.ortho&&(fe.ortho.issues||[]).length),orthoNb:(function(){var m=fe.ortho&&(fe.ortho.issues||[]).length;return m?m+' correction'+(m>1?'s':'')+' proposée'+(m>1?'s':''):'';})(),
+    orthoTout:function(){self.feOrthoTout();},orthoFermer:function(){self.setState({fe:Object.assign({},self.state.fe,{ortho:null})});},
+    orthoIssues:((fe.ortho&&fe.ortho.issues)||[]).map(function(x){return{nom:x.nom,mot:x.mot,msg:x.msg,sans:!x.reps.length,
+      reps:x.reps.map(function(r){return{v:r,go:function(){self.feOrthoAppliquer(x.n,r);}};}),ign:function(){self.feOrthoAppliquer(x.n,null);}};}),
+    bonsReg:(function(){var r=self.bonsReg();return[
+      {l:'Numéroter les tâches',on:r.numeroter,go:function(){self.setBonsReg({numeroter:!r.numeroter});}},
+      {l:'Souligner les fautes pendant la frappe',on:r.correcteur,go:function(){self.setBonsReg({correcteur:!r.correcteur});}},
+      {l:'Bouton « Vérifier l’orthographe »',on:r.verif,go:function(){self.setBonsReg({verif:!r.verif});}}].map(function(x){return Object.assign(x,{box:x.on?'var(--color-text)':'transparent'});});})(),
+    bonsLangues:BONS_LANGUES.map(function(x){var on=self.bonsReg().langue===x[0];return Object.assign({label:x[1],go:function(){if(!on)self.setBonsReg({langue:x[0]});}},segS(on));}),
+    bonsRegOuvert:!!fe.regOuvert,bonsRegToggle:function(){self.setState({fe:Object.assign({},self.state.fe,{regOuvert:!self.state.fe.regOuvert})});},
     fFiles:(f.files||[]).map(function(x,i){var src=x.data||x.url||'';return{name:x.name||('Fichier '+(i+1)),has:!!src,open:function(){var ww=window.open('','_blank');if(ww){ww.document.write(/^data:application\/pdf/.test(src)?'<iframe src="'+src+'" style="border:0;width:100%;height:100vh"></iframe>':'<img src="'+src+'" style="max-width:100%">');ww.document.close();}},
       del:function(){var a=self.state.fe.f.files.slice();a.splice(i,1);self.feSet('files',a);}};}),addFile:function(){self.feAddFile();},
     whenJour:isNew&&w.mode==='jour',whenPlage:isNew&&w.mode==='plage',whenRec:isNew&&w.mode==='rec',
