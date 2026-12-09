@@ -6837,7 +6837,10 @@ function choisirMdp(c,tmp,ouvrir){var lf=document.getElementById('loginForm'),mf
 function ouvrirSession(c,mdp){var le=document.getElementById('le');if(le)le.textContent='Connexion…';
   jetonConnexion(c.id,mdp).then(function(auth){var u={id:c.id,prenom:c.prenom,nom:c.nom,role:c.role};u.auth=auth||null;localStorage.setItem('sa_admin_user',JSON.stringify(u));location.reload();});}
 function sessionExpiree(){if(sessionExpiree.vu||!jget(SES_KEY,null))return;sessionExpiree.vu=true;var u=jget(SES_KEY,null);showLogin('Session expirée — reconnectez-vous.');document.getElementById('lu').value=u.id||'';}
-function showLogin(msg){var el=document.getElementById('login');el.style.display='flex';if(msg)document.getElementById('le').textContent=msg;
+/* Session expirée pendant que l'app est ouverte : l'écran de connexion revient, mais le formulaire du mot de passe temporaire
+   avait été retiré au démarrage → avec un mot de passe temporaire, l'écran restait vide (cas réel du 2026-12-09). On le remet. */
+var mdpFormGarde=null;
+function showLogin(msg){var el=document.getElementById('login');el.style.display='flex';if(mdpFormGarde&&!document.getElementById('mdpForm')){var lf0=document.getElementById('loginForm');mdpFormGarde.style.display='none';lf0.parentNode.insertBefore(mdpFormGarde,lf0.nextSibling);}document.getElementById('loginForm').style.display='flex';if(msg)document.getElementById('le').textContent=msg;
   document.getElementById('loginForm').onsubmit=function(e){e.preventDefault();var u=document.getElementById('lu').value.trim().toLowerCase(),p=document.getElementById('lp').value,err=document.getElementById('le');err.textContent='Vérification…';
     fetch(SB+'/rest/v1/rpc/verifier_connexion',{method:'POST',headers:Object.assign({'Content-Type':'application/json'},H),body:JSON.stringify({p_id:u,p_mdp:p})}).then(function(r){return r.json();}).then(function(rows){
       if(!Array.isArray(rows)||!rows.length){err.textContent='Identifiant ou mot de passe incorrect';return;}
@@ -6846,7 +6849,7 @@ function showLogin(msg){var el=document.getElementById('login');el.style.display
       ouvrirSession(c,p);
     }).catch(function(){err.textContent='Réseau indisponible — réessayez.';});};}
 window.addEventListener('DOMContentLoaded',function(){var user=jget('sa_admin_user',null);if(!user){showLogin();return;}
-  document.getElementById('login').style.display='none';var mf=document.getElementById('mdpForm');if(mf)mf.parentNode.removeChild(mf);/* formulaire du mot de passe temporaire : inutile une fois connecté */var c=new Comp(user);window.__admin=c;c.mount(document.getElementById('app'));});
+  document.getElementById('login').style.display='none';var mf=document.getElementById('mdpForm');if(mf){mdpFormGarde=mf;mf.parentNode.removeChild(mf);}/* formulaire du mot de passe temporaire : retiré une fois connecté, gardé de côté pour une session expirée */var c=new Comp(user);window.__admin=c;c.mount(document.getElementById('app'));});
 /* ---------- sa-admin › Inspections (refonte : 6 systèmes, rapport de visite, saisie bureau, bassins et plan, accès client) ----------
    Inséré dans app.js par assemble.py (même portée : get, rest, Comp, fdate, iso, norm, fr, qrData, escH, auditT…).
    Règles de calcul : src/inspection/model.js (window.SAInsp). Passation : docs/design_handoff_inspections_portail/README.md. */
