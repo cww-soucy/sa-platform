@@ -3133,7 +3133,10 @@ function choisirMdp(c,tmp,ouvrir){var lf=document.getElementById('loginForm'),mf
 function ouvrirSession(c,mdp){var le=document.getElementById('le');if(le)le.textContent='Connexion…';
   jetonConnexion(c.id,mdp).then(function(auth){var u={id:c.id,prenom:c.prenom,nom:c.nom,role:c.role,dept:c.dept,tel:c.tel,email:c.email||''};u.auth=auth||null;localStorage.setItem('sa_terrain_user',JSON.stringify(u));try{localStorage.setItem('sa_terrain_bienvenue','1');}catch(x){}location.reload();});}
 function sessionExpiree(){if(sessionExpiree.vu||!jget(SES_KEY,null))return;sessionExpiree.vu=true;var u=jget(SES_KEY,null);showLogin('Session expirée — reconnectez-vous. Vos fiches en attente restent sur le téléphone.');document.getElementById('lu').value=u.id||'';}
-function showLogin(msg){var el=document.getElementById('login');el.style.display='flex';if(msg)document.getElementById('le').textContent=msg;
+/* Session expirée pendant que l'app est ouverte : l'écran de connexion revient, mais le formulaire du mot de passe temporaire
+   avait été retiré au démarrage → avec un mot de passe temporaire, l'écran restait vide (cas réel du 2026-12-09). On le remet. */
+var mdpFormGarde=null;
+function showLogin(msg){var el=document.getElementById('login');el.style.display='flex';if(mdpFormGarde&&!document.getElementById('mdpForm')){var lf0=document.getElementById('loginForm');mdpFormGarde.style.display='none';lf0.parentNode.insertBefore(mdpFormGarde,lf0.nextSibling);}document.getElementById('loginForm').style.display='flex';if(msg)document.getElementById('le').textContent=msg;
   document.getElementById('loginForm').onsubmit=function(e){e.preventDefault();var u=document.getElementById('lu').value.trim().toLowerCase(),p=document.getElementById('lp').value,err=document.getElementById('le');err.textContent='Vérification…';
     fetch(SB+'/rest/v1/rpc/verifier_connexion',{method:'POST',headers:Object.assign({'Content-Type':'application/json'},H),body:JSON.stringify({p_id:u,p_mdp:p})}).then(function(r){return r.json();}).then(function(rows){
       if(!Array.isArray(rows)||!rows.length){err.textContent='Identifiant ou mot de passe incorrect';return;}
@@ -3145,7 +3148,7 @@ window.addEventListener('DOMContentLoaded',function(){
   try{if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js',{updateViaCache:'none'}).catch(function(){});}catch(e){}
   var user=jget('sa_terrain_user',null);
   if(!user){showLogin();return;}
-  document.getElementById('login').style.display='none';var mf=document.getElementById('mdpForm');if(mf)mf.parentNode.removeChild(mf);/* formulaire du mot de passe temporaire : inutile une fois connecté */
+  document.getElementById('login').style.display='none';var mf=document.getElementById('mdpForm');if(mf){mdpFormGarde=mf;mf.parentNode.removeChild(mf);}/* formulaire du mot de passe temporaire : retiré une fois connecté, gardé de côté pour une session expirée */
   var c=new Comp(user);window.__terrain=c;c.mount(document.getElementById('app'));
   /* Code QR d'un site → sa fiche directement (le lien est retiré de l'adresse pour ne pas la rouvrir à chaque visite) */
   var qs=(new URLSearchParams(location.search).get('site')||'').trim();
