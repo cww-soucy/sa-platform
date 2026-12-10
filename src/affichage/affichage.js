@@ -44,7 +44,7 @@
       G('planning', 'Planning équipe · vues', 'Les vues proposées en haut de Planning équipe.', [
         ['planning.semaine', 'Semaine', P('menu.planning')], ['planning.mois', '4 semaines', P('menu.planning')], ['planning.gantt', 'Diagramme des travaux', P('menu.planning')], ['planning.series', 'Séries récurrentes', P('menu.planning')]]),
       G('temps', 'Temps · Paie · onglets', 'Les onglets de Temps · Paie.', [
-        ['temps.semaine', 'Semaine', P('menu.temps')], ['temps.employe', 'Par employé', P('menu.temps')], ['temps.valider', 'À valider', P('menu.temps')], ['temps.paie', 'Paie', P('menu.temps')], ['temps.cumul', 'Cumul', P('menu.temps')]]),
+        ['temps.semaine', 'Semaine', P('menu.temps')], ['temps.employe', 'Par employé', P('menu.temps')], ['temps.valider', 'À valider', P('menu.temps')], ['temps.corr', 'Corrections', P('menu.temps')], ['temps.paie', 'Paie', P('menu.temps')], ['temps.cumul', 'Cumul', P('menu.temps')]]),
       G('logistique', 'Logistique · onglets', 'Les onglets de Logistique.', [
         ['log.bl', 'Bons de livraison', P('menu.logistique')], ['log.so', 'Sorties d’inventaire', P('menu.logistique')], ['log.ent', 'Entrepôt · courriels', P('menu.logistique')]]),
       G('outils', 'Outils · QR · onglets', 'Les onglets de Outils · QR.', [

@@ -200,6 +200,23 @@ PAIE=('<div data-paie-debut style="display:flex;gap:10px;align-items:center;flex
   '<sc-if value="{{ p.open }}"><div style="padding:6px 18px 14px 68px;border-bottom:1px solid var(--color-divider);background:var(--color-accent-100)"><button class="btn btn-ghost" onClick="{{ p.mail }}" style="gap:6px;margin-top:4px"><sa-i n="send" s="15"></sa-i>{{ p.mailLbl }}</button><sc-for list="{{ p.detail }}" as="d"><div style="font:600 15px var(--font-heading);margin-top:8px">{{ d.jour }}</div>'
   '<sc-for list="{{ d.lines }}" as="l"><div style="display:grid;grid-template-columns:minmax(160px,2fr) 90px 120px 70px minmax(120px,1.4fr);gap:10px;font-size:14px;padding:3px 0"><span>{{ l.lieu }}</span><span>{{ l.odt }}</span><span>{{ l.debut }} → {{ l.fin }}</span><span style="text-align:right">{{ l.h }}</span><span style="font-size:12px">{{ l.note }}</span></div></sc-for></sc-for></div></sc-if></sc-for>'
   '<sc-if value="{{ paieNone }}"><div style="padding:14px 18px">Aucune heure cette semaine.</div></sc-if>','overflow-x:auto'))
+# Corrections des heures par les employés : réglages communs + historique (qui, quand, avant / après, motif)
+CORR=('<div data-corr style="display:flex;flex-direction:column;gap:14px">'
+  +CARD('<div style="padding:14px 18px;display:flex;flex-direction:column;gap:10px"><h3 style="margin:0;font-size:20px">Corrections des heures par les techniciens</h3>'
+  '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span style="font-weight:600;min-width:190px">Corrections dans sa-terrain</span>'+SEG('corrActifs')+'</div>'
+  '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span style="font-weight:600;min-width:190px">Jusqu’à combien de jours</span>'+SEG('corrDelais')+'</div>'
+  '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span style="font-weight:600;min-width:190px">Approbation du superviseur</span>'+SEG('corrApprobs')+'</div>'
+  '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span style="font-weight:600;min-width:190px">Motif</span>'+SEG('corrMotifs')+'</div>'
+  '<div style="font-size:13px">{{ corrRegTxt }}</div></div>')
+  +'<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><h3 style="margin:0;font-size:20px">Historique des corrections</h3><span style="font-size:14px">{{ corrCount }}</span><span style="flex:1"></span>'
+  '<select class="input" aria-label="Employé" onChange="{{ onCorrQ }}" style="max-width:240px"><template data-sc="for" list="{{ corrEmps }}" as="o"><option value="{{ o.v }}" selected="{{ o.sel }}">{{ o.l }}</option></template></select></div>'
+  +CARD('<table class="table" style="font-size:14px"><thead><tr>'+TH%('padding-left:18px','Quand')+TH%('','Employé')+TH%('','Jour')+TH%('','Action')+TH%('','Avant')+TH%('','Après')+TH%('','Motif')+TH%('','Par')+TH%('','État')+'</tr></thead><tbody>'
+  '<sc-for list="{{ corrRows }}" as="r"><tr style="background:{{ r.bg }}"><td style="padding:var(--sa-row,10px) 8px var(--sa-row,10px) 18px;white-space:nowrap">{{ r.quand }}</td>'
+  '<td style="padding:4px 8px;white-space:nowrap"><button onClick="{{ r.open }}" title="Ouvrir la journée" style="all:unset;cursor:pointer;text-decoration:underline;text-underline-offset:3px">{{ r.emp }}</button></td>'
+  +TD%('white-space:nowrap','{{ r.jour }}')+TD%('','{{ r.action }}')+TD%('','{{ r.avant }}')+TD%('','{{ r.apres }}')+TD%('','{{ r.motif }}')+TD%('font-size:13px','{{ r.par }}')+TD%('font-size:13px;white-space:nowrap','{{ r.etat }}')+'</tr></sc-for></tbody></table>'
+  '<sc-if value="{{ corrNone }}"><div style="padding:14px 18px">Aucune correction cette semaine.</div></sc-if>'
+  '<div style="padding:10px 18px;font-size:13px;border-top:1px solid var(--color-divider)">Chaque ajout, correction ou suppression d’un punch (par l’employé ou au bureau) garde l’heure d’avant, la nouvelle heure, le motif, qui et quand. Touchez un nom pour ouvrir la journée.</div>','overflow-x:auto')
+  +'</div>')
 CUMUL=CARD('<table class="table" style="font-size:14px"><thead><tr>'+TH%('padding-left:18px','Technicien')+TH%('text-align:right','{{ tLabel }}')+TH%('text-align:right','Cumul saison')+'</tr></thead><tbody><sc-for list="{{ tempsRows }}" as="r"><tr style="opacity:{{ r.op }}">'
   '<td style="padding:var(--sa-row,10px) 8px var(--sa-row,10px) 18px;font-weight:500">{{ r.nom }}</td>'+TD%('text-align:right','{{ r.semaine }}')+TD%('text-align:right;font:600 16px var(--font-heading);padding-right:18px','{{ r.cumul }}')+'</tr></sc-for></tbody></table>','overflow-x:auto')
 EMP=('<div style="display:flex;flex-direction:column;gap:14px">'
@@ -222,6 +239,7 @@ EMP=('<div style="display:flex;flex-direction:column;gap:14px">'
     '<sc-if value="{{ p.hasMes }}"><div style="font-size:14px"><b>Mesures :</b> {{ p.mes }}</div></sc-if>'
     '<sc-if value="{{ p.hasFiles }}"><div style="font-size:13px"><b>Pièces :</b> {{ p.files }}</div></sc-if>'
     '<sc-if value="{{ p.hasLien }}"><div style="font-size:13px">{{ p.lien }}</div></sc-if><sc-if value="{{ p.hasKm }}"><div style="font-size:13px">{{ p.km }}</div></sc-if>'
+    '<sc-if value="{{ p.hasHist }}"><div style="font-size:13px;border-left:2px solid var(--color-divider);padding-left:8px"><b>Historique :</b><sc-for list="{{ p.hist }}" as="h"><div>{{ h.t }}</div></sc-for></div></sc-if>'
     '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span style="font-size:12px;flex:1">{{ p.tags }}</span><sc-if value="{{ p.hasGps }}"><a href="{{ p.gps }}" target="_blank" rel="noopener" style="font-size:13px">{{ p.gpsLbl }}</a></sc-if>'
     '<button class="btn btn-ghost" onClick="{{ p.odtNew }}">Créer un ODT / bon de travail</button><button class="btn btn-secondary" onClick="{{ p.edit }}">Corriger</button></div></div></sc-for>')+'</sc-for>'
   '</div>')
@@ -231,7 +249,7 @@ if bt:
     TEMPS=('<sc-if value="{{ isTemps }}"><div style="display:flex;flex-direction:column;gap:18px"><div style="display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap">'
       +NAV('tPrev','tLabel','tNext','tToday')+TABS+'</div>'
       '<sc-if value="{{ tWeekLoading }}"><div>Chargement de la semaine…</div></sc-if><sc-if value="{{ tWeekErr }}"><div role="alert" style="padding:10px 14px;border:2px solid var(--color-accent-900)">{{ tWeekErr }}</div></sc-if>'
-      '<sc-if value="{{ isTempsTab }}">'+SEMAINE+'</sc-if><sc-if value="{{ isEmpTab }}">'+EMP+'</sc-if>'+(SUIVI or '')+'<sc-if value="{{ isPaieTab }}">'+PAIE+'</sc-if><sc-if value="{{ isCumulTab }}">'+CUMUL+'</sc-if></div></sc-if>')
+      '<sc-if value="{{ isTempsTab }}">'+SEMAINE+'</sc-if><sc-if value="{{ isEmpTab }}">'+EMP+'</sc-if>'+(SUIVI or '')+'<sc-if value="{{ isCorrTab }}">'+CORR+'</sc-if><sc-if value="{{ isPaieTab }}">'+PAIE+'</sc-if><sc-if value="{{ isCumulTab }}">'+CUMUL+'</sc-if></div></sc-if>')
     if not SUIVI: print('!! bloc isSuiviTab')
     STATS=('<sc-if value="{{ isStats }}"><div style="display:flex;flex-direction:column;gap:18px">'+NAV('sPrev','sLabel','sNext','sToday')
       +'<sc-if value="{{ sLoading }}"><div>Chargement…</div></sc-if>'

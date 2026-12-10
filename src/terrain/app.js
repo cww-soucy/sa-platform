@@ -106,16 +106,31 @@ function applyOp(days,op){
     if(c)d.status='done';
   }else if(op.type==='gps'){
     d.tasks.forEach(function(t){if(t.opId===op.opId&&!t.gps)t.gps=op.gps;});
+  }else if(op.type==='add'){
+    /* Punch oublié ajouté par l'employé (réglage « Corrections des heures ») : fermé, tracé, à valider si le bureau l'exige */
+    if(d.tasks.some(function(t){return t.opId===op.id;}))return days;
+    var mx2=0;days.forEach(function(dd){(dd.tasks||[]).forEach(function(t){if(typeof t.id==='number'&&t.id>mx2)mx2=t.id;});});
+    var at=new Date(op.ts).toISOString(),ap=op.appro!==false;
+    var na={id:mx2+1,lieu:op.lieu,odt:'',detail:'',addr:'',siteId:op.siteId||null,start:op.start,end:op.end,hrs:hrsFrom(op.start,op.end),active:false,kmDep:'',kmArr:'',files:[],gps:null,
+      pendingValidation:ap,pendingReason:ap?'correction_employe':null,opId:op.id,k:op.id,mod:op.ts,ajouteParEmploye:op.uid,ajouteLe:at,correctedBy:op.uid,correctedAt:at,motifCorrection:op.motif||'',
+      hist:[{id:op.id,at:at,par:op.uid,action:'ajout',avant:null,apres:{lieu:op.lieu,start:op.start,end:op.end},motif:op.motif||''}]};
+    na.k0=sig(na);d.tasks.push(na);d.tasks.sort(function(a,b){return String(a.start||'').localeCompare(String(b.start||''));});
+    d.status=d.tasks.some(function(x){return x.active;})?'running':'done';
   }else if(op.type==='edit'||op.type==='delete'){
     /* Même protocole que SA Platform (v64) : identité stable k (+ k0 = signature d'origine), heure de modification
-       mod, et pierre tombale dans d.del pour une suppression — sinon la synchro d'index.html ramènerait l'ancien punch. */
+       mod, et pierre tombale dans d.del pour une suppression — sinon la synchro d'index.html ramènerait l'ancien punch.
+       Trace (2026-12-10) : chaque correction garde qui, quand, avant / après et le motif (tâche.hist, ou la pierre tombale). */
     var tk=findTask(d,op);if(!tk)return days;
+    var avant={lieu:tk.lieu||'',start:tk.start||'',end:tk.end||''},quand=new Date(op.ts).toISOString();
     if(op.type==='edit'){
       if(!tk.k){tk.k0=sig(tk);tk.k=op.id;}tk.mod=op.ts;tk.lieu=op.lieu;tk.start=op.start;
       if(op.end){tk.end=op.end;tk.active=false;}if(tk.end&&!tk.active)tk.hrs=hrsFrom(tk.start,tk.end);
-      tk.pendingValidation=true;tk.pendingReason='correction_employe';tk.correctedBy=op.uid;tk.correctedAt=new Date(op.ts).toISOString();
+      if(op.appro!==false){tk.pendingValidation=true;tk.pendingReason='correction_employe';}
+      tk.correctedBy=op.uid;tk.correctedAt=quand;if(op.motif)tk.motifCorrection=op.motif;
+      tk.hist=Array.isArray(tk.hist)?tk.hist:[];
+      if(!tk.hist.some(function(h){return h.id===op.id;}))tk.hist.push({id:op.id,at:quand,par:op.uid,action:'modif',avant:op.avant||avant,apres:{lieu:tk.lieu,start:tk.start,end:tk.end||''},motif:op.motif||''});
     }else{
-      d.del=d.del||[];if(!d.del.some(function(x){return x.at===op.ts;}))d.del.push({k:tk.k||'',sig:sig(tk),at:op.ts});
+      d.del=d.del||[];if(!d.del.some(function(x){return x.at===op.ts;}))d.del.push({k:tk.k||'',sig:sig(tk),at:op.ts,par:op.uid||'',motif:op.motif||'',avant:avant,quand:quand});
       d.tasks=d.tasks.filter(function(x){return x!==tk;});
     }
     d.status=d.tasks.some(function(x){return x.active;})?'running':(d.tasks.length?'done':'idle');
@@ -339,6 +354,13 @@ Comp.prototype.weekKey=function(){return iso(mondayOf(new Date()));};
 Comp.prototype.ftSet=function(row){this.ft={days:row.days,updated_at:row.updated_at,total_h:row.total_h};jset(LSK_FT+this.user.id+'_'+this.weekKey(),this.ft);};
 Comp.prototype.ops=function(){return jget(LSK_OPS,[]);};
 Comp.prototype.viewDays=function(){var wk=this.weekKey(),d=this.ft&&this.ft.days?this.ft.days:[];d=clone(d);while(d.length<7)d.push(emptyDay());this.ops().forEach(function(op){if(op.week===wk)d=applyOp(d,op);});return d;};
+/* Semaine affichée dans l'onglet Temps (0 = cette semaine, -1 = la précédente…) : les feuilles passées sont lues à la demande */
+Comp.prototype.tWeek=function(){return iso(addDays(mondayOf(new Date()),7*(this.state.tOff||0)));};
+Comp.prototype.ftOf=function(wk){if(wk===this.weekKey())return this.ft;this.fts=this.fts||{};if(this.fts[wk]===undefined){var c=jget(LSK_FT+this.user.id+'_'+wk,null);if(c)this.fts[wk]=c;}return this.fts[wk];};
+Comp.prototype.viewDaysWk=function(wk){if(wk===this.weekKey())return this.viewDays();var f=this.ftOf(wk),d=f&&f.days?clone(f.days):[];while(d.length<7)d.push(emptyDay());this.ops().forEach(function(op){if(op.week===wk)d=applyOp(d,op);});return d;};
+Comp.prototype.loadFtWeek=function(wk){var self=this;if(wk===this.weekKey())return;this.fts=this.fts||{};this._ftL=this._ftL||{};if(this._ftL[wk])return;this._ftL[wk]=1;
+  get('feuilles_temps?id=eq.'+encodeURIComponent(this.user.id+'_'+wk)+'&select=days,updated_at,total_h').then(function(r){var f=r[0]?{days:r[0].days,updated_at:r[0].updated_at,total_h:r[0].total_h}:{days:[],updated_at:null,total_h:0};
+    self.fts[wk]=f;jset(LSK_FT+self.user.id+'_'+wk,f);self.update();}).catch(function(){self._ftL[wk]=0;});};
 Comp.prototype.activeTask=function(days){var i=(new Date().getDay()+6)%7,ts=(days[i]&&days[i].tasks)||[];for(var k=ts.length-1;k>=0;k--)if(ts[k].active)return ts[k];return null;};
 Comp.prototype.syncDerived=function(){var d=this.viewDays(),act=this.activeTask(d),h=0;d.forEach(function(x){(x.tasks||[]).forEach(function(t){h+=t.hrs||0;});});this.hours=h;this.punch=act?{start:act.start,siteId:act.siteId,lieu:act.lieu,addr:act.addr}:null;};
 Comp.prototype.loadPunch=function(){return this.loadWeek();};
@@ -366,7 +388,10 @@ Comp.prototype.flushOps=function(){var self=this;if(this._fl||!navigator.onLine|
       if(op.type==='start')self.logGps(op,res.row);
       if(op.type==='gps')self.updGps(op);
       jset(LSK_OPS,self.ops().filter(function(x){return x.id!==op.id;}));
-      if(res.row&&op.week===self.weekKey())self.ftSet(res.row);self.sendErr='';self.update();next();
+      if(res.row&&op.week===self.weekKey())self.ftSet(res.row);
+      else if(res.row){self.fts=self.fts||{};self.fts[op.week]={days:res.row.days,updated_at:res.row.updated_at,total_h:res.row.total_h};jset(LSK_FT+self.user.id+'_'+op.week,self.fts[op.week]);}
+      if(op.type==='add'||op.type==='edit'||op.type==='delete')self.auditCorr(op);
+      self.sendErr='';self.update();next();
     }).catch(function(e){self._fl=false;if(navigator.onLine)self.sendErr='punch non envoyé ('+netMsg(e)+')';self.update();});})();};
 Comp.prototype.logGps=function(op,row){var tk=null;((row&&row.days&&row.days[op.dayIdx]&&row.days[op.dayIdx].tasks)||[]).forEach(function(t){if(t.opId===op.id)tk=t;});
   post('punch_gps_log',{id:'g'+op.id,uid:this.user.id,emp:this.me.nom,date:op.date,heure:op.hhmm,lieu:op.lieu,addr:op.addr||'',site_id:op.siteId||null,task_id:tk?tk.id:null,src:'pending',created_at:new Date(op.ts).toISOString(),updated_at:new Date().toISOString()},'resolution=merge-duplicates,return=minimal').catch(function(){});};
@@ -561,16 +586,46 @@ Comp.prototype.pickPhoto=function(sid,galerie){var self=this,reste=PH_MAX-phList
 Comp.prototype.retirerPhoto=function(sid,i){if(typeof confirm==='function'&&!confirm('Retirer cette photo de la fiche ?'))return;
   this.setState(function(s){var b={},a={},l=phListe(s.photoData[sid]).slice();l.splice(i,1);b[sid]=l;a[sid]=l.length?s.photo[sid]:null;return{photo:Object.assign({},s.photo,a),photoData:Object.assign({},s.photoData,b)};});};
 
-/* ---------- Correction / suppression d'un punch (semaine en cours) — soumise au superviseur ---------- */
-Comp.prototype.openPunchEdit=function(dayIdx,t){this.setState({pe:{dayIdx:dayIdx,k:t.k||'',sig:sig(t),lieu:t.lieu||'',start:t.start||'',end:t.end||'',active:!!t.active,confirm:false},screen:'punchedit'});};
-Comp.prototype.savePunchEdit=function(){var e=this.state.pe;if(!e)return;var lieu=String(e.lieu||'').trim(),st=String(e.start||'').trim(),en=String(e.end||'').trim();
+/* ---------- Corrections des heures par l'employé : modifier, supprimer ou ajouter un punch oublié ----------
+   Réglage de l'équipe dans sa-admin › Temps · Paie › Corrections (affichage_regles « admin|reglage:corrections ») :
+   actif (oui par défaut), délai en jours (7 par défaut, 0 = aujourd'hui seulement), approbation du superviseur (oui par défaut),
+   motif obligatoire (oui par défaut). Chaque correction garde une trace : qui, quand, avant / après, motif. */
+var CORR_ID='admin|reglage:corrections';
+function corrReg(self){var L=(self&&self.affRegles)||jget('sa_terrain_affichage',[]),r=(Array.isArray(L)?L:[]).filter(function(x){return x&&x.id===CORR_ID;})[0],m=(r&&r.masques)||{};
+  var dl=parseInt(m.delai,10);return{actif:m.actif!==false,delai:isNaN(dl)||dl<0?7:Math.min(dl,62),appro:m.approbation!==false,motif:m.motif!==false};}
+/* Date (AAAA-MM-JJ) du jour i de la semaine wk */
+function jourDe(wk,i){return iso(addDays(new Date(wk+'T12:00:00'),i));}
+Comp.prototype.corrOk=function(date){var R=corrReg(this);if(!R.actif)return false;var t=iso(new Date()),min=iso(addDays(new Date(),-R.delai));return date<=t&&date>=min;};
+Comp.prototype.corrRefus=function(){var R=corrReg(this);return R.actif?'Ce jour dépasse le délai de correction ('+(R.delai?R.delai+' jour'+(R.delai>1?'s':''):'aujourd’hui seulement')+') — demandez au bureau':'Les corrections se font au bureau — appelez votre superviseur';};
+Comp.prototype.openPunchEdit=function(dayIdx,t,wk){wk=wk||this.weekKey();if(!this.corrOk(jourDe(wk,dayIdx))){this.flash(this.corrRefus());return;}
+  this.setState({pe:{dayIdx:dayIdx,wk:wk,k:t.k||'',sig:sig(t),lieu:t.lieu||'',start:t.start||'',end:t.end||'',active:!!t.active,motif:'',avant:{lieu:t.lieu||'',start:t.start||'',end:t.end||''},confirm:false},screen:'punchedit'});};
+Comp.prototype.openPunchAdd=function(dayIdx,wk){wk=wk||this.weekKey();if(!this.corrOk(jourDe(wk,dayIdx))){this.flash(this.corrRefus());return;}
+  this.setState({pe:{isNew:true,dayIdx:dayIdx,wk:wk,lieu:'',siteId:null,start:'',end:'',active:false,motif:'',confirm:false},screen:'punchedit'});};
+/* Le nouveau créneau ne doit pas chevaucher un autre punch fermé de la même journée */
+function chevauche(tasks,st,en,skip){var a=minsOf(st),b=minsOf(en);if(b<=a)b+=1440;
+  return(tasks||[]).filter(function(t){return t!==skip&&t.start&&t.end&&!t.active;}).some(function(t){var x=minsOf(t.start),y=minsOf(t.end);if(y<=x)y+=1440;return a<y&&x<b;});}
+function minsOf(h){var p=String(h).split(':');return(+p[0])*60+(+p[1]);}
+Comp.prototype.savePunchEdit=function(){var e=this.state.pe;if(!e)return;var R=corrReg(this),lieu=String(e.lieu||'').trim(),st=String(e.start||'').trim(),en=String(e.end||'').trim(),motif=String(e.motif||'').trim(),wk=e.wk||this.weekKey();
   if(!lieu){this.flash('Le lieu ne peut pas être vide');return;}if(!HM.test(st)){this.flash('Heure de début invalide (HH:MM)');return;}if(en&&!HM.test(en)){this.flash('Heure de fin invalide (HH:MM)');return;}
   if(!e.active&&!en){this.flash('Indiquez l’heure de fin');return;}
+  if(en&&st===en){this.flash('Le début et la fin sont identiques');return;}
+  if(R.motif&&motif.length<3){this.flash('Indiquez le motif de la correction (ex. : oublié de puncher, app bloquée)');return;}
+  if(!this.corrOk(jourDe(wk,e.dayIdx))){this.flash(this.corrRefus());return;}
+  var d=this.viewDaysWk(wk)[e.dayIdx]||emptyDay(),moi=e.isNew?null:findTask(d,e);
+  if(en&&chevauche(d.tasks,st,en,moi)){this.flash('Ce créneau chevauche un autre punch de la journée');return;}
   var now=Date.now();this.setState({pe:null,screen:'temps'});
-  this.enqueueOp({type:'edit',id:rid('e'),ts:now,uid:this.user.id,week:this.weekKey(),dayIdx:e.dayIdx,k:e.k,sig:e.sig,lieu:lieu,start:st,end:en});
-  this.flash('Correction enregistrée — le superviseur la validera');};
-Comp.prototype.deletePunch=function(){var e=this.state.pe;if(!e)return;if(!e.confirm){this.setState({pe:Object.assign({},e,{confirm:true})});return;}
-  this.setState({pe:null,screen:'temps'});this.enqueueOp({type:'delete',id:rid('x'),ts:Date.now(),uid:this.user.id,week:this.weekKey(),dayIdx:e.dayIdx,k:e.k,sig:e.sig});this.flash('Punch supprimé');};
+  if(e.isNew){var sm=REF.list.filter(function(x){return norm(x.nom)===norm(lieu);})[0];
+    this.enqueueOp({type:'add',id:rid('a'),ts:now,uid:this.user.id,week:wk,dayIdx:e.dayIdx,lieu:lieu,siteId:e.siteId||(sm&&sm.id)||null,start:st,end:en,motif:motif,appro:R.appro});}
+  else this.enqueueOp({type:'edit',id:rid('e'),ts:now,uid:this.user.id,week:wk,dayIdx:e.dayIdx,k:e.k,sig:e.sig,lieu:lieu,start:st,end:en,motif:motif,avant:e.avant||null,appro:R.appro});
+  this.flash((e.isNew?'Punch ajouté':'Correction enregistrée')+(R.appro?' — le superviseur la validera':' — gardée dans l’historique du bureau'));};
+Comp.prototype.deletePunch=function(){var e=this.state.pe;if(!e||e.isNew)return;var R=corrReg(this),motif=String(e.motif||'').trim();
+  if(R.motif&&motif.length<3){this.flash('Indiquez le motif de la suppression');return;}
+  if(!e.confirm){this.setState({pe:Object.assign({},e,{confirm:true})});return;}
+  this.setState({pe:null,screen:'temps'});this.enqueueOp({type:'delete',id:rid('x'),ts:Date.now(),uid:this.user.id,week:e.wk||this.weekKey(),dayIdx:e.dayIdx,k:e.k,sig:e.sig,motif:motif});this.flash('Punch supprimé — le bureau en garde la trace');};
+/* Journal d'audit (même table que sa-admin et SA Platform) : trace permanente, jamais bloquante */
+Comp.prototype.auditCorr=function(op){var A={add:'AJOUT_PUNCH',edit:'CORRECTION_PUNCH',delete:'SUPPRESSION_PUNCH'};
+  post('audit_log',{acteur:this.user.id,acteur_nom:this.me.nom,action:A[op.type],ressource:'feuilles_temps',ressource_id:this.user.id+'_'+op.week,
+    details:{jour:jourDe(op.week,op.dayIdx),avant:op.avant||(op.type==='add'?null:{sig:op.sig}),apres:op.type==='delete'?null:{lieu:op.lieu,start:op.start,end:op.end},motif:op.motif||'',approbation:op.appro!==false},appareil:'sa-terrain'}).catch(function(){});};
 
 /* ---------- Logistique : sortie d'inventaire → bon de livraison signé (mêmes tables et formats que SA Platform) ---------- */
 Comp.prototype.logSiteObj=function(){var cj=this.curJob();return cj?(siteById(cj.site)||pseudoSite(cj.site,'')):null;};
@@ -800,8 +855,20 @@ Comp.prototype.vals=function(){
   var pn={active:!!act,idle:!act,hasPending:opsN>0,pendingTxt:opsN+' opération(s) de punch en attente d’envoi — rien n’est perdu',
     statusTxt:act?('Punché depuis '+act.start+' · '+fmtMin(liveMin)):'Aucun punch actif',title:act?act.lieu:'Prêt à puncher',dayTotal:fmtH(dayH),weekTotal:fmtH(weekH),
     openStart:function(){self.openPunchForm(null);},openStop:function(){self.openStopForm();},
-    days:vd.map(function(d,i){var dt=addDays(mon,i);return{label:DL3[i]+' '+dt.getDate(),total:fmtH(closedH(d)+(i===tIdx?liveMin/60:0)),bg:i===tIdx?'var(--color-accent-100)':'transparent',
-      tasks:(d.tasks||[]).map(function(t){return{h:t.start+(t.end?' → '+t.end:' → en cours'),lieu:t.lieu,dur:t.active?fmtMin(minsFrom(t.start,hhmm(nw))):fmtH(t.hrs||0),pend:t.pendingValidation?'À valider':'',edit:function(){self.openPunchEdit(i,t);}};})};})};
+    days:[]};
+  /* Semaine affichée (cette semaine ou une semaine passée encore dans le délai de correction) */
+  var CR=corrReg(this),tOff=st.tOff||0,twk=this.tWeek(),tMon=new Date(twk+'T12:00:00'),curW=tOff===0,todayIso=iso(nw);
+  var minOff=CR.actif?-Math.round((mondayOf(nw)-mondayOf(addDays(nw,-CR.delai)))/(7*864e5)):0;
+  if(!curW)this.loadFtWeek(twk);var tvd=curW?vd:this.viewDaysWk(twk),tLoad=!curW&&!this.ftOf(twk);
+  pn.days=tvd.map(function(d,i){var dt=addDays(tMon,i),di=iso(dt),ok=self.corrOk(di),today=curW&&i===tIdx;
+    return{label:DL3[i]+' '+dt.getDate(),total:di>todayIso?'':fmtH(closedH(d)+(today?liveMin/60:0)),bg:today?'var(--color-accent-100)':'transparent',canAdd:ok,add:function(){self.openPunchAdd(i,twk);},
+      tasks:(d.tasks||[]).map(function(t){return{h:t.start+(t.end?' → '+t.end:' → en cours'),lieu:t.lieu,dur:t.active?fmtMin(minsFrom(t.start,hhmm(nw))):fmtH(t.hrs||0),
+        pend:t.pendingValidation?'À valider':((t.hist&&t.hist.length)||t.correctedBy?'Corrigé':''),edit:function(){self.openPunchEdit(i,t,twk);}};})};});
+  Object.assign(pn,{wkTitle:curW?'Cette semaine':(tOff===-1?'Semaine dernière':'Semaine du '+tMon.getDate()+' '+MOIS[tMon.getMonth()]),wkLoading:tLoad,
+    canPrev:tOff>minOff,prev:function(){self.setState({tOff:tOff-1});},canNext:!curW,next:function(){self.setState({tOff:Math.min(0,tOff+1)});},
+    wkTotal:curW?'':fmtH(tvd.reduce(function(s2,d){return s2+closedH(d);},0)),
+    corrNote:!CR.actif?'Les corrections d’heures se font au bureau : appelez votre superviseur.':
+      'Touchez un punch pour le corriger ou le supprimer, ou « + Oublié » pour ajouter un punch manqué'+(CR.delai?' (jusqu’à '+CR.delai+' jour'+(CR.delai>1?'s':'')+' en arrière)':' (aujourd’hui seulement)')+'. '+(CR.motif?'Le motif est demandé. ':'')+(CR.appro?'Chaque correction est soumise au superviseur.':'Chaque correction est gardée dans l’historique du bureau.')});
   var pq=norm(st.pf.q);
   var pfSites=REF.list.filter(function(s){return!pq||norm(s.nom+' '+s.ville).indexOf(pq)>=0;}).slice(0,pq?20:8).map(function(s){var on=st.pf.siteId===s.id;
     return{nom:s.nom,ville:s.ville||'—',bg:on?'var(--color-text)':'transparent',fg:on?'var(--color-bg)':'var(--color-text)',go:function(){self.setState({pf:Object.assign({},st.pf,{siteId:s.id,lieu:s.nom})});}};});
@@ -902,7 +969,13 @@ Comp.prototype.vals=function(){
     sendHiv:function(){self.sendHiv();}};
   // ---- Correction de punch
   var pe=st.pe,setPe=function(k){return function(e){var o={};o[k]=e.target.value;self.setState({pe:Object.assign({},st.pe,o,{confirm:false})});};};
-  var peV={isPunchEdit:scr==='punchedit'&&!!pe,pe:pe?{lieu:pe.lieu,start:pe.start,end:pe.end,active:pe.active,onLieu:setPe('lieu'),onStart:setPe('start'),onEnd:setPe('end'),
+  var peCR=corrReg(this),peSug=pe&&pe.isNew&&String(pe.lieu||'').trim().length>=2&&!pe.siteId?REF.list.filter(function(x){return norm(x.nom).indexOf(norm(pe.lieu))>=0;}).slice(0,5):[];
+  var peV={isPunchEdit:scr==='punchedit'&&!!pe,pe:pe?{lieu:pe.lieu,start:pe.start,end:pe.end,active:pe.active,onLieu:function(e){self.setState({pe:Object.assign({},st.pe,{lieu:e.target.value,siteId:null,confirm:false})});},onStart:setPe('start'),onEnd:setPe('end'),
+    titre:pe.isNew?'Ajouter un punch oublié':'Corriger un punch',jour:(function(){var d=new Date(jourDe(pe.wk||self.weekKey(),pe.dayIdx)+'T12:00:00');return JOURS[d.getDay()]+' '+d.getDate()+' '+MOIS[d.getMonth()];})(),
+    motif:pe.motif||'',onMotif:setPe('motif'),motifLbl:peCR.motif?'Motif (obligatoire)':'Motif (facultatif)',canDel:!pe.isNew,
+    avantTxt:pe.avant?'Avant : '+(pe.avant.start||'?')+' → '+(pe.avant.end||'en cours')+' · '+(pe.avant.lieu||''):'',
+    sug:peSug.map(function(x){return{nom:x.nom,go:function(){self.setState({pe:Object.assign({},self.state.pe,{lieu:x.nom,siteId:x.id})});}};}),hasSug:peSug.length>0,
+    apresTxt:peCR.appro?'La correction sera marquée « à valider » pour le superviseur. Le bureau voit l’heure d’avant, la nouvelle heure et le motif.':'Le bureau voit l’heure d’avant, la nouvelle heure et le motif.',
     delLabel:pe.confirm?'Confirmer la suppression':'Supprimer ce punch',save:function(){self.savePunchEdit();},del:function(){self.deletePunch();},cancel:function(){self.setState({pe:null,screen:'temps'});}}:{}};
   // ---- Photo jointe à une demande
   var CL={annonce:'Annonce',infolettre:'Infolettre',information:'Information',lettre:'Lettre',procedure:'Procédure'},cms=(this.comm||[]).slice().sort(function(a,b){return(b.epingle?1:0)-(a.epingle?1:0)||String(b.date_pub||'').localeCompare(String(a.date_pub||''));}),

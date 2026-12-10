@@ -97,10 +97,13 @@ rep('Aucun punch actif — punchez dans SA Platform','Prochain arrêt de la tour
 rep('<sa-i n="login" s="24"></sa-i>Ouvrir la fiche</button>','<sa-i n="clipboard" s="24"></sa-i>Ouvrir la fiche</button><button class="btn btn-secondary" onClick="{{ nextJob.punchHere }}" style="min-height:52px;font-size:18px;gap:10px"><sa-i n="login" s="22"></sa-i>Puncher ici</button>')
 FIELD=lambda lab,inner: '<div class="field"><label style="font-size:15px">%s</label>%s</div>'%(lab,inner)
 TEMPS=('<sc-if value="{{ isTemps }}"><div style="padding:20px;display:flex;flex-direction:column;gap:20px"><h1 style="margin:0;font-size:38px;line-height:1">Temps</h1>'+PANEL+
- '<div style="display:flex;flex-direction:column"><h3 style="margin:0 0 6px;font-size:24px">Cette semaine</h3>'
- '<sc-for list="{{ pn.days }}" as="d"><div style="border-top:1px solid var(--color-divider);padding:10px 8px;background:{{ d.bg }}"><div style="display:flex;justify-content:space-between;font:600 20px var(--font-heading)"><span>{{ d.label }}</span><span>{{ d.total }}</span></div>'
+ '<div style="display:flex;flex-direction:column"><div style="display:flex;align-items:center;gap:8px;margin:0 0 6px"><sc-if value="{{ pn.canPrev }}"><button class="btn btn-secondary" onClick="{{ pn.prev }}" aria-label="Semaine précédente" style="min-height:44px;min-width:44px;padding:0 10px">◀</button></sc-if>'
+ '<h3 style="margin:0;font-size:24px;flex:1">{{ pn.wkTitle }}</h3><span style="font:600 18px var(--font-heading)">{{ pn.wkTotal }}</span><sc-if value="{{ pn.canNext }}"><button class="btn btn-secondary" onClick="{{ pn.next }}" aria-label="Semaine suivante" style="min-height:44px;min-width:44px;padding:0 10px">▶</button></sc-if></div>'
+ '<sc-if value="{{ pn.wkLoading }}"><div style="font-size:15px;padding:6px 0">Chargement de la semaine…</div></sc-if>'
+ '<sc-for list="{{ pn.days }}" as="d"><div style="border-top:1px solid var(--color-divider);padding:10px 8px;background:{{ d.bg }}"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;font:600 20px var(--font-heading)"><span style="flex:1">{{ d.label }}</span><span>{{ d.total }}</span>'
+ '<sc-if value="{{ d.canAdd }}"><button onClick="{{ d.add }}" aria-label="Ajouter un punch oublié — {{ d.label }}" style="all:unset;cursor:pointer;font:500 15px var(--font-body);border:1px solid var(--color-text);padding:6px 10px;min-height:20px">+ Oublié</button></sc-if></div>'
  '<sc-for list="{{ d.tasks }}" as="t"><button onClick="{{ t.edit }}" style="all:unset;cursor:pointer;display:flex;gap:10px;font-size:15px;padding:8px 0;min-height:32px"><span style="flex:none;min-width:118px">{{ t.h }}</span><span style="flex:1;min-width:0;text-decoration:underline">{{ t.lieu }} <b>{{ t.pend }}</b></span><span style="flex:none">{{ t.dur }}</span></button></sc-for></div></sc-for></div>'
- '<div style="font-size:14px;line-height:1.4">Touchez un punch de la semaine pour le corriger ou le supprimer. Chaque correction est soumise au superviseur.</div></div></sc-if>\n')
+ '<div style="font-size:14px;line-height:1.4">{{ pn.corrNote }}</div></div></sc-if>\n')
 PUNCHF=('<sc-if value="{{ isPunchForm }}"><div style="padding:20px;display:flex;flex-direction:column;gap:16px"><h1 style="margin:0;font-size:34px;line-height:1.05">Démarrer un punch</h1>'
  '<sc-if value="{{ pf.willClose }}"><div style="font-size:15px;border:1px solid var(--color-divider);padding:10px;line-height:1.35">{{ pf.closeTxt }}</div></sc-if>'
  '<sc-if value="{{ pf.bloque }}"><button class="btn btn-secondary" onClick="{{ pf.voirTaches }}" style="min-height:52px;font-size:18px">Ouvrir la fiche (tâches, relevés)</button><button class="btn btn-secondary" onClick="{{ pf.demanderOk }}" style="min-height:52px;font-size:18px">{{ pf.demOkLbl }}</button></sc-if>'
@@ -349,13 +352,16 @@ else: print('!! bloc isHivForm')
 rep('Le répartiteur est avisé immédiatement et vous rappelle.','La demande part au bureau tout de suite. Pour une urgence, appelez aussi le bureau.',1)
 rep('<button class="btn btn-primary" onClick="{{ sendDemande }}"','<button class="btn btn-secondary" onClick="{{ demPhotoBtn }}" style="min-height:52px;font-size:18px;gap:10px"><sa-i n="camera" s="20"></sa-i>{{ demPhotoLbl }}</button><button class="btn btn-primary" onClick="{{ sendDemande }}"',1)
 # Correction d'un punch
-PEDIT=('<sc-if value="{{ isPunchEdit }}"><div style="padding:20px;display:flex;flex-direction:column;gap:16px"><h1 style="margin:0;font-size:34px;line-height:1.05">Corriger un punch</h1>'
- +FIELD('Lieu','<input class="input" value="{{ pe.lieu }}" onInput="{{ pe.onLieu }}" style="min-height:52px;font-size:18px">')
+PEDIT=('<sc-if value="{{ isPunchEdit }}"><div style="padding:20px;display:flex;flex-direction:column;gap:16px"><h1 style="margin:0;font-size:34px;line-height:1.05">{{ pe.titre }}</h1>'
+ +'<div style="font:600 20px var(--font-heading)">{{ pe.jour }}</div><sc-if value="{{ pe.avantTxt }}"><div style="font-size:15px">{{ pe.avantTxt }}</div></sc-if>'
+ +FIELD('Lieu','<input class="input" value="{{ pe.lieu }}" onInput="{{ pe.onLieu }}" placeholder="Site ou lieu" style="min-height:52px;font-size:18px">')
+ +'<sc-if value="{{ pe.hasSug }}"><div style="display:flex;flex-direction:column;border:1px solid var(--color-divider)"><sc-for list="{{ pe.sug }}" as="g"><button onClick="{{ g.go }}" style="all:unset;cursor:pointer;padding:10px 12px;border-bottom:1px solid var(--color-divider);font-size:17px">{{ g.nom }}</button></sc-for></div></sc-if>'
  +FIELD('Début','<input class="input" type="time" value="{{ pe.start }}" onInput="{{ pe.onStart }}" style="min-height:52px;font-size:18px">')
  +FIELD('Fin','<input class="input" type="time" value="{{ pe.end }}" onInput="{{ pe.onEnd }}" style="min-height:52px;font-size:18px">')
  +'<sc-if value="{{ pe.active }}"><div style="font-size:15px">Punch en cours : laissez la fin vide pour qu’il continue.</div></sc-if>'
- +'<div style="font-size:15px;line-height:1.4">La correction sera marquée « à valider » pour le superviseur.</div>'
- +BTN('btn-primary','pe.save','check','Enregistrer')+BTN('btn-secondary','pe.del','x','{{ pe.delLabel }}','52px;font-size:18px')+BTN('btn-secondary','pe.cancel','left','Annuler','52px;font-size:18px')+'</div></sc-if>\n')
+ +FIELD('{{ pe.motifLbl }}','<textarea class="input" value="{{ pe.motif }}" aria-label="Motif" placeholder="Ex. : oublié de puncher, app bloquée, mauvaise heure" onInput="{{ pe.onMotif }}" style="min-height:80px;font-size:17px"></textarea>')
+ +'<div style="font-size:15px;line-height:1.4">{{ pe.apresTxt }}</div>'
+ +BTN('btn-primary','pe.save','check','Enregistrer')+'<sc-if value="{{ pe.canDel }}">'+BTN('btn-secondary','pe.del','x','{{ pe.delLabel }}','52px;font-size:18px')+'</sc-if>'+BTN('btn-secondary','pe.cancel','left','Annuler','52px;font-size:18px')+'</div></sc-if>\n')
 anchor3='<sc-if value="{{ isLog }}">'
 if anchor3 in M: M=M.replace(anchor3,PEDIT+anchor3,1)
 else: print('!! ancre isLog (PEDIT)')
@@ -434,7 +440,7 @@ AFF('onClick="{{ goLog }}"','accueil.logistique','button')
 AFF('onClick="{{ goHiv }}" style="all:unset;cursor:pointer;background:var(--color-bg)','accueil.hivernage','button')
 AFF('onClick="{{ goDemandes }}" style="all:unset;cursor:pointer;background:var(--color-bg)','accueil.demande','button')
 AFF('href="tel:{{ bureauTel }}" style="text-decoration:none;color:inherit;background:var(--color-bg)','accueil.bureau','a')
-AFF('<h3 style="margin:0 0 6px;font-size:24px">Cette semaine</h3>','temps.semaine')
+AFF('<div style="display:flex;align-items:center;gap:8px;margin:0 0 6px">','temps.semaine')
 AFF('<h3 style="margin:0;font-size:24px">Mes visites récurrentes</h3>','planning.recurrentes')
 AFF('<h3 style="margin:0 0 6px;font-size:24px">Mes demandes</h3>','demandes.historique')
 open(os.path.join(OUT,'terrain.markup.html'),'w',encoding='utf-8').write(M)
