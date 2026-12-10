@@ -743,7 +743,7 @@ Comp.prototype.vals=function(){
   var aff=this.affEtat(),affOk=function(k){return!window.SAAff||window.SAAff.visible(aff,k);};if(window.SAAff)window.SAAff.appliquer(document,aff);
   if(AFF_ECRANS[this.state.screen]&&!affOk(AFF_ECRANS[this.state.screen]))this.state.screen='today';
   var self=this,st=this.state,scr=st.screen,me=this;this.syncDerived();
-  var titles={logistique:'Logistique',hivernage:'Hivernage',hivForm:'Hivernage',punchedit:'Corriger un punch',temps:'Temps',punchform:'Démarrer un punch',stopform:'Terminer la journée',demandes:'Demandes',comm:'Communications',commView:'Communication',today:'La Tournée',fiche:'Fiche technique',planning:'Planning',profil:'Profil',soon:st.soon||'Bientôt'};
+  var titles={logistique:'Logistique',hivernage:'Hivernage',hivForm:'Hivernage',punchedit:st.pe&&st.pe.isNew?'Punch oublié':'Corriger un punch',temps:'Temps',punchform:'Démarrer un punch',stopform:'Terminer la journée',demandes:'Demandes',comm:'Communications',commView:'Communication',today:'La Tournée',fiche:'Fiche technique',planning:'Planning',profil:'Profil',soon:st.soon||'Bientôt'};
   var cj=this.curJob();
   var jobs=this.jobs.map(function(j){var s=siteById(j.site)||pseudoSite(j.site,''),isDone=j.statut==='fait'||!!st.validated[j.site],isCur=!!cj&&cj.id===j.id&&!isDone;
     return Object.assign({},j,{h:j.hl,nom:s.nom,ville:s.ville,typeCourt:TY(s.type).court,isDone:isDone,isCur:isCur,canPunch:!isDone&&!isCur,nodeBg:isDone?'var(--color-accent-700)':isCur?'var(--color-text)':'var(--color-bg)',op:isDone?0.6:1,fw:isCur?600:400,punch:function(){self.open(j.id);}});});
