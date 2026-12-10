@@ -25,6 +25,7 @@ test('punch : corriger l’heure de fin depuis le téléphone (protocole SA Plat
   await page.getByRole('button', { name: /07:00 → 08:00/ }).click();
   assert.match(await text(page), /Corriger un punch/);
   await page.locator('input[type=time]').nth(1).fill('09:00');
+  await page.getByLabel('Motif').fill('Oublié de dépuncher');
   await page.getByRole('button', { name: 'Enregistrer' }).click();
   await noQueue(page);
   const t = db.rows('feuilles_temps')[0].days[dayIdx()].tasks[0];
@@ -41,6 +42,7 @@ test('punch : suppression en deux temps, avec pierre tombale pour la synchro de 
   await ready(page);
   await T(page, () => window.__terrain.go('temps'));
   await page.getByRole('button', { name: /07:00 → 08:00/ }).click();
+  await page.getByLabel('Motif').fill('Punch en double');
   await page.getByRole('button', { name: 'Supprimer ce punch' }).click();
   assert.equal(db.writes('feuilles_temps').length, 0, 'la première touche demande seulement confirmation');
   await page.getByRole('button', { name: 'Confirmer la suppression' }).click();
