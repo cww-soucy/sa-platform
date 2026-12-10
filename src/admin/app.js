@@ -2629,23 +2629,38 @@ Comp.prototype.globVals=function(){var self=this,st=this.state,D=this.D;if(!D||s
 /* ═════════════ COMMUNICATION : infolettre du lundi, informations, lettres et procédures — internes ou externes ═════════════
    Tables communications / communication_lectures. Les communications internes publiées se lisent dans sa-terrain
    (« J'ai lu ») ; une procédure à confirmer doit être relue à chaque nouvelle version. */
-var COM_T=[['infolettre','Infolettre'],['information','Information'],['lettre','Lettre'],['procedure','Procédure']],COM_L={};COM_T.forEach(function(t){COM_L[t[0]]=t[1];});
+var COM_T=[['annonce','Annonce'],['infolettre','Infolettre'],['information','Information'],['lettre','Lettre'],['procedure','Procédure']],COM_L={};COM_T.forEach(function(t){COM_L[t[0]]=t[1];});
 var COM_S={brouillon:'Brouillon',publie:'Publiée',archive:'Archivée'};
+/* Destinataires d'une communication interne (colonne cibles, jsonb) — null = toute l'équipe ;
+   {mode:'groupes',roles:[],depts:[]} = un ou plusieurs rôles / départements ; {mode:'personnes',uids:[]} = des personnes choisies.
+   Même règle que sa-terrain (comVise dans src/terrain/app.js). */
+var COM_ROLES={technicien:'Techniciens',employe:'Employés',superviseur:'Superviseurs',admin:'Administrateurs',superadmin:'Administrateurs'};
+function comVise(c,p){var k=c&&c.cibles;if(!k||typeof k!=='object'||!k.mode||k.mode==='tous')return true;
+  if(k.mode==='personnes')return(k.uids||[]).indexOf(p.id)>=0;
+  if(k.mode==='groupes')return(k.roles||[]).indexOf(p.role)>=0||(k.depts||[]).indexOf(p.dept)>=0;return true;}
+function comCibleMode(f){var k=f&&f.cibles;return k&&typeof k==='object'&&(k.mode==='personnes'||k.mode==='groupes')?k.mode:'tous';}
 Comp.prototype.loadComms=function(force){var self=this;if(!force&&this.comms!==undefined)return;this.comms=null;
   Promise.all([soft('communications?select=*&order=created_at.desc',[]),soft('communication_lectures?select=id,comm_id,uid,emp_nom,version,lu_at',[])])
     .then(function(r){self.comms=r[0];self.comLect=r[1];self.update();});};
-Comp.prototype.comEquipe=function(){var D=this.D;return D.comptes.filter(function(c){return D.statut[c.id]!=='inactif'&&(estTravailleur(c.role)||(D.actifsPunch||{})[c.id]);}).sort(triPersonne);};
+Comp.prototype.comEquipe=function(com){var D=this.D;return D.comptes.filter(function(c){return D.statut[c.id]!=='inactif'&&(estTravailleur(c.role)||(D.actifsPunch||{})[c.id])&&(!com||comVise(com,c));}).sort(triPersonne);};
+/* Résumé lisible des destinataires (liste, impression, colonne destinataires) */
+Comp.prototype.comPourTxt=function(f){var m=comCibleMode(f),k=f.cibles||{},nm=this.names();if(m==='tous')return'Toute l’équipe';
+  if(m==='personnes')return(k.uids||[]).map(function(u){return nm[u]||u;}).join(', ');
+  return(k.roles||[]).map(function(r){return COM_ROLES[r]||r;}).concat(k.depts||[]).join(', ');};
+Comp.prototype.comCible=function(op,v){var cm=this.state.cm;if(!cm)return;var f=Object.assign({},cm.f),k=Object.assign({mode:'tous',uids:[],roles:[],depts:[]},f.cibles||{});
+  if(op==='mode'){k.mode=v;}else{var l=(k[op]||[]).slice(),i=l.indexOf(v);if(i>=0)l.splice(i,1);else l.push(v);k[op]=l;}
+  f.cibles=k.mode==='tous'?null:(k.mode==='personnes'?{mode:'personnes',uids:k.uids||[]}:{mode:'groupes',roles:k.roles||[],depts:k.depts||[]});this.setState({cm:Object.assign({},cm,{f:f})});};
 /* Qui a lu (la version en cours, pour une procédure) — et qui ne l'a pas encore fait */
 Comp.prototype.comLus=function(c){var v=c.version||1,L=(this.comLect||[]).filter(function(l){return l.comm_id===c.id&&(c.type!=='procedure'||(l.version||1)>=v);}),by={};L.forEach(function(l){by[l.uid]=l;});
-  var eq=this.comEquipe();return{lus:eq.filter(function(e){return by[e.id];}).map(function(e){return{nom:(e.prenom+' '+e.nom).trim(),at:by[e.id].lu_at};}),manque:eq.filter(function(e){return!by[e.id];}).map(function(e){return(e.prenom+' '+e.nom).trim();}),n:eq.length};};
+  var eq=this.comEquipe(c);return{lus:eq.filter(function(e){return by[e.id];}).map(function(e){return{nom:(e.prenom+' '+e.nom).trim(),at:by[e.id].lu_at};}),manque:eq.filter(function(e){return!by[e.id];}).map(function(e){return(e.prenom+' '+e.nom).trim();}),n:eq.length};};
 function comMonday(d){return iso(mondayOf(d||new Date()));}
 Comp.prototype.comBlank=function(type){var u=this.user,now=new Date(),mon=comMonday(now);
-  var f={id:'com-'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),type:type,portee:type==='lettre'?'externe':'interne',titre:'',resume:'',contenu:'',sections:[],semaine:null,destinataires:type==='lettre'?'':'Toute l’équipe',courriels:'',reference:'',version:1,
+  var f={id:'com-'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),type:type,portee:type==='lettre'?'externe':'interne',titre:'',resume:'',contenu:'',sections:[],semaine:null,destinataires:type==='lettre'?'':'Toute l’équipe',courriels:'',reference:'',version:1,cibles:null,
     confirmation:type==='procedure',statut:'brouillon',date_pub:iso(now),epingle:false,auteur:u.id,auteur_nom:(u.prenom+' '+u.nom).trim(),created_at:null,updated_at:null};
   if(type==='infolettre'){f.semaine=mon;f.date_pub=mon;f.titre='L’Hebdo terrain · semaine du '+fdate(mon);f.sections=[{titre:'Mot de la semaine',texte:''},{titre:'Retour sur la semaine dernière',texte:''},{titre:'Heures terrain par technicien',texte:''},{titre:'Cette semaine',texte:''},{titre:'Rappel sécurité',texte:''},{titre:'Bons coups',texte:''}];}
   return f;};
 Comp.prototype.comNew=function(type){var f=this.comBlank(type);this.setState({cm:{f:f,isNew:true,busy:false,confirm:false}});if(type==='infolettre')this.comFill();};
-Comp.prototype.comOpen=function(c){var f=JSON.parse(JSON.stringify(c));f.sections=Array.isArray(f.sections)?f.sections:[];this.setState({cm:{f:f,isNew:false,busy:false,confirm:false,orig:c.contenu+'|'+JSON.stringify(c.sections||[])}});};
+Comp.prototype.comOpen=function(c){var f=JSON.parse(JSON.stringify(c));f.sections=Array.isArray(f.sections)?f.sections:[];this.setState({cm:{f:f,isNew:false,busy:false,confirm:false,hadCibles:comCibleMode(c)!=='tous',orig:c.contenu+'|'+JSON.stringify(c.sections||[])}});};
 Comp.prototype.comSet=function(k,v){var cm=this.state.cm;if(!cm)return;var f=Object.assign({},cm.f);f[k]=v;this.setState({cm:Object.assign({},cm,{f:f})});};
 Comp.prototype.comSec=function(i,k,v){var cm=this.state.cm,f=Object.assign({},cm.f),s=f.sections.slice();if(k==='del')s.splice(i,1);else if(k==='up'){if(i>0){var x=s[i-1];s[i-1]=s[i];s[i]=x;}}else if(k==='add')s.push({titre:'',texte:''});else{s[i]=Object.assign({},s[i]);s[i][k]=v;}f.sections=s;this.setState({cm:Object.assign({},cm,{f:f})});};
 /* Remplit l'infolettre avec les vrais chiffres : semaine dernière (heures, relevés, sites, bons) et travaux prévus cette semaine */
@@ -2670,15 +2685,23 @@ Comp.prototype.comText=function(f){var t=(f.resume?f.resume+'\n\n':'');if(f.type
 Comp.prototype.comSave=function(statut,opts){var self=this,cm=this.state.cm;if(!cm||cm.busy)return;var f=cm.f,now=nowIso();opts=opts||{};
   if(!String(f.titre).trim()){this.flash('Le titre est requis');return;}
   if(f.type!=='infolettre'&&!String(f.contenu||'').trim()&&statut==='publie'){this.flash('Le contenu est vide');return;}
+  var mode=f.portee==='interne'?comCibleMode(f):'tous',k=f.cibles||{};
+  if(mode==='personnes'&&!(k.uids||[]).length){this.flash('Choisissez au moins une personne');return;}
+  if(mode==='groupes'&&!(k.roles||[]).length&&!(k.depts||[]).length){this.flash('Choisissez au moins un groupe');return;}
   var row={type:f.type,portee:f.portee,titre:String(f.titre).trim(),resume:f.resume||null,contenu:f.contenu||null,sections:f.sections||[],semaine:f.semaine||null,destinataires:f.destinataires||null,courriels:f.courriels||null,reference:f.reference||null,
     version:Number(f.version)||1,confirmation:!!f.confirmation,statut:statut||f.statut,date_pub:f.date_pub||null,epingle:!!f.epingle,updated_at:now};
+  /* Ciblage : la colonne cibles n'est envoyée que si elle sert (base pas encore à jour = « Toute l'équipe » fonctionne quand même) */
+  if(f.portee==='interne')row.destinataires=this.comPourTxt(mode==='tous'?{cibles:null}:f);
+  if(mode!=='tous')row.cibles=f.cibles;else if(cm.hadCibles)row.cibles=null;
   if(opts.bump){row.version=(Number(f.version)||1)+1;}
   this.setState({cm:Object.assign({},cm,{busy:true})});
   var p=cm.isNew?rest('POST','communications',Object.assign({id:f.id,auteur:f.auteur,auteur_nom:f.auteur_nom,created_at:now},row)):rest('PATCH','communications?id=eq.'+encodeURIComponent(f.id)+'&updated_at='+(f.updated_at?'eq.'+encodeURIComponent(f.updated_at):'is.null'),row);
   p.then(function(r){if(!cm.isNew&&!r.length){self.setState({cm:Object.assign({},self.state.cm,{busy:false})});self.flash('Cette communication vient d’être modifiée ailleurs — fermez et rouvrez-la avant d’enregistrer');return;}
     auditT(self,cm.isNew?'CREATION':'MODIFICATION','communications',f.id,{type:f.type,statut:row.statut,version:row.version});
     self.setState({cm:null});self.flash(row.statut==='publie'?(opts.bump?'Nouvelle version '+row.version+' publiée — chaque employé doit la relire':'Communication publiée'):row.statut==='archive'?'Communication archivée':'Brouillon enregistré');self.loadComms(true);})
-  .catch(function(x){self.setState({cm:Object.assign({},self.state.cm,{busy:false})});self.flash('Échec : '+netMsg(x));});};
+  .catch(function(x){self.setState({cm:Object.assign({},self.state.cm,{busy:false})});
+    if(row.cibles&&/cibles/.test(String((x&&x.message)||x)+' '+netMsg(x))){self.flash('Envoi ciblé pas encore activé : la base doit être mise à jour (migration du 10 décembre). En attendant, choisissez « Toute l’équipe ».');return;}
+    self.flash('Échec : '+netMsg(x));});};
 Comp.prototype.comDelete=function(){var self=this,cm=this.state.cm;if(!cm)return;if(!cm.confirm){this.setState({cm:Object.assign({},cm,{confirm:true})});return;}
   rest('DELETE','communications?id=eq.'+encodeURIComponent(cm.f.id)).then(function(){auditT(self,'SUPPRESSION','communications',cm.f.id,{titre:cm.f.titre});self.setState({cm:null});self.flash('Supprimé');self.loadComms(true);}).catch(function(x){self.flash('Échec : '+netMsg(x));});};
 Comp.prototype.comDup=function(){var cm=this.state.cm;if(!cm)return;var f=JSON.parse(JSON.stringify(cm.f)),b=this.comBlank(f.type);
@@ -2698,7 +2721,7 @@ Comp.prototype.comPrint=function(){var cm=this.state.cm;if(!cm)return;var f=cm.f
   auditT(this,'EXPORT','communications',f.id,{action:'impression'});};
 function fdateLong(s){if(!s)return'';var d=new Date(String(s).slice(0,10)+'T12:00:00');return d.getDate()+(d.getDate()===1?'er':'')+' '+MOIS[d.getMonth()]+' '+d.getFullYear();}
 Comp.prototype.comMail=function(){var cm=this.state.cm;if(!cm)return;var f=cm.f,D=this.D,to=String(f.courriels||'').trim();
-  if(!to&&f.portee==='interne')to=this.comEquipe().map(function(c){return c.email;}).filter(Boolean).join(',');
+  if(!to&&f.portee==='interne')to=this.comEquipe(f).map(function(c){return c.email;}).filter(Boolean).join(',');
   if(!to)this.flash('Aucune adresse — ajoutez des courriels (le message s’ouvre quand même)');
   var corps=(f.type==='lettre'&&f.destinataires?f.destinataires.split('\n')[0]+',\n\n':'Bonjour,\n\n')+this.comText(f)+'\n\n'+(f.auteur_nom||'')+'\nSoucy Aquatik';
   if(corps.length>1800){corps=corps.slice(0,1700)+'\n\n[… texte complet dans la version imprimée / PDF jointe]';this.flash('Texte long : joignez la version PDF (Imprimer → Enregistrer en PDF)');}
@@ -2714,9 +2737,9 @@ Comp.prototype.commVals=function(){var self=this,st=this.state,D=this.D;if(!D||s
     comQ:st.comQ||'',onComQ:function(e){self.setState({comQ:e.target.value});},
     comHebdo:hebdo?('Infolettre de la semaine du '+fdate(mon)+' : '+(hebdo.statut==='publie'?'publiée':'en brouillon')):'L’infolettre du lundi '+fdate(mon)+' n’est pas encore préparée.',comHebdoBtn:hebdo?'Ouvrir l’infolettre':'Préparer l’infolettre',
     comHebdoGo:function(){if(hebdo)self.comOpen(hebdo);else self.comNew('infolettre');},
-    comNewInfo:function(){self.comNew('information');},comNewLettre:function(){self.comNew('lettre');},comNewProc:function(){self.comNew('procedure');},comNewNews:function(){self.comNew('infolettre');},
+    comNewAnnonce:function(){self.comNew('annonce');},comNewInfo:function(){self.comNew('information');},comNewLettre:function(){self.comNew('lettre');},comNewProc:function(){self.comNew('procedure');},comNewNews:function(){self.comNew('infolettre');},
     comRows:rows.map(function(c){var l=c.portee==='interne'&&c.statut==='publie'?self.comLus(c):null;
-      return{type:COM_L[c.type]||c.type,titre:(c.epingle?'📌 ':'')+c.titre,sub:[c.reference,c.type==='procedure'?'v'+(c.version||1):'',c.resume].filter(Boolean).join(' · '),portee:c.portee==='externe'?'Externe'+(c.destinataires?' · '+c.destinataires.split('\n')[0]:''):'Interne',
+      return{type:COM_L[c.type]||c.type,titre:(c.epingle?'📌 ':'')+c.titre,sub:[c.reference,c.type==='procedure'?'v'+(c.version||1):'',c.resume].filter(Boolean).join(' · '),portee:c.portee==='externe'?'Externe'+(c.destinataires?' · '+c.destinataires.split('\n')[0]:''):'Interne · '+(comCibleMode(c)==='tous'?'Toute l’équipe':self.comPourTxt(c)),
         statut:COM_S[c.statut]||c.statut,date:fdate(c.date_pub||c.created_at),lu:l?(c.confirmation?'Confirmé ':'Lu ')+l.lus.length+' / '+l.n:'—',open:function(){self.comOpen(c);}};})};
   var cm=st.cm;out.cmOpen=!!cm;
   if(cm){var f=cm.f,set=function(k){return function(e){self.comSet(k,e.target.type==='checkbox'?e.target.checked:e.target.value);};},pub=f.statut==='publie',lus=!cm.isNew&&pub&&f.portee==='interne'?self.comLus(f):null;
@@ -2728,6 +2751,18 @@ Comp.prototype.commVals=function(){var self=this,st=this.state,D=this.D;if(!D||s
       onCmTitre:set('titre'),onCmResume:set('resume'),onCmContenu:set('contenu'),onCmDest:set('destinataires'),onCmMails:set('courriels'),onCmRef:set('reference'),onCmDate:set('date_pub'),
       cmIsNews:f.type==='infolettre',cmNotNews:f.type!=='infolettre',cmHasRef:f.type==='procedure'||f.type==='lettre',cmIsProc:f.type==='procedure',cmInterne:f.portee==='interne',
       cmContenuPh:f.type==='lettre'?'Madame, Monsieur,\n\n…':f.type==='procedure'?'1. Objet\n2. Équipement de protection\n3. Étapes\n4. En cas de problème':'Le message à communiquer…',
+      cmExterne:f.portee!=='interne',
+      cmCibModes:[['tous','Toute l’équipe'],['groupes','Par groupe (rôle, département)'],['personnes','Personnes choisies']].map(function(t){return Object.assign({label:t[1],go:function(){self.comCible('mode',t[0]);}},segS(comCibleMode(f)===t[0]));}),
+      cmCibGroupes:f.portee==='interne'&&comCibleMode(f)==='groupes',cmCibPersonnes:f.portee==='interne'&&comCibleMode(f)==='personnes',
+      cmCibGrp:(function(){var eq=self.comEquipe(),k=f.cibles||{},roles={},depts={};eq.forEach(function(e){if(e.role)roles[e.role]=1;if(e.dept)depts[e.dept]=1;});
+        return Object.keys(roles).sort().map(function(r){return{lbl:COM_ROLES[r]||r,on:(k.roles||[]).indexOf(r)>=0,tog:function(){self.comCible('roles',r);}};})
+          .concat(Object.keys(depts).sort().map(function(d){return{lbl:'Département : '+d,on:(k.depts||[]).indexOf(d)>=0,tog:function(){self.comCible('depts',d);}};}));})(),
+      cmCibPers:(function(){var k=f.cibles||{},q=norm(st.comCibQ||'');return self.comEquipe().filter(function(e){return!q||norm(e.prenom+' '+e.nom+' '+(e.dept||'')).indexOf(q)>=0;})
+        .map(function(e){return{lbl:(e.prenom+' '+e.nom).trim()+(e.dept?' · '+e.dept:''),on:(k.uids||[]).indexOf(e.id)>=0,tog:function(){self.comCible('uids',e.id);}};});})(),
+      cmCibQ:st.comCibQ||'',onCmCibQ:function(e){self.setState({comCibQ:e.target.value});},
+      cmCibTxt:(function(){if(f.portee!=='interne')return'';var eq=self.comEquipe(f),m=comCibleMode(f);
+        return m==='tous'?'Tout le personnel de terrain le verra dans sa-terrain ('+eq.length+' personne'+(eq.length>1?'s':'')+').':
+          eq.length?eq.length+' personne'+(eq.length>1?'s':'')+' le verr'+(eq.length>1?'ont':'a')+' dans sa-terrain : '+eq.map(function(e){return(e.prenom+' '+e.nom).trim();}).join(', ')+'.':'Personne n’est encore choisi.';})(),
       cmConf:!!f.confirmation,onCmConf:set('confirmation'),cmEpingle:!!f.epingle,onCmEpingle:set('epingle'),
       cmSecs:f.sections.map(function(s,i){return{titre:s.titre,texte:s.texte,n:i+1,onT:function(e){self.comSec(i,'titre',e.target.value);},onX:function(e){self.comSec(i,'texte',e.target.value);},del:function(){self.comSec(i,'del');},up:function(){self.comSec(i,'up');},notFirst:i>0};}),
       cmAddSec:function(){self.comSec(0,'add');},cmFill:function(){self.comFill();},

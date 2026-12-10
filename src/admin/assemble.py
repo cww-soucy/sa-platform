@@ -1046,7 +1046,7 @@ COMSCR=('<sc-if value="{{ isCommunication }}"><div style="display:flex;flex-dire
   +CARD('<div style="padding:14px 18px;display:flex;align-items:center;gap:12px;flex-wrap:wrap"><sa-i n="megaphone" s="22"></sa-i><span style="font-weight:600;flex:1;min-width:220px">{{ comHebdo }}</span>'+BTNX('btn-primary','comHebdoGo','{{ comHebdoBtn }}')+'</div>')
   +'<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">'+SEG('comTabs')+'<span style="flex:1"></span>'+SEG('comStats')+'</div>'
   +'<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><input class="input" type="search" placeholder="Rechercher (titre, référence, destinataire)…" value="{{ comQ }}" onInput="{{ onComQ }}" style="max-width:320px"><span style="flex:1"></span>'
-  +BTNX('btn-secondary','comNewNews','+ Infolettre')+BTNX('btn-secondary','comNewInfo','+ Information')+BTNX('btn-secondary','comNewLettre','+ Lettre')+BTNX('btn-secondary','comNewProc','+ Procédure')+'</div>'
+  +BTNX('btn-primary','comNewAnnonce','+ Annonce aux techniciens')+BTNX('btn-secondary','comNewNews','+ Infolettre')+BTNX('btn-secondary','comNewInfo','+ Information')+BTNX('btn-secondary','comNewLettre','+ Lettre')+BTNX('btn-secondary','comNewProc','+ Procédure')+'</div>'
   +'<sc-if value="{{ comLoading }}"><div>Chargement…</div></sc-if><sc-if value="{{ comNone }}"><div style="font-size:15px;border:1px dashed var(--color-text);padding:14px">Aucune communication pour ce filtre.</div></sc-if>'
   +CARD('<table class="table" style="font-size:14px"><thead><tr>'+TH%('padding-left:18px','Communication')+TH%('','Type')+TH%('','Pour')+TH%('','Date')+TH%('','État')+TH%('','Lecture')+TH%('','')+'</tr></thead><tbody>'
   '<sc-for list="{{ comRows }}" as="r"><tr><td style="padding:var(--sa-row,10px) 8px var(--sa-row,10px) 18px"><div style="font-weight:600">{{ r.titre }}</div><div style="font-size:13px">{{ r.sub }}</div></td>'
@@ -1060,13 +1060,20 @@ CMSEC=('<div style="display:flex;flex-direction:column;gap:10px"><div style="dis
   '<input class="input" value="{{ s.titre }}" onInput="{{ s.onT }}" aria-label="Titre de la section" style="font-weight:600">'+IF('s.notFirst','<button class="btn btn-ghost" onClick="{{ s.up }}" aria-label="Monter">↑</button>')+'<button class="btn btn-ghost" onClick="{{ s.del }}" aria-label="Retirer la section">✕</button></div>'
   '<textarea class="input" value="{{ s.texte }}" onInput="{{ s.onX }}" aria-label="Texte de la section" placeholder="À rédiger…" style="min-height:90px"></textarea></div></sc-for>'
   +BTNX('btn-ghost','cmAddSec','+ Ajouter une section')+'</div>')
+CK=lambda lst:('<div style="display:flex;flex-wrap:wrap;gap:6px 16px;max-height:220px;overflow-y:auto;border:1px solid var(--color-divider);padding:8px 10px">'
+  '<template data-sc="for" list="{{ %s }}" as="g"><label style="display:flex;gap:6px;align-items:center;font-size:14px;min-width:200px"><input type="checkbox" checked="{{ g.on }}" onChange="{{ g.tog }}">{{ g.lbl }}</label></template></div>')%lst
 CMDLG=('<template data-sc="if" value="{{ cmOpen }}"><div class="dialog-backdrop" onClick="{{ cmCloseBg }}" style="z-index:60"><div class="dialog" onClick="{{ stop }}" style="width:min(820px,100%);background:var(--color-bg);max-height:calc(100vh - 40px);overflow-y:auto;gap:14px;padding:22px 24px;border:1px solid var(--color-text)">'
   +DLGHEAD('cmTitle','cmClose')
   +G2(FL('Type',SEL('cmTypes','onCmType')),FL('Date',INP('cmF.date','onCmDate','date')))
   +SEG('cmPortees')
   +FL('Titre',INP('cmF.titre','onCmTitre'))
   +IF('cmHasRef',G2(FL('Référence',INP('cmF.ref','onCmRef','text',' placeholder="ex. PR-012 ou L-2026-014"')),IF('cmIsProc','<div class="field"><label>Version</label><div style="padding:10px 0;font-weight:600">{{ cmF.version }}</div></div>')))
-  +G2(FL('Destinataires','<textarea class="input" value="{{ cmF.dest }}" onInput="{{ onCmDest }}" placeholder="Toute l’équipe, un département, ou le nom et l’adresse du destinataire" style="min-height:44px"></textarea>'),FL('Courriels (séparés par des virgules)',INP('cmF.mails','onCmMails','text',' placeholder="vide = toute l’équipe pour une communication interne"')))
+  +IF('cmInterne','<div class="field"><label>Pour qui (dans l’app des techniciens)</label>'+SEG('cmCibModes')
+    +IF('cmCibGroupes',CK('cmCibGrp'))
+    +IF('cmCibPersonnes','<input class="input" type="search" value="{{ cmCibQ }}" onInput="{{ onCmCibQ }}" placeholder="Chercher une personne…" aria-label="Chercher une personne" style="max-width:320px;margin-top:6px">'+CK('cmCibPers'))
+    +'<div style="font-size:13px;margin-top:4px">{{ cmCibTxt }}</div></div>')
+  +IF('cmExterne',G2(FL('Destinataires','<textarea class="input" value="{{ cmF.dest }}" onInput="{{ onCmDest }}" placeholder="Le nom et l’adresse du destinataire" style="min-height:44px"></textarea>'),FL('Courriels (séparés par des virgules)',INP('cmF.mails','onCmMails','text',''))))
+  +IF('cmInterne',FL('Courriels (séparés par des virgules)',INP('cmF.mails','onCmMails','text',' placeholder="vide = les destinataires choisis ci-dessus"')))
   +FL('Résumé (affiché dans la liste et dans sa-terrain)',TXT('cmF.resume','onCmResume','Une ou deux phrases'))
   +IF('cmIsNews',CMSEC)
   +IF('cmNotNews','<div class="field"><label>Contenu</label><textarea class="input" value="{{ cmF.contenu }}" onInput="{{ onCmContenu }}" placeholder="{{ cmContenuPh }}" style="min-height:260px"></textarea></div>')

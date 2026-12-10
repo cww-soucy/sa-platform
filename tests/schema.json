@@ -444,6 +444,7 @@
     "epingle",
     "auteur",
     "auteur_nom",
+    "cibles",
     "created_at",
     "updated_at"
   ],

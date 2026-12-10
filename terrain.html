@@ -2547,12 +2547,20 @@ Comp.prototype.loadHiv=function(){var self=this,y=new Date().getFullYear();
       if(!self.hivRep[x.site_id])self.hivRep[x.site_id]=x;});self.okLoad('hiv');self.update();})
   .catch(function(e){self.failLoad('hiv','hivernage',e);self.update();});};
 /* ---------- Communications du bureau (infolettre, informations, procédures) : lues ici, lecture confirmée au bureau ---------- */
+/* Destinataires choisis dans sa-admin (colonne cibles) : null = toute l'équipe ; sinon des rôles / départements, ou des personnes.
+   Même règle que sa-admin (comVise dans src/admin/app.js). */
+function comVise(c,p){var k=c&&c.cibles;if(!k||typeof k!=='object'||!k.mode||k.mode==='tous')return true;
+  if(k.mode==='personnes')return(k.uids||[]).indexOf(p.id)>=0;
+  if(k.mode==='groupes')return(k.roles||[]).indexOf(p.role)>=0||(k.depts||[]).indexOf(p.dept)>=0;return true;}
 Comp.prototype.loadComm=function(){var self=this,c=jget('sa_terrain_comm_'+this.user.id,null);if(c&&!this.comm){this.comm=c.l;this.commLus=c.r;}
-  return Promise.all([get('communications?statut=eq.publie&portee=eq.interne&select=id,type,titre,resume,contenu,sections,reference,version,confirmation,date_pub,epingle,auteur_nom&order=date_pub.desc&limit=40'),
+  /* select=* : fonctionne avant comme après l'ajout de la colonne cibles */
+  return Promise.all([get('communications?statut=eq.publie&portee=eq.interne&select=*&order=date_pub.desc&limit=60'),
     get('communication_lectures?uid=eq.'+encodeURIComponent(this.user.id)+'&select=comm_id,version')])
   .then(function(r){var lus={};r[1].forEach(function(l){lus[l.comm_id]=Math.max(lus[l.comm_id]||0,l.version||1);});
     jget('sa_terrain_queue',[]).forEach(function(q){if(q._t==='communication_lectures')lus[q.comm_id]=Math.max(lus[q.comm_id]||0,q.version||1);});
-    self.comm=r[0];self.commLus=lus;jset('sa_terrain_comm_'+self.user.id,{l:r[0],r:lus});self.okLoad('comm');self.update();})
+    var moi={id:self.user.id,role:self.user.role,dept:self.user.dept};
+    self.comm=r[0].filter(function(x){return comVise(x,moi);}).slice(0,40).map(function(x){return{id:x.id,type:x.type,titre:x.titre,resume:x.resume,contenu:x.contenu,sections:x.sections,reference:x.reference,version:x.version,confirmation:x.confirmation,date_pub:x.date_pub,epingle:x.epingle,auteur_nom:x.auteur_nom};});
+    self.commLus=lus;r[0]=self.comm;jset('sa_terrain_comm_'+self.user.id,{l:r[0],r:lus});self.okLoad('comm');self.update();})
   .catch(function(e){self.failLoad('comm','communications',e);self.update();});};
 Comp.prototype.commUnread=function(c){var v=this.commLus&&this.commLus[c.id];return!v||(c.type==='procedure'&&v<(c.version||1));};
 Comp.prototype.commRead=function(c){if(!this.commUnread(c))return;var now=new Date().toISOString(),v=c.version||1;this.commLus=Object.assign({},this.commLus);this.commLus[c.id]=v;
@@ -2560,7 +2568,9 @@ Comp.prototype.commRead=function(c){if(!this.commUnread(c))return;var now=new Da
   this.enqueue({_t:'communication_lectures',id:c.id+'_'+this.user.id,comm_id:c.id,uid:this.user.id,emp_nom:this.me.nom,version:v,lu_at:now,updated_at:now});};
 /* Rôle à jour depuis le serveur : un compte promu superviseur n'a pas à se reconnecter */
 Comp.prototype.loadRole=function(){var self=this;if(!this.user||!this.user.id)return Promise.resolve();
-  return get('comptes_publics?id=eq.'+encodeURIComponent(this.user.id)+'&select=role').then(function(r){var ro=r&&r[0]&&r[0].role;if(!ro||ro===self.user.role)return;
+  return get('comptes_publics?id=eq.'+encodeURIComponent(this.user.id)+'&select=role,dept').then(function(r){var ro=r&&r[0]&&r[0].role,dp=r&&r[0]&&r[0].dept;
+    if(dp&&dp!==self.user.dept){self.user.dept=dp;try{var v=jget(SES_KEY,null);if(v&&v.id===self.user.id){v.dept=dp;localStorage.setItem(SES_KEY,JSON.stringify(v));}}catch(e){}}
+    if(!ro||ro===self.user.role)return;
     self.user.role=ro;try{var u=jget(SES_KEY,null);if(u&&u.id===self.user.id){u.role=ro;localStorage.setItem(SES_KEY,JSON.stringify(u));}}catch(e){}self.update();}).catch(function(){});};
 Comp.prototype.loadBureau=function(){var self=this;return get('comptes_publics?id=eq.cwweil&select=tel').then(function(r){self.bureau=(r[0]&&r[0].tel)||'';}).catch(function(){});};
 Comp.prototype.refresh=function(){var self=this;this.loadComm();this.loadBonsMoi();this.loadAff();return Promise.all([this.loadRef(),this.loadBureau(),this.loadDem(),this.loadRole()]).then(function(){return Promise.all([self.loadJobs(),self.loadPunch()]);}).then(function(){var c=self.curJob();if(c)self.loadLast(c.site);self.flush();self.flushOps();self.update();});};
@@ -2969,7 +2979,7 @@ Comp.prototype.vals=function(){
   var peV={isPunchEdit:scr==='punchedit'&&!!pe,pe:pe?{lieu:pe.lieu,start:pe.start,end:pe.end,active:pe.active,onLieu:setPe('lieu'),onStart:setPe('start'),onEnd:setPe('end'),
     delLabel:pe.confirm?'Confirmer la suppression':'Supprimer ce punch',save:function(){self.savePunchEdit();},del:function(){self.deletePunch();},cancel:function(){self.setState({pe:null,screen:'temps'});}}:{}};
   // ---- Photo jointe à une demande
-  var CL={infolettre:'Infolettre',information:'Information',lettre:'Lettre',procedure:'Procédure'},cms=(this.comm||[]).slice().sort(function(a,b){return(b.epingle?1:0)-(a.epingle?1:0)||String(b.date_pub||'').localeCompare(String(a.date_pub||''));}),
+  var CL={annonce:'Annonce',infolettre:'Infolettre',information:'Information',lettre:'Lettre',procedure:'Procédure'},cms=(this.comm||[]).slice().sort(function(a,b){return(b.epingle?1:0)-(a.epingle?1:0)||String(b.date_pub||'').localeCompare(String(a.date_pub||''));}),
     nUnread=cms.filter(function(c){return self.commUnread(c);}).length,cv=st.commId?cms.filter(function(c){return c.id===st.commId;})[0]:null;
   var commV={isComm:scr==='comm',isCommView:scr==='commView'&&!!cv,commUnread:nUnread,hasCommUnread:nUnread>0,commBanner:nUnread+' communication'+(nUnread>1?'s':'')+' à lire',goComm:function(){self.go('comm');},
     commNone:this.comm!==undefined&&this.comm!==null&&!cms.length,commLoading:!this.comm,
