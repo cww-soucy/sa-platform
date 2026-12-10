@@ -1399,7 +1399,7 @@ Comp.prototype.comptesVals=function(){var self=this,st=this.state,isAdm=estAdmin
       ceClose:function(){self.setState({ce:null});},ceCloseBg:function(ev){if(ev.target===ev.currentTarget)self.setState({ce:null});}});}
   return Object.assign(ceV,{isComptes:st.mod==='comptes',cRows:rows,cLoading:this.cptes==='loading',cErr:this.cptes==='err'?'Comptes illisibles : '+(this.cptErr||''):'',cCanEdit:isAdm,cReadOnly:!isAdm,
     cNew:function(){self.openCompte(null);},cExport:function(){self.exportAll();},cCount:rows.length+' compte(s)',
-    cHoursCsv:function(){self.exportHoursCsv();},
+    cHoursCsv:function(){self.exportHoursCsv();},cInst:function(){self.openInst();},
     cVaultShow:isAdm,cVaultLbl:st.vaultBusy?'Restauration…':(st.vaultArm?'Confirmer la restauration du coffre':'Restaurer le coffre'+(this.vaultList().length?' ('+this.vaultList().length+')':'')),
     cVault:function(){if(self.state.vaultBusy)return;if(!self.state.vaultArm){if(!self.vaultList().length){self.flash('Aucune sauvegarde locale dans ce navigateur');return;}self.setState({vaultArm:true});return;}self.vaultRestore(0);}});};
 
@@ -2513,6 +2513,63 @@ Comp.prototype.calVals=function(){var self=this,e=this.state.ce;if(!e||e.isNew||
     calGen:function(){self.calGenerate(emp);},calGenLbl:on?'Générer un nouveau lien':(c&&c.statut==='revoque'?'Réactiver avec un nouveau lien':'Créer le lien calendrier'),calRevoke:function(){self.calRevoke(emp);},
     calMail:function(){var u=(self.D.comptes.filter(function(x){return x.id===emp;})[0]||{});mailto(u.email||'','Ton planning Soucy Aquatik dans ton calendrier','Bonjour '+(e.prenom||'')+',\n\nPour voir ton planning (tâches, bons de travail, créneaux) dans ton calendrier :\n\nOutlook : Calendrier → Ajouter un calendrier → S’abonner à partir du web → colle ce lien :\n'+link.replace(/^https:/,'webcal:')+'\n\nGmail : Autres agendas (+) → À partir de l’URL → colle ce lien :\n'+link+'\n\nMise à jour automatique environ toutes les 30 minutes.\n\nMerci.');}};};
 
+/* ═════════════ LIEN D'INSTALLATION DE SA-TERRAIN (2026-12-10) ═════════════
+   À chaque installation ou réinstallation, le bureau donne à l'employé le lien de l'app terrain : code QR à scanner
+   sur l'écran, lien à copier, texto, courriel ou partage, avec son identifiant (jamais le mot de passe) et les étapes
+   iPhone / Android. Ouvrir l'app par ce lien règle aussi une ancienne copie restée figée sur le téléphone.
+   Lien et message réglables par l'équipe (Comptes › Lien d'installation) : ligne affichage_regles
+   « admin|reglage:installation », masques = {url, message}. Aucune migration. */
+var INST_REG_ID='admin|reglage:installation',INST_URL='https://sa-platform.pages.dev/terrain';
+var INST_MSG='Bonjour {prenom},\n\nVoici le lien de l’app des techniciens Soucy Aquatik (sa-terrain) :\n{lien}\n\nTon identifiant : {identifiant}\n\n'
+  +'Sur iPhone : ouvre le lien dans Safari, touche Partager (le carré avec une flèche), puis « Sur l’écran d’accueil » et Ajouter.\n'
+  +'Sur Android : ouvre le lien dans Chrome, touche le menu ⋮, puis « Ajouter à l’écran d’accueil ».\n\n'
+  +'Ouvre ensuite toujours l’app avec cette icône. Si elle reste figée ou vide, supprime l’icône et recommence avec ce lien.';
+function instUrlOk(u){return/^https?:\/\/[^\s]+\.[^\s]+$/i.test(String(u||'').trim());}
+function instTexte(tpl,o){return String(tpl||'').replace(/\{(prenom|nom|identifiant|lien)\}/g,function(_,k){return o[k]==null?'':String(o[k]);}).replace(/^Bonjour ,/,'Bonjour,');}
+function ouvrirUri(u){if(window.__openMail)return window.__openMail(u);if(window.SAGarde)SAGarde.ignorer();try{window.location.href=u;}catch(e){window.open(u,'_blank');}}
+Comp.prototype.instReg=function(){var r=(this.affRows?this.affRows():[]).filter(function(x){return x.id===INST_REG_ID;})[0],m=(r&&r.masques)||{};
+  return{url:instUrlOk(m.url)?String(m.url).trim():INST_URL,message:String(m.message||'').trim()?String(m.message):INST_MSG,perso:!!(m.url||m.message),
+    quand:r&&r.updated_at?'Modifié le '+fdate(String(r.updated_at).slice(0,10))+(r.updated_by?' par '+r.updated_by:''):''};};
+Comp.prototype.setInstReg=function(m){var self=this;if(this._instBusy)return Promise.resolve(false);
+  var row={id:INST_REG_ID,app:'admin',cible:'reglage:installation',masques:m,updated_by:this.user.id,updated_at:new Date().toISOString()};this._instBusy=true;this.update();
+  return rest('POST','affichage_regles',row,'resolution=merge-duplicates,return=minimal').then(function(){self._instBusy=false;
+    self.affSet(self.affRows().filter(function(r){return r.id!==INST_REG_ID;}).concat([row]));auditT(self,'MODIFICATION','affichage_regles',INST_REG_ID,m);return true;})
+  .catch(function(e){self._instBusy=false;self.update();self.flash('Échec — rien n’a été modifié : '+netMsg(e));return false;});};
+Comp.prototype.instQr=function(u){if(!this._instQr||this._instQr.u!==u){var d='';try{d=qrData(u);}catch(e){}this._instQr={u:u,d:d};}return this._instQr.d;};
+/* Actions pour un employé (c = {id, prenom, nom, tel, email}) ou pour tout le monde (c = null) */
+Comp.prototype.instActions=function(c){var self=this,R=this.instReg(),lien=R.url;
+  var o={prenom:c?String(c.prenom||'').trim():'',nom:c?String(c.nom||'').trim():'',identifiant:c&&c.id?c.id:'(ton identifiant de connexion)',lien:lien},msg=instTexte(R.message,o);
+  if(msg.indexOf(lien)<0)msg+='\n\n'+lien; /* le lien est toujours dans le message, même si le gabarit l'a oublié */
+  var tel=c?String(c.tel||'').replace(/[^\d+]/g,''):'',email=c&&c.email&&COURRIEL_RE.test(c.email)&&!/@comptes\.soucyaquatik\.local$/i.test(c.email)?String(c.email).trim():'';
+  var copy=function(t,ok){return function(){(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(function(){self.flash(ok);}).catch(function(){self.flash('Copie impossible — sélectionnez le texte');});};};
+  var trace=function(canal){auditT(self,'ENVOI','installation_terrain',c&&c.id?c.id:'equipe',{canal:canal,lien:lien});};
+  return{lien:lien,qr:this.instQr(lien),msg:msg,ident:c&&c.id?c.id:'',
+    copyLien:copy(lien,'Lien copié'),copyMsg:copy(msg,'Message copié — collez-le dans un texto ou un courriel'),
+    sms:function(){trace('texto');ouvrirUri('sms:'+tel+'?&body='+encodeURIComponent(msg));if(!tel)self.flash('Aucun téléphone au compte — choisissez le destinataire dans Messages');},
+    mail:function(){trace('courriel');mailto(email,'Installer l’app sa-terrain sur ton téléphone',msg);if(!email)self.flash('Aucun courriel au compte — ajoutez le destinataire');},
+    canShare:!!navigator.share,share:function(){if(!navigator.share)return;trace('partage');navigator.share({title:'App sa-terrain — Soucy Aquatik',text:msg}).catch(function(){});},
+    telTxt:tel?'Texto au '+String(c.tel).trim():'Texto',mailTxt:email?'Courriel à '+email:'Courriel'};};
+/* Bloc « Installer sa-terrain » dans la fiche d'un compte */
+Comp.prototype.instFicheVals=function(){var e=this.state.ce;if(!e||e.isNew||!e.id)return{instShow:false};
+  var a=this.instActions({id:e.id,prenom:e.prenom,nom:e.nom,tel:e.tel,email:e.email});
+  return{instShow:true,instQr:a.qr,instLien:a.lien,instIdent:e.id,instCopy:a.copyLien,instCopyMsg:a.copyMsg,instSms:a.sms,instMail:a.mail,instSmsLbl:a.telTxt,instMailLbl:a.mailTxt,instCanShare:a.canShare,instShare:a.share};};
+/* Fenêtre « Lien d'installation » (Comptes) : QR pour tous + réglages du lien et du message */
+Comp.prototype.openInst=function(){var R=this.instReg();this.setState({inst:{url:R.url,message:R.message,arm:false}});};
+Comp.prototype.instSet=function(k,v){var o={};o[k]=v;this.setState({inst:Object.assign({},this.state.inst,o,{arm:false})});};
+Comp.prototype.saveInst=function(){var self=this,f=this.state.inst;if(!f)return;if(!estAdmin(this.user.role)){this.flash('Réservé aux administrateurs');return;}
+  var u=String(f.url||'').trim(),m=String(f.message||'');if(!instUrlOk(u)){this.flash('Lien invalide : il doit commencer par https://');return;}
+  if(!m.trim()){this.flash('Le message ne peut pas être vide');return;}
+  if(m.indexOf('{lien}')<0&&m.indexOf(u)<0){this.flash('Ajoutez {lien} dans le message, là où le lien doit apparaître');return;}
+  this.setInstReg({url:u,message:m}).then(function(ok){if(ok){self.setState({inst:Object.assign({},self.state.inst,{url:u,message:m})});self.flash('Lien d’installation enregistré — pour toute l’équipe');}});};
+Comp.prototype.resetInst=function(){var self=this,f=this.state.inst;if(!f)return;if(!f.arm){this.setState({inst:Object.assign({},f,{arm:true})});return;}
+  this.setInstReg({}).then(function(ok){if(ok){self.setState({inst:{url:INST_URL,message:INST_MSG,arm:false}});self.flash('Lien et message d’origine rétablis');}});};
+Comp.prototype.instVals=function(){var self=this,f=this.state.inst;if(!f)return{instOpen:false};var R=this.instReg(),a=this.instActions(null),adm=estAdmin(this.user.role);
+  var modif=String(f.url).trim()!==R.url||f.message!==R.message;
+  return{instOpen:true,instClose:function(){self.setState({inst:null});},instCloseBg:function(ev){if(ev.target===ev.currentTarget)self.setState({inst:null});},
+    instGQr:a.qr,instGLien:a.lien,instGCopy:a.copyLien,instGCopyMsg:a.copyMsg,instGMail:a.mail,instGCanShare:a.canShare,instGShare:a.share,
+    instAdm:adm,instLecture:!adm,instUrl:f.url,onInstUrl:function(ev){self.instSet('url',ev.target.value);},instMsg:f.message,onInstMsg:function(ev){self.instSet('message',ev.target.value);},
+    instSave:function(){self.saveInst();},instSaveLbl:this._instBusy?'Enregistrement…':(modif?'Enregistrer':'Enregistré'),
+    instPerso:R.perso&&adm,instReset:function(){self.resetInst();},instResetLbl:f.arm?'Confirmer : revenir au lien d’origine':'Revenir au lien et au message d’origine',instQuand:R.quand};};
 /* Tournée PRÉVUE d'une journée : arrêts (bons de travail, créneaux, tâches) de chaque technicien, dans l'ordre des heures,
    placés sur la position du site (fiche ou punchs précis). Comme renderRouteMap de SA Platform. */
 Comp.prototype.plannedRoutes=function(day){var self=this,D=this.D,mon=iso(mondayOf(new Date(day+'T12:00:00'))),PL=this.pl[mon];
@@ -3066,7 +3123,7 @@ Comp.prototype.vals=function(){
     exportMsg:function(){self.printInsp(is.id);},
     opsFilters:opsFilters,dossiers:dossiers,newDossier:function(){self.openDlg({type:'Bon de travail'});},noDossier:dossiers.length===0,
     nouveaux:nouveaux,siteTypeOptions:siteTypeOptions,siteType:stype,onSiteType:function(e){self.setState({siteType:e.target.value});},siteRows:siteRows,siteCount:siteRows.length,noNouveaux:nouveaux.length===0},
-    monTeam,this.monModeVals(),this.siteCatVals(),this.livVals(),this.tempsVals(punchRows),this.empVals(),this.statsVals(),this.feVals(),this.pmmVals(),this.comptesVals(),this.docsVals(),this.stockVals(),this.nivVals(),this.pcVals(),this.reapproVals(),this.outilsVals(),this.monVals(),this.siteFicheVals(),this.typesVals(),this.carteCtlVals(),this.plan2Vals(),this.calVals(),this.seriesVals(),this.globVals(),this.commVals(),this.inspVals(),this.clientsVals(),this.sondagesVals(),this.ocVals(),this.gbVals(),this.affVals());
+    monTeam,this.monModeVals(),this.siteCatVals(),this.livVals(),this.tempsVals(punchRows),this.empVals(),this.statsVals(),this.feVals(),this.pmmVals(),this.comptesVals(),this.docsVals(),this.stockVals(),this.nivVals(),this.pcVals(),this.reapproVals(),this.outilsVals(),this.monVals(),this.siteFicheVals(),this.typesVals(),this.carteCtlVals(),this.plan2Vals(),this.calVals(),this.instFicheVals(),this.instVals(),this.seriesVals(),this.globVals(),this.commVals(),this.inspVals(),this.clientsVals(),this.sondagesVals(),this.ocVals(),this.gbVals(),this.affVals());
 };
 Comp.prototype.update=function(){if(!this._host)return;SARender(document.getElementById('tpl'),this._host,this.vals());this.syncMap();var el=this.rootRef.current;if(el)el.style.setProperty('--sa-row','10px');};
 Comp.prototype.mount=function(host){var self=this;this._host=host;
