@@ -439,6 +439,7 @@ CPT=('<sc-if value="{{ isComptes }}"><div style="display:flex;flex-direction:col
   '<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><span style="font-size:14px">{{ cCount }}</span><span style="flex:1"></span>'
   '<button class="btn btn-secondary" onClick="{{ cExport }}">Sauvegarde complète (.json)</button>'
   '<button class="btn btn-secondary" onClick="{{ cHoursCsv }}">Heures (.csv)</button>'
+  '<button class="btn btn-secondary" onClick="{{ cInst }}" style="gap:8px"><sa-i n="send" s="16"></sa-i>Lien d’installation</button>'
   '<sc-if value="{{ cVaultShow }}"><button class="btn btn-secondary" onClick="{{ cVault }}" title="Récupère les lignes manquantes depuis la dernière sauvegarde locale de ce navigateur (sans toucher aux données existantes, sans les photos)">{{ cVaultLbl }}</button></sc-if>'
   '<sc-if value="{{ cCanEdit }}"><button class="btn btn-primary" onClick="{{ cNew }}">Nouveau compte</button></sc-if></div>'
   '<sc-if value="{{ cReadOnly }}"><div style="font-size:14px;border:1px dashed var(--color-text);padding:10px 14px">Lecture seule : seul un administrateur peut créer ou modifier des comptes.</div></sc-if>'
@@ -461,6 +462,14 @@ CE=WRAP('ceOpen','ceCloseBg',DLGHEAD('ceTitle','ceClose')
     +G2(FL('Mot de passe (8 caractères min.)',INP('cePw1','onCePw1','password',' autocomplete="new-password"')),FL('Confirmer',INP('cePw2','onCePw2','password',' autocomplete="new-password"')))
     +FL('Votre mot de passe administrateur (confirmation)',INP('ceAdminPw','onCeAdminPw','password',' autocomplete="current-password"'))
     +'<div style="font-size:13px">L’employé devra choisir son propre mot de passe à sa première connexion. Le mot de passe n’est jamais stocké en clair.</div></div>')
+  +IF('instShow','<div data-bloc="installation" style="border:1px solid var(--color-divider);padding:12px;display:flex;flex-direction:column;gap:10px"><b>Installer sa-terrain sur son téléphone</b>'
+    '<div style="display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap"><img src="{{ instQr }}" alt="Code QR du lien de sa-terrain" width="132" height="132" style="border:1px solid var(--color-divider);background:#fff;flex:none">'
+    '<div style="flex:1;min-width:200px;display:flex;flex-direction:column;gap:6px;font-size:13px"><div>À chaque installation ou réinstallation : l’employé scanne ce code avec l’appareil photo, ou reçoit le lien par texto ou courriel.</div>'
+    '<div>Identifiant à lui rappeler : <b>{{ instIdent }}</b> (jamais le mot de passe).</div>'
+    '<div>iPhone : ouvrir dans Safari › Partager › « Sur l’écran d’accueil ». Android : Chrome › menu ⋮ › « Ajouter à l’écran d’accueil ».</div></div></div>'
+    '<div style="display:flex;gap:6px"><input class="input" readonly value="{{ instLien }}" aria-label="Lien d’installation de sa-terrain" style="flex:1;font-size:12px"><button class="btn btn-secondary" onClick="{{ instCopy }}">Copier</button></div>'
+    '<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-secondary" onClick="{{ instSms }}">{{ instSmsLbl }}</button><button class="btn btn-secondary" onClick="{{ instMail }}">{{ instMailLbl }}</button>'
+    '<button class="btn btn-ghost" onClick="{{ instCopyMsg }}">Copier le message</button><sc-if value="{{ instCanShare }}"><button class="btn btn-ghost" onClick="{{ instShare }}">Partager…</button></sc-if></div></div>')
   +IF('calShow','<div style="border:1px solid var(--color-divider);padding:12px;display:flex;flex-direction:column;gap:8px"><b>Planning dans Outlook / Gmail</b>'
     '<div style="font-size:13px">Un lien personnel : l’employé s’y abonne une fois et voit ses tâches, bons de travail et créneaux dans son calendrier (mise à jour toutes les 30 min environ).</div>'
     '<sc-if value="{{ calLoading }}"><div>Chargement…</div></sc-if>'
@@ -471,6 +480,20 @@ CE=WRAP('ceOpen','ceCloseBg',DLGHEAD('ceTitle','ceClose')
     '<button class="btn btn-secondary" onClick="{{ calGen }}" style="align-self:flex-start">{{ calGenLbl }}</button></div>')
   +'<div class="dialog-actions" style="margin-top:0;flex-wrap:wrap">'+IF('ceCanDel',BTNX('btn-secondary','ceDel','{{ ceDelLbl }}'))+'<span style="flex:1"></span>'+BTNX('btn-secondary','ceClose','Fermer')+IF('ceCanEdit',BTNX('btn-primary','ceSave','{{ ceSaveLbl }}'))+'</div>')
 M=M.rstrip()+'\n'+CE
+INST=WRAP('instOpen','instCloseBg','<div style="display:flex;align-items:center;justify-content:space-between"><span class="dialog-title" style="font-size:24px">Lien d’installation de sa-terrain</span><button class="btn btn-ghost btn-icon" onClick="{{ instClose }}" aria-label="Fermer"><sa-i n="x" s="20"></sa-i></button></div>'
+  +'<div style="font-size:14px">À donner à l’employé à chaque installation ou réinstallation de l’app. Il scanne ce code avec l’appareil photo de son téléphone. Pour l’envoyer à une personne précise (avec son identifiant), ouvrez sa fiche dans Comptes.</div>'
+  +'<div style="display:flex;justify-content:center"><img src="{{ instGQr }}" alt="Code QR du lien de sa-terrain" width="220" height="220" style="border:1px solid var(--color-divider);background:#fff"></div>'
+  +'<div style="display:flex;gap:6px"><input class="input" readonly value="{{ instGLien }}" aria-label="Lien actuel de sa-terrain" style="flex:1;font-size:13px"><button class="btn btn-secondary" onClick="{{ instGCopy }}">Copier</button></div>'
+  +'<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-secondary" onClick="{{ instGMail }}">Courriel</button><button class="btn btn-ghost" onClick="{{ instGCopyMsg }}">Copier le message</button><sc-if value="{{ instGCanShare }}"><button class="btn btn-ghost" onClick="{{ instGShare }}">Partager…</button></sc-if></div>'
+  +IF('instAdm','<div data-bloc="installation-reglages" style="border:1px solid var(--color-divider);padding:12px;display:flex;flex-direction:column;gap:10px"><b>Réglages (pour toute l’équipe)</b>'
+    +FL('Lien de l’app terrain',INP('instUrl','onInstUrl','url',' autocapitalize="off" spellcheck="false"'))
+    +FL('Message envoyé à l’employé','<textarea class="input" value="{{ instMsg }}" onInput="{{ onInstMsg }}" aria-label="Message envoyé à l’employé" style="min-height:170px;font-size:13px"></textarea>')
+    +'<div style="font-size:12px">Mots remplacés automatiquement : {prenom}, {nom}, {identifiant}, {lien}. Le mot de passe n’est jamais envoyé.</div>'
+    +'<sc-if value="{{ instQuand }}"><div style="font-size:12px">{{ instQuand }}</div></sc-if>'
+    +'<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">'+IF('instPerso',BTNX('btn-ghost','instReset','{{ instResetLbl }}'))+'<span style="flex:1"></span>'+BTNX('btn-primary','instSave','{{ instSaveLbl }}')+'</div></div>')
+  +IF('instLecture','<div style="font-size:13px">Seul un administrateur peut changer le lien ou le message.</div>')
+  +'<div class="dialog-actions" style="margin-top:0"><span style="flex:1"></span>'+BTNX('btn-secondary','instClose','Fermer')+'</div>')
+M=M.rstrip()+'\n'+INST
 
 # ---------- LOGISTIQUE + HIVERNAGE (côté bureau) ----------
 DOCLIST=lambda flag,head:('<sc-if value="{{ %s }}"><div style="display:flex;flex-direction:column;gap:18px">'%flag+head
