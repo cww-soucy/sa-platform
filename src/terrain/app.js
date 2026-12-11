@@ -589,10 +589,12 @@ Comp.prototype.retirerPhoto=function(sid,i){if(typeof confirm==='function'&&!con
 /* ---------- Corrections des heures par l'employé : modifier, supprimer ou ajouter un punch oublié ----------
    Réglage de l'équipe dans sa-admin › Temps · Paie › Corrections (affichage_regles « admin|reglage:corrections ») :
    actif (oui par défaut), délai en jours (7 par défaut, 0 = aujourd'hui seulement), approbation du superviseur (oui par défaut),
-   motif obligatoire (oui par défaut). Chaque correction garde une trace : qui, quand, avant / après, motif. */
-var CORR_ID='admin|reglage:corrections';
+   motif obligatoire (oui par défaut), profils dispensés du motif (2026-12-11 : superviseur, admin, direction par défaut).
+   Chaque correction garde une trace : qui, quand, avant / après, motif (vide si non exigé). */
+var CORR_ID='admin|reglage:corrections',CORR_DISPENSES=['superviseur','admin','superadmin'];
 function corrReg(self){var L=(self&&self.affRegles)||jget('sa_terrain_affichage',[]),r=(Array.isArray(L)?L:[]).filter(function(x){return x&&x.id===CORR_ID;})[0],m=(r&&r.masques)||{};
-  var dl=parseInt(m.delai,10);return{actif:m.actif!==false,delai:isNaN(dl)||dl<0?7:Math.min(dl,62),appro:m.approbation!==false,motif:m.motif!==false};}
+  var dl=parseInt(m.delai,10),disp=Array.isArray(m.dispenses)?m.dispenses:CORR_DISPENSES,ro=String((self&&self.user&&self.user.role)||'').trim().toLowerCase();
+  return{actif:m.actif!==false,delai:isNaN(dl)||dl<0?7:Math.min(dl,62),appro:m.approbation!==false,motif:m.motif!==false&&disp.indexOf(ro)<0};}
 /* Date (AAAA-MM-JJ) du jour i de la semaine wk */
 function jourDe(wk,i){return iso(addDays(new Date(wk+'T12:00:00'),i));}
 Comp.prototype.corrOk=function(date){var R=corrReg(this);if(!R.actif)return false;var t=iso(new Date()),min=iso(addDays(new Date(),-R.delai));return date<=t&&date>=min;};

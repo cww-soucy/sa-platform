@@ -116,3 +116,39 @@ test('réglages du bureau : sans approbation ni motif obligatoire → correction
   assert.equal(t.hist[0].avant.end, '08:00');
   await page.close();
 });
+
+// Le rôle est relu dans comptes_publics au démarrage : le compte de Kaël devient superviseur partout.
+const enSup = (t) => { (t.comptes_publics || []).concat(t.comptes || []).forEach((c) => { if (c.id === 'kael') c.role = 'superviseur'; }); return t; };
+test('superviseur : aucun motif exigé par défaut, la correction reste tracée', async () => {
+  const SUP = Object.assign({}, USER, { role: 'superviseur' });
+  const { page, db, errors } = await openApp(browser, srv.url, { app: 'terrain', user: SUP, tables: enSup(base()) });
+  await ready(page);
+  await T(page, () => window.__terrain.go('temps'));
+  await page.getByRole('button', { name: /07:00 → 08:00/ }).click();
+  assert.match(await text(page), /Motif \(facultatif\)/);
+  await page.locator('input[type=time]').nth(0).fill('06:45');
+  await page.getByRole('button', { name: 'Enregistrer' }).click();
+  await noQueue(page);
+  const t = db.rows('feuilles_temps')[0].days[dayIdx()].tasks[0];
+  assert.equal(t.start, '06:45');
+  assert.equal(t.hist.length, 1);
+  assert.deepEqual(t.hist[0].avant, { lieu: 'Entrepôt', start: '07:00', end: '08:00' });
+  assert.equal(t.hist[0].motif, '');
+  assert.ok(await auditDe(db, 'CORRECTION_PUNCH'), 'trace dans le journal d’audit même sans motif');
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+test('superviseur retiré des dispenses par le bureau → motif de nouveau exigé', async () => {
+  const SUP = Object.assign({}, USER, { role: 'superviseur' });
+  const { page, db } = await openApp(browser, srv.url, { app: 'terrain', user: SUP, tables: enSup(avec({ dispenses: ['admin', 'superadmin'] })) });
+  await ready(page);
+  await page.waitForFunction(() => (window.__terrain.affRegles || []).length > 0);
+  await T(page, () => window.__terrain.go('temps'));
+  await page.getByRole('button', { name: /07:00 → 08:00/ }).click();
+  await page.locator('input[type=time]').nth(0).fill('06:45');
+  await page.getByRole('button', { name: 'Enregistrer' }).click();
+  assert.match(await T(page, () => window.__terrain.state.toast), /motif/i);
+  assert.equal(db.writes('feuilles_temps').length, 0);
+  await page.close();
+});

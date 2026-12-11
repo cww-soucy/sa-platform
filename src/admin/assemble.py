@@ -207,6 +207,7 @@ CORR=('<div data-corr style="display:flex;flex-direction:column;gap:14px">'
   '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span style="font-weight:600;min-width:190px">Jusqu’à combien de jours</span>'+SEG('corrDelais')+'</div>'
   '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span style="font-weight:600;min-width:190px">Approbation du superviseur</span>'+SEG('corrApprobs')+'</div>'
   '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span style="font-weight:600;min-width:190px">Motif</span>'+SEG('corrMotifs')+'</div>'
+  '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span style="font-weight:600;min-width:190px">Pas de motif exigé pour</span>'+SEG('corrDispenses')+'<span style="font-size:13px">{{ corrDispTxt }}</span></div>'
   '<div style="font-size:13px">{{ corrRegTxt }}</div></div>')
   +'<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><h3 style="margin:0;font-size:20px">Historique des corrections</h3><span style="font-size:14px">{{ corrCount }}</span><span style="flex:1"></span>'
   '<select class="input" aria-label="Employé" onChange="{{ onCorrQ }}" style="max-width:240px"><template data-sc="for" list="{{ corrEmps }}" as="o"><option value="{{ o.v }}" selected="{{ o.sel }}">{{ o.l }}</option></template></select></div>'
