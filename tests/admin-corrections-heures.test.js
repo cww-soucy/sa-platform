@@ -57,13 +57,13 @@ test('Corrections : réglages communs enregistrés dans affichage_regles (délai
   await page.locator('[data-corr]').getByRole('button', { name: '3 jours' }).click();
   await page.waitForFunction(() => !window.__admin._corrBusy);
   let r = db.rows('affichage_regles').find((x) => x.id === 'admin|reglage:corrections');
-  assert.deepEqual(r.masques, { actif: true, delai: 3, approbation: true, motif: true });
+  assert.deepEqual(r.masques, { actif: true, delai: 3, approbation: true, motif: true, dispenses: ['superviseur', 'admin', 'superadmin'] });
   await page.locator('[data-corr]').getByRole('button', { name: 'Non, directe' }).click();
   await page.waitForFunction(() => !window.__admin._corrBusy);
   await page.locator('[data-corr]').getByRole('button', { name: 'Au bureau seulement' }).click();
   await page.waitForFunction(() => !window.__admin._corrBusy);
   r = db.rows('affichage_regles').find((x) => x.id === 'admin|reglage:corrections');
-  assert.deepEqual(r.masques, { actif: false, delai: 3, approbation: false, motif: true });
+  assert.deepEqual(r.masques, { actif: false, delai: 3, approbation: false, motif: true, dispenses: ['superviseur', 'admin', 'superadmin'] });
   assert.match(await page.locator('[data-corr]').innerText(), /ne peuvent plus les modifier/);
   await page.close();
 });
@@ -82,5 +82,23 @@ test('Correction faite au bureau : elle laisse aussi sa trace (avant / après, p
   assert.equal(h.avant.end, '12:00');
   assert.equal(h.apres.end, '12:30');
   assert.equal(t.hist.length, 2, 'la trace de l’employé est gardée');
+  await page.close();
+});
+
+test('Corrections : profils dispensés du motif réglables (superviseur et plus par défaut)', async () => {
+  const { page, db } = await openApp(browser, srv.url, { app: 'admin', user: USER, tables: tables() });
+  await ouvrir(page);
+  const c = page.locator('[data-corr]');
+  assert.match(await c.innerText(), /Pas de motif exigé pour/);
+  assert.equal(await c.getByRole('button', { name: '✓ Superviseurs' }).count(), 1, 'superviseurs dispensés par défaut');
+  assert.equal(await c.getByRole('button', { name: 'Employés (techniciens)', exact: true }).count(), 1, 'techniciens : motif exigé');
+  await c.getByRole('button', { name: '✓ Superviseurs' }).click();
+  await page.waitForFunction(() => !window.__admin._corrBusy);
+  let r = db.rows('affichage_regles').find((x) => x.id === 'admin|reglage:corrections');
+  assert.deepEqual(r.masques.dispenses, ['admin', 'superadmin']);
+  await c.getByRole('button', { name: 'Superviseurs', exact: true }).click();
+  await page.waitForFunction(() => !window.__admin._corrBusy);
+  r = db.rows('affichage_regles').find((x) => x.id === 'admin|reglage:corrections');
+  assert.deepEqual(r.masques.dispenses, ['admin', 'superadmin', 'superviseur']);
   await page.close();
 });

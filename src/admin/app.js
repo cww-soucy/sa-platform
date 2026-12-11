@@ -479,11 +479,13 @@ Comp.prototype.setPaieDebut=function(v){var self=this;if(v===this.paieDebut()||t
     self.setState({tOff:0,sOff:0,paieSel:{},eDay:null});self.flash('Semaine de paie : '+(v===0?'du dimanche au samedi':'du lundi au dimanche')+' — pour toute l’équipe');})
   .catch(function(e){self._paieBusy=false;self.update();self.flash('Échec — rien n’a été modifié : '+netMsg(e));});};
 /* Corrections des heures par les employés (sa-terrain) : réglage commun de l'équipe, ligne affichage_regles « admin|reglage:corrections ».
-   actif (oui), delai en jours (7 ; 0 = aujourd'hui seulement), approbation du superviseur (oui), motif obligatoire (oui). Aucune migration. */
-var CORR_REG_ID='admin|reglage:corrections',CORR_DELAIS=[0,1,2,3,7,14,31];
+   actif (oui), delai en jours (7 ; 0 = aujourd'hui seulement), approbation du superviseur (oui), motif obligatoire (oui). Aucune migration.
+   dispenses (2026-12-11) : profils qui n'ont jamais à donner de motif — superviseur, admin et direction par défaut ; la trace reste. */
+var CORR_REG_ID='admin|reglage:corrections',CORR_DELAIS=[0,1,2,3,7,14,31],CORR_DISP_DEF=['superviseur','admin','superadmin'],
+  CORR_DISP_ROLES=[['employe','Employés (techniciens)'],['superviseur','Superviseurs'],['admin','Administrateurs'],['superadmin','Direction']];
 Comp.prototype.corrReg=function(){var r=(this.affRows?this.affRows():[]).filter(function(x){return x.id===CORR_REG_ID;})[0],m=(r&&r.masques)||{},dl=parseInt(m.delai,10);
-  return{actif:m.actif!==false,delai:isNaN(dl)||dl<0?7:Math.min(dl,62),approbation:m.approbation!==false,motif:m.motif!==false,maj:r&&r.updated_at||null,par:r&&r.updated_by||null};};
-Comp.prototype.setCorrReg=function(patch){var self=this;if(this._corrBusy)return;var c=this.corrReg(),m={actif:c.actif,delai:c.delai,approbation:c.approbation,motif:c.motif};Object.assign(m,patch);
+  return{actif:m.actif!==false,delai:isNaN(dl)||dl<0?7:Math.min(dl,62),approbation:m.approbation!==false,motif:m.motif!==false,dispenses:Array.isArray(m.dispenses)?m.dispenses.slice():CORR_DISP_DEF.slice(),maj:r&&r.updated_at||null,par:r&&r.updated_by||null};};
+Comp.prototype.setCorrReg=function(patch){var self=this;if(this._corrBusy)return;var c=this.corrReg(),m={actif:c.actif,delai:c.delai,approbation:c.approbation,motif:c.motif,dispenses:c.dispenses};Object.assign(m,patch);
   var row={id:CORR_REG_ID,app:'admin',cible:'reglage:corrections',masques:m,updated_by:this.user.id,updated_at:new Date().toISOString()};this._corrBusy=true;this.update();
   rest('POST','affichage_regles',row,'resolution=merge-duplicates,return=minimal').then(function(){self._corrBusy=false;self.affSet(self.affRows().filter(function(r){return r.id!==CORR_REG_ID;}).concat([row]));
     auditT(self,'MODIFICATION','affichage_regles',CORR_REG_ID,m);self.flash('Corrections des heures : réglage enregistré pour toute l’équipe');})
@@ -2907,6 +2909,8 @@ Comp.prototype.tempsVals=function(punchRows){var self=this,st=this.state,D=this.
     corrDelais:CORR_DELAIS.map(function(n){return Object.assign({label:n===0?'Aujourd’hui':(n===1?'1 jour':n+' jours'),go:function(){self.setCorrReg({delai:n});}},segS(CR.delai===n));}),
     corrApprobs:[[true,'Oui, à valider'],[false,'Non, directe']].map(function(x){return Object.assign({label:x[1],go:function(){self.setCorrReg({approbation:x[0]});}},segS(CR.approbation===x[0]));}),
     corrMotifs:[[true,'Obligatoire'],[false,'Facultatif']].map(function(x){return Object.assign({label:x[1],go:function(){self.setCorrReg({motif:x[0]});}},segS(CR.motif===x[0]));}),
+    corrDispenses:CORR_DISP_ROLES.map(function(x){var on=CR.dispenses.indexOf(x[0])>=0;return Object.assign({label:(on?'✓ ':'')+x[1],go:function(){self.setCorrReg({dispenses:on?CR.dispenses.filter(function(y){return y!==x[0];}):CR.dispenses.concat([x[0]])});}},segS(on));}),
+    corrDispTxt:CR.motif?(CR.dispenses.length?'Ces profils corrigent leurs heures sans avoir à se justifier ; la correction reste tracée (qui, quand, avant / après).':'Tout le monde doit donner un motif.'):'Le motif est facultatif pour tout le monde.',
     corrRegTxt:this._corrBusy?'Enregistrement…':(CR.actif?'Dans sa-terrain (onglet Temps), chaque technicien peut corriger, supprimer ou ajouter un punch oublié'+(CR.delai?' jusqu’à '+CR.delai+' jour'+(CR.delai>1?'s':'')+' en arrière':' le jour même')+'. '+(CR.approbation?'Ses corrections arrivent dans « À valider ».':'Ses corrections s’appliquent tout de suite.')+' Tout reste tracé ici et dans le journal d’audit.':'Les techniciens voient leurs heures mais ne peuvent plus les modifier : les corrections se font ici, au bureau.')
       +(CR.maj?' Modifié le '+fdate(String(CR.maj).slice(0,10))+(CR.par?' par '+(nm[CR.par]||CR.par):'')+'.':'')};
   var TT=this.affTabs('temps.',[['semaine','Semaine',''],['employe','Par employé',''],['valider','À valider',punchRows.length||''],['corr','Corrections',''],['paie','Paie',''],['cumul','Cumul','']]);
